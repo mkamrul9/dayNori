@@ -20,7 +20,7 @@ A calm, offline-first personal organizer for notes, routines, tasks, journals, c
 [![Node.js](https://img.shields.io/badge/Node.js-24-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![pnpm](https://img.shields.io/badge/pnpm-9-F69220?logo=pnpm&logoColor=white)](https://pnpm.io/)
 
-[**Live Web Preview**](https://daynori-web-preview.onrender.com) · [**Android APK**](https://github.com/mkamrul9/dayNori/releases/download/preview-2026-10-22/daynori-preview-arm64.apk) · [**API Health**](https://daynori-api-preview.onrender.com/v1/ready) · [**Architecture Blueprint**](docs/blueprint.html) · [**Documentation**](docs/README.md) · [**Roadmap**](docs/roadmap/README.md)
+[**Live Web Preview**](https://daynori-web-preview.onrender.com) · [**Android APK**](https://github.com/mkamrul9/dayNori/releases/download/preview-2026-12-25/daynori-preview-arm64.apk) · [**API Health**](https://daynori-api-preview.onrender.com/v1/ready) · [**Architecture Blueprint**](docs/blueprint.html) · [**Documentation**](docs/README.md) · [**Roadmap**](docs/roadmap/README.md)
 
 </div>
 
@@ -214,7 +214,7 @@ A **$0 testing preview** is deployed for live evaluation:
 | :------------------ | :----------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------- |
 | **Web Application** | [daynori-web-preview.onrender.com](https://daynori-web-preview.onrender.com)                                                               | Responsive desktop & mobile web PWA |
 | **API Readiness**   | [daynori-api-preview.onrender.com/v1/ready](https://daynori-api-preview.onrender.com/v1/ready)                                             | Live health and readiness probe     |
-| **Android APK**     | [Download `daynori-preview-arm64.apk`](https://github.com/mkamrul9/dayNori/releases/download/preview-2026-10-22/daynori-preview-arm64.apk) | ARM64 device build (Android 7.0+)   |
+| **Android APK**     | [Download `daynori-preview-arm64.apk`](https://github.com/mkamrul9/dayNori/releases/download/preview-2026-12-25/daynori-preview-arm64.apk) | ARM64 device build (Android 7.0+)   |
 
 > **Preview Scope Note:** The zero-cost preview environment intentionally disables binary file/audio object uploads and background push reminder delivery, displaying transparent in-app capability banners. Screen-lock preferences provide UI privacy only and do not encrypt local storage; end-to-end encrypted Vault storage remains gated behind its dedicated security release phase.
 
