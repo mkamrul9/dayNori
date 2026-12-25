@@ -60,7 +60,7 @@ import {
 } from './modules/chat/publicationRecovery.js';
 import { BetaAccessService } from './modules/beta/betaAccessService.js';
 import { ExplicitForbiddenError } from './plugins/errorHandler.js';
-import { isUnavailableInCorePreview } from './config/corePreview.js';
+import { areExpensesEnabled, getServiceCapabilities } from './config/capabilities.js';
 import { TRUSTED_PROXY_CIDRS } from './config/trustedProxies.js';
 
 export interface ServerOptions {
@@ -165,22 +165,16 @@ export function buildServer(options?: ServerOptions): FastifyInstance {
     return reply.status(200).send(payload);
   });
 
-  const allowExpenses = options?.enableExpenses ?? process.env['ENABLE_EXPENSES'] === 'true';
+  const allowExpenses = options?.enableExpenses ?? areExpensesEnabled();
   // Provisional local rooms only — DAYNORI_ROOMS_LOCAL_ENABLED never unlocks production.
   const allowRoomsLocal = isRoomsLocallyEnabled(process.env);
   const allowAiLocal = isAiLocallyEnabled(process.env);
   const allowBillingLocal = isBillingLocallyEnabled(process.env);
-  const corePreview = process.env['DAYNORI_CORE_PREVIEW'] === 'true';
 
   // Global barrier for unreleased feature scope (expenses, vault, rooms, ai, billing)
   // Rejects direct calls with 403 Forbidden before router matching
   app.addHook('onRequest', async (request) => {
     const url = request.url;
-    if (corePreview && isUnavailableInCorePreview(request.method, url)) {
-      throw new ExplicitForbiddenError(
-        'File uploads and reminder delivery are unavailable in this free preview.'
-      );
-    }
     const roomsBlocked =
       !allowRoomsLocal &&
       (url.startsWith('/v1/rooms') ||
@@ -203,7 +197,9 @@ export function buildServer(options?: ServerOptions): FastifyInstance {
   });
 
   // 1. Unauthenticated Foundation Routes
-  registerHealthRoutes(app, runtimePool, Boolean(verifier));
+  registerHealthRoutes(app, runtimePool, Boolean(verifier), () =>
+    getServiceCapabilities({ expenses: allowExpenses })
+  );
   registerOpenApiRoutes(app);
   registerPublicDeletionRoutes(app, runtimePool);
   app.register(storageTransferPlugin);

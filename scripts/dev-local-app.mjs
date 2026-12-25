@@ -15,6 +15,14 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { generateKeyPair, exportJWK, SignJWT } from 'jose';
 import { buildServer } from '../apps/api/dist/server.js';
+import {
+  MemoryStorageProvider,
+  setDefaultStorageProvider,
+} from '../apps/api/dist/modules/files/storageAdapter.js';
+import {
+  PolicyMalwareScanner,
+  setDefaultMalwareScanner,
+} from '../apps/api/dist/modules/files/scanner.js';
 import { createApiClient } from '../packages/api-client/dist/index.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -114,6 +122,10 @@ await new Promise((resolve, reject) => {
   auth.once('error', reject);
   auth.listen(authPort, '127.0.0.1', resolve);
 });
+
+// Uploads work locally but live only in memory, so nothing private is left on disk.
+setDefaultStorageProvider(new MemoryStorageProvider(`http://127.0.0.1:${apiPort}`));
+setDefaultMalwareScanner(new PolicyMalwareScanner());
 
 const api = buildServer({
   enableExpenses: true,

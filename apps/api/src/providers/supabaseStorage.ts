@@ -51,6 +51,27 @@ export class SupabaseObjectStore {
     }
   }
 
+  /** Creates the private bucket when missing and refuses one that is publicly readable. */
+  async ensurePrivateBucket(): Promise<void> {
+    const url = `${this.origin}/storage/v1/bucket`;
+    const existing = await this.request(`${url}/private_assets`, { method: 'GET' });
+    if (existing.ok) {
+      const bucket = (await existing.json()) as { public?: unknown };
+      if (bucket.public !== false) throw new Error('Private storage bucket is not private');
+      return;
+    }
+    await existing.body?.cancel();
+    const created = await this.request(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: 'private_assets', name: 'private_assets', public: false }),
+    });
+    await created.body?.cancel();
+    // 409: another replica created it between the two calls.
+    if (!created.ok && created.status !== 409)
+      throw new Error(`Private storage bucket creation failed (${created.status})`);
+  }
+
   async getObject(bucket: string, objectPath: string): Promise<Buffer | null> {
     const response = await this.request(this.objectUrl(bucket, objectPath, true), {
       method: 'GET',

@@ -5665,6 +5665,56 @@
         "docs/phase-reports/phase-132.md"
       ],
       "commit": "feat(nori): file spoken notes, set alarms, and refresh identity"
+    },
+    {
+      "id": "133",
+      "group": "v2-visual-refresh",
+      "title": "Features on, custom file folders, wandering Nori, and one install link",
+      "dependsOn": [
+        "132"
+      ],
+      "scope": [
+        "packages/domain",
+        "packages/contracts",
+        "packages/design-tokens",
+        "packages/ui-web",
+        "packages/ui-mobile",
+        "packages/api-client",
+        "apps/api",
+        "apps/web",
+        "apps/mobile",
+        ".github/workflows",
+        "docs",
+        "infra/deployment",
+        "CHANGELOG.md"
+      ],
+      "steps": [
+        "Replace the core-preview flag and banner with capabilities reported by the server.",
+        "Add custom folders with names, colours, icons and starter sets, and upload files straight into them on web and Android.",
+        "Make Nori a mascot that wanders the screen, and teach the app in a one-minute guide.",
+        "Refresh the look and motion of navigation, Today, Settings and shared controls.",
+        "Offer one address that installs Daynori on Android, iPhone and iPad, and prepare the Play Store bundle and listing."
+      ],
+      "acceptance": [
+        "No testing banner remains, and a feature that is not connected says so where it is used.",
+        "A person can create, rename, recolour and remove a folder, and removing it keeps its files.",
+        "The mascot never blocks a control for long, can be dragged or switched off, and stands still with reduced motion.",
+        "Nothing is submitted to a store, and steps that need the owner are listed."
+      ],
+      "checks": [
+        "pnpm vitest run tests/unit packages apps",
+        "pnpm typecheck",
+        "pnpm --filter @daynori/web build",
+        "node scripts/validate-planning.mjs"
+      ],
+      "references": [
+        "docs/design/design-system.md",
+        "docs/engineering/handoff.md",
+        "docs/release/play/README.md",
+        "docs/decisions/0133-features-on-files-mascot-and-install-link.md",
+        "docs/phase-reports/phase-133.md"
+      ],
+      "commit": "feat(app): turn features on, add file folders, and bring Nori to life"
     }
   ],
   "featureCoverage": [

@@ -404,3 +404,156 @@
     }
   }
 }
+
+/* Nori wandering the screen. The button moves; the figure inside animates. */
+.nori-companion {
+  position: fixed;
+  inset-block-end: calc(var(--daynori-bottom-nav-height) + env(safe-area-inset-bottom, 0px) + 2px);
+  left: 0;
+  z-index: 90;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: grab;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0ms cubic-bezier(0.45, 0.05, 0.55, 0.95);
+  will-change: transform;
+}
+.nori-companion:active {
+  cursor: grabbing;
+}
+.nori-facing {
+  display: block;
+  transition: transform 160ms ease;
+}
+.nori-figure {
+  display: block;
+  overflow: visible;
+}
+.nori-figure g,
+.nori-figure rect {
+  transform-box: fill-box;
+}
+.nori-torso {
+  transform-origin: 50% 100%;
+  animation: nori-breathe 3.2s ease-in-out infinite;
+}
+.nori-eyes {
+  transform-origin: center;
+  animation: nori-blink 4.6s infinite;
+}
+.nori-sprout {
+  transform-origin: 50% 100%;
+  animation: nori-sway 2.8s ease-in-out infinite;
+}
+.nori-figure[data-mood='walk'] .nori-torso {
+  animation: nori-bob 460ms ease-in-out infinite;
+}
+.nori-figure[data-mood='walk'] .nori-leg-a {
+  animation: nori-step 460ms ease-in-out infinite;
+}
+.nori-figure[data-mood='walk'] .nori-leg-b {
+  animation: nori-step 460ms ease-in-out -230ms infinite;
+}
+.nori-arm-b {
+  transform-origin: 0% 50%;
+}
+.nori-figure[data-mood='wave'] .nori-arm-b {
+  animation: nori-wave 620ms ease-in-out infinite alternate;
+}
+.nori-figure[data-mood='happy'] .nori-torso {
+  animation: nori-jump 720ms ease-out;
+}
+.nori-figure[data-mood='held'] {
+  animation: nori-dangle 700ms ease-in-out infinite alternate;
+  transform-origin: 50% 0;
+}
+.nori-figure[data-mood='sleep'] .nori-torso {
+  animation-duration: 5s;
+}
+@keyframes nori-breathe {
+  50% {
+    transform: scale(1.02, 0.975);
+  }
+}
+@keyframes nori-blink {
+  0%,
+  94%,
+  100% {
+    transform: none;
+  }
+  97% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes nori-sway {
+  50% {
+    transform: rotate(12deg);
+  }
+}
+@keyframes nori-bob {
+  25% {
+    transform: translateY(-2px) rotate(-3deg);
+  }
+  75% {
+    transform: translateY(-2px) rotate(3deg);
+  }
+}
+@keyframes nori-step {
+  50% {
+    transform: translateY(-5px);
+  }
+}
+@keyframes nori-wave {
+  from {
+    transform: rotate(-30deg);
+  }
+  to {
+    transform: rotate(-75deg);
+  }
+}
+@keyframes nori-jump {
+  0% {
+    transform: scale(1.12, 0.84);
+  }
+  40% {
+    transform: scale(0.93, 1.1);
+  }
+  85% {
+    transform: scale(1.08, 0.9);
+  }
+}
+@keyframes nori-dangle {
+  from {
+    transform: rotate(-9deg);
+  }
+  to {
+    transform: rotate(9deg);
+  }
+}
+.nori-tip {
+  position: absolute;
+  inset-block-end: calc(100% + 8px);
+  left: 0;
+  width: max-content;
+  max-width: 220px;
+  padding: 10px 14px;
+  border-radius: 18px 18px 18px 6px;
+  background: var(--dn-text);
+  color: var(--dn-background);
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: start;
+  animation: dn-pop 260ms cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+.nori-tip[data-side='end'] {
+  right: 0;
+  left: auto;
+  border-radius: 18px 18px 6px 18px;
+}
+@media (min-width: 768px) {
+  .nori-companion {
+    inset-block-end: 8px;
+  }
+}

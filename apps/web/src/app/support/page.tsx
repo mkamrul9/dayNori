@@ -683,7 +683,7 @@ export default function SupportPage() {
                 >
                   <Icon name="attachment" />
                   <span style={{ fontSize: 13, color: palette.text.secondary }}>
-                    File attachments: Hosted file uploads are unavailable in this testing preview (Phase 75 capability gate). Reports can be submitted with text and diagnostics.
+                    Reports are text only. Describe what you saw, and leave out private details.
                   </span>
                 </div>
 
@@ -762,9 +762,8 @@ export default function SupportPage() {
         <Card themeMode={themeMode}>
           <h2 style={{ marginTop: 0, color: palette.text.primary, fontSize: 18 }}>Contact Status</h2>
           <p className="daynori-break" style={{ color: palette.text.secondary, margin: 0 }}>
-            Reports submitted above are durably recorded with server receipts. A monitored external
-            developer inbox is not configured for this free testing preview. This service does not
-            promise immediate human response times or live chat.
+            Reports submitted above are durably recorded with server receipts. There is no live
+            chat, and a reply may take some time.
           </p>
         </Card>
       </div>

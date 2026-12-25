@@ -65,8 +65,8 @@ export const MobileNavigationBar: React.FC<MobileNavigationBarProps> = ({
         styles.container,
         {
           backgroundColor: palette.surface,
-          borderTopColor: palette.border.subtle,
-          paddingBottom: Math.max(spacing.xs, bottomInset),
+          borderColor: themeMode === 'dark' ? palette.border.subtle : 'transparent',
+          marginBottom: Math.max(spacing.sm, bottomInset),
         },
       ]}
     >
@@ -79,7 +79,7 @@ export const MobileNavigationBar: React.FC<MobileNavigationBarProps> = ({
               accessibilityRole="button"
               accessibilityLabel="Tell Nori"
               onPress={onPressNori}
-              style={[styles.nori, { backgroundColor: palette.action.subtle }]}
+              style={[styles.nori, { backgroundColor: palette.surface }]}
             >
               <Image
                 source={brandSymbol}
@@ -133,11 +133,6 @@ export const MobileNavigationBar: React.FC<MobileNavigationBarProps> = ({
               >
                 {tab.label}
               </Text>
-              {isSelected && (
-                <View
-                  style={[styles.activeIndicator, { backgroundColor: palette.action.primary }]}
-                />
-              )}
             </Pressable>
           </React.Fragment>
         );
@@ -151,9 +146,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
-    borderTopWidth: 1,
-    paddingVertical: spacing.xs,
+    height: 64,
+    marginHorizontal: 12,
+    marginTop: spacing.xs,
     paddingHorizontal: spacing.xs,
+    borderWidth: 1,
+    borderRadius: 32,
+    elevation: 10,
+    shadowColor: '#16284A',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.2,
+    shadowRadius: 18,
   },
   tabItem: {
     flex: 1,
@@ -161,15 +164,17 @@ const styles = StyleSheet.create({
     minWidth: touchTargets.mobileMin,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radii.sm,
+    borderRadius: radii.pill,
     paddingVertical: 4,
     paddingHorizontal: 2,
     position: 'relative',
   },
   nori: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 60,
+    height: 60,
+    marginTop: -24,
+    borderRadius: 30,
+    elevation: 12,
     marginHorizontal: spacing.xs,
     alignItems: 'center',
     justifyContent: 'center',
@@ -189,12 +194,5 @@ const styles = StyleSheet.create({
   },
   tabLabel: {
     fontSize: 12,
-  },
-  activeIndicator: {
-    position: 'absolute',
-    bottom: 1,
-    width: 24,
-    height: 3,
-    borderRadius: 1.5,
   },
 });

@@ -115,11 +115,11 @@ export const spacing = {
 
 /** Shared radii retained across the Phase 131 palette refresh. */
 export const radii = {
-  sm: 10, // Controls (buttons, inputs)
-  md: 14, // Alias for card density
-  card: 14, // Cards, list containers
-  lg: 18, // Large surfaces
-  sheet: 18, // Modal dialogs, bottom sheets
+  sm: 14, // Controls (buttons, inputs)
+  md: 20, // Alias for card density
+  card: 20, // Cards, list containers
+  lg: 26, // Large surfaces
+  sheet: 28, // Modal dialogs, bottom sheets
   pill: 9999, // Tags, badges, filters
 } as const;
 
@@ -286,3 +286,4 @@ export { iconPaths, resolveIconName, splitIconText, type IconName } from './icon
 export type SpacingTokens = typeof spacing;
 export type RadiiTokens = typeof radii;
 export type DensityTokens = typeof density;
+export * from './tones.js';

@@ -83,9 +83,7 @@ export function AuthModal() {
               : 'If an account exists for that email, recovery instructions were sent.'
           );
         } else {
-          setSuccessMsg(
-            'If an account exists for that email, recovery instructions were sent.'
-          );
+          setSuccessMsg('If an account exists for that email, recovery instructions were sent.');
         }
       }
     } finally {
@@ -99,36 +97,34 @@ export function AuthModal() {
       onClose={handleClose}
       title={
         activeTab === 'signin'
-          ? 'Sign In to Daynori'
+          ? 'Welcome back'
           : activeTab === 'signup'
-            ? 'Create Your Account'
-            : 'Recover Password'
+            ? 'Create your account'
+            : 'Reset your password'
       }
-      description="Sign in to synchronize your organizer across devices."
+      description={
+        activeTab === 'recover'
+          ? 'We’ll email you a link to choose a new one.'
+          : 'One account keeps your day the same on every device.'
+      }
       themeMode={themeMode}
     >
-      <div
-        style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 20 }}
-        aria-label="Account actions"
-      >
+      <div className="dn-auth-tabs" role="group" aria-label="Account actions">
         {(
           [
-            { id: 'signin', label: 'Sign In' },
-            { id: 'signup', label: 'Sign Up' },
-            { id: 'recover', label: 'Forgot Password' },
+            { id: 'signin', label: 'Sign in' },
+            { id: 'signup', label: 'Create account' },
           ] as const
         ).map((tab) => (
-          <Button
+          <button
             key={tab.id}
             type="button"
-            variant={activeTab === tab.id ? 'primary' : 'secondary'}
             aria-pressed={activeTab === tab.id}
-            themeMode={themeMode}
             onClick={() => setActiveTab(tab.id)}
             disabled={isLoading || submitting}
           >
             {tab.label}
-          </Button>
+          </button>
         ))}
       </div>
       {errorMsg && <Feedback severity="danger" message={errorMsg} themeMode={themeMode} />}
@@ -176,6 +172,16 @@ export function AuthModal() {
               ? 'Create Account'
               : 'Send Recovery Link'}
         </Button>
+        {activeTab === 'signin' && (
+          <button
+            type="button"
+            className="dn-text-button"
+            onClick={() => setActiveTab('recover')}
+            disabled={isLoading || submitting}
+          >
+            Forgot your password?
+          </button>
+        )}
       </form>
     </Dialog>
   );

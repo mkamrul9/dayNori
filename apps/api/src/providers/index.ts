@@ -23,6 +23,9 @@ export function createConfiguredMalwareScanner(
     });
   if (env['MALWARE_SCANNER_URL'])
     return new ExternalMalwareScanner({ endpoint: env['MALWARE_SCANNER_URL'] });
+  // Explicit operator choice for a deployment without an antivirus service: file-type
+  // inspection plus known-signature checks, not a virus scan. See ADR 0133.
+  if (env['DAYNORI_FILE_CHECKS'] === 'basic') return new PolicyMalwareScanner();
   if (env['DAYNORI_ALLOW_POLICY_SCANNER'] === 'true' && env['NODE_ENV'] !== 'production') {
     return new PolicyMalwareScanner();
   }

@@ -4,14 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { OfflineAccess } from '../OfflineAccess';
 import { colors, radii, spacing, touchTargets, typography } from '@daynori/design-tokens';
-import {
-  Button,
-  Card,
-  Feedback,
-  AccountDeletionDialog,
-  Icon,
-} from '@daynori/ui-web';
-import { corePreviewNotice, isCorePreview } from '../../config/preview';
+import { Button, Card, Feedback, AccountDeletionDialog, Icon } from '@daynori/ui-web';
 import { ReminderAgendaView } from '../ReminderAgendaView';
 import { createWebApiClient } from '../../data/webApiClient';
 import { useShell } from '../ShellContext';
@@ -24,9 +17,7 @@ type Prefs = ReturnType<typeof useSettingsPreferences>;
 function PrefFeedback({ prefs }: { prefs: Prefs }) {
   const { themeMode } = useShell();
   if (prefs.isLoading) {
-    return (
-      <Feedback severity="info" message="Loading preferences…" themeMode={themeMode} />
-    );
+    return <Feedback severity="info" message="Loading preferences…" themeMode={themeMode} />;
   }
   if (prefs.loadError) {
     return (
@@ -82,8 +73,7 @@ export function AppearanceSettingsSection() {
           Color Theme
         </h2>
         <p style={{ margin: '0 0 16px 0', fontSize: '13px', color: palette.text.secondary }}>
-          Select warm paper light mode or deep ink dark mode. Both meet WCAG 2.2 contrast
-          standards.
+          Select warm paper light mode or deep ink dark mode. Both meet WCAG 2.2 contrast standards.
         </p>
         <div
           role="radiogroup"
@@ -200,7 +190,12 @@ export function AppearanceSettingsSection() {
           Language &amp; Bangla (বাংলা) Readability
         </h2>
         <div
-          style={{ display: 'flex', gap: `${spacing.sm}px`, marginBottom: `${spacing.base}px`, flexWrap: 'wrap' }}
+          style={{
+            display: 'flex',
+            gap: `${spacing.sm}px`,
+            marginBottom: `${spacing.base}px`,
+            flexWrap: 'wrap',
+          }}
         >
           <Button
             variant={language === 'en' ? 'primary' : 'secondary'}
@@ -326,7 +321,14 @@ export function AccountSettingsSection() {
               <div className="daynori-break" style={{ fontSize: '14px', fontWeight: 600 }}>
                 {prefs.user?.email ?? prefs.user?.id}
               </div>
-              <div style={{ fontSize: '12px', fontWeight: 700, color: palette.text.secondary, marginTop: 8 }}>
+              <div
+                style={{
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  color: palette.text.secondary,
+                  marginTop: 8,
+                }}
+              >
                 Active Personal Workspace
               </div>
               <div
@@ -425,17 +427,13 @@ export function NotificationsSettingsSection() {
   return (
     <>
       <PrefFeedback prefs={prefs} />
-      {isCorePreview ? (
-        <Feedback severity="info" message={corePreviewNotice} themeMode={themeMode} />
-      ) : (
-        <ReminderAgendaView
-          workspaceId={prefs.workspaceId}
-          isAuthenticated={prefs.isAuthenticated}
-          userId={prefs.user?.id}
-          apiClient={createWebApiClient({ csrfToken })}
-          themeMode={themeMode}
-        />
-      )}
+      <ReminderAgendaView
+        workspaceId={prefs.workspaceId}
+        isAuthenticated={prefs.isAuthenticated}
+        userId={prefs.user?.id}
+        apiClient={createWebApiClient({ csrfToken })}
+        themeMode={themeMode}
+      />
 
       <Card themeMode={themeMode}>
         <h2
@@ -448,8 +446,8 @@ export function NotificationsSettingsSection() {
           Quiet hours
         </h2>
         <p style={{ margin: '0 0 16px 0', fontSize: '13px', color: palette.text.secondary }}>
-          When enabled, reminder delivery defers into the quiet window end. Push delivery phases
-          own platform notification channels.
+          When enabled, reminder delivery defers into the quiet window end. Push delivery phases own
+          platform notification channels.
         </p>
         {!prefs.isAuthenticated ? (
           <Button
@@ -480,7 +478,10 @@ export function NotificationsSettingsSection() {
               style={{ opacity: prefs.formQuietHours.enabled ? 1 : 0.55 }}
             >
               <div>
-                <label htmlFor="quiet-hours-start" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
+                <label
+                  htmlFor="quiet-hours-start"
+                  style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}
+                >
                   Start (HH:MM)
                 </label>
                 <input
@@ -503,7 +504,10 @@ export function NotificationsSettingsSection() {
                 />
               </div>
               <div>
-                <label htmlFor="quiet-hours-end" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
+                <label
+                  htmlFor="quiet-hours-end"
+                  style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}
+                >
                   End (HH:MM)
                 </label>
                 <input
@@ -655,12 +659,14 @@ export function WorkspaceSettingsSection() {
             </div>
 
             <div>
-              <label
-                style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}
-              >
+              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
                 Week Starts On
               </label>
-              <div role="radiogroup" aria-label="Week start day" style={{ display: 'flex', gap: spacing.xs, flexWrap: 'wrap' }}>
+              <div
+                role="radiogroup"
+                aria-label="Week start day"
+                style={{ display: 'flex', gap: spacing.xs, flexWrap: 'wrap' }}
+              >
                 {(['monday', 'sunday', 'saturday'] as const).map((day) => {
                   const isSelected = prefs.formWeekStart === day;
                   return (
@@ -775,7 +781,10 @@ export function WorkspaceSettingsSection() {
           >
             Optional modules
           </h2>
-          <p className="daynori-break" style={{ margin: 0, color: palette.text.secondary, fontSize: 14 }}>
+          <p
+            className="daynori-break"
+            style={{ margin: 0, color: palette.text.secondary, fontSize: 14 }}
+          >
             Vault, Drive, rooms/chat, live AI, and billing stay behind separate release gates.
             {isOperator ? (
               <>
@@ -979,7 +988,10 @@ export function HelpSettingsSection() {
         >
           Beginner guide
         </h2>
-        <p className="daynori-break" style={{ margin: '0 0 16px 0', fontSize: '13px', color: palette.text.secondary }}>
+        <p
+          className="daynori-break"
+          style={{ margin: '0 0 16px 0', fontSize: '13px', color: palette.text.secondary }}
+        >
           Replay the short tour of Today, Plan, Library, and Journal. Replay does not reset
           preferences or create duplicate samples.
         </p>
@@ -1011,7 +1023,12 @@ export function HelpSettingsSection() {
             </Button>
           </Link>
           <Link href="/support" style={{ textDecoration: 'none' }}>
-            <Button variant="secondary" size="compact" themeMode={themeMode} id="settings-open-support">
+            <Button
+              variant="secondary"
+              size="compact"
+              themeMode={themeMode}
+              id="settings-open-support"
+            >
               Feedback and contact
             </Button>
           </Link>

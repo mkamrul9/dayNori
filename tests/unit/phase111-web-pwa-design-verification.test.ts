@@ -99,14 +99,14 @@ describe('Phase 111: Web/PWA Design Verification and Hierarchy Inspection', () =
       expect(content).toContain('id="create.type.file"');
     });
 
-    it('verifies Settings Hub adds focus-visible ring styles and dark icon badge borders', () => {
-      const settingsFile = path.join(repoRoot, 'apps/web/src/app/settings/page.tsx');
-      const content = fs.readFileSync(settingsFile, 'utf8');
+    it('verifies Settings rows keep the shared focus ring and themed icon badges', () => {
+      const read = (file: string) =>
+        fs.readFileSync(path.join(repoRoot, 'apps/web/src/app', file), 'utf8');
 
-      expect(content).toContain('palette.border.focus');
-      expect(content).toContain('outlineOffset');
-      expect(content).toContain("themeMode === 'dark'");
-      expect(content).toContain('palette.border.subtle');
+      // Settings is drawn by classes since Phase 133, so one global rule owns the ring.
+      expect(read('globals.css')).toMatch(/:focus-visible \{\s+outline: [^;]+;/);
+      expect(read('polish.css')).not.toMatch(/\.dn-row[^{]*\{[^}]*outline: (none|0)/);
+      expect(read('settings/page.tsx')).toContain('dn-tone-chip');
     });
 
     it('verifies Ask Nori assistant panel truthfully collapses auxiliary disabled boxes when gated', () => {

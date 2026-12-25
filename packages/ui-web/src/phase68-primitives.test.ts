@@ -21,11 +21,11 @@ import {
 
 describe('Phase 68 Warm notebook primitives', () => {
   it('uses Warm radii on TextArea borders', () => {
-    expect(radii.sm).toBe(10);
+    expect(radii.sm).toBe(14);
     const html = renderToString(
       React.createElement(TextArea, { label: 'Entry', defaultValue: 'বাংলা নমুনা' })
     );
-    expect(html).toContain('border-radius:10px');
+    expect(html).toContain(`border-radius:${radii.sm}px`);
     expect(html).toContain('Entry');
   });
 

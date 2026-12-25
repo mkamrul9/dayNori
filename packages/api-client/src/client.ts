@@ -2,6 +2,8 @@ import {
   HealthResponseSchema,
   SmokeResponseSchema,
   HealthCheckResponseSchema,
+  ServiceCapabilitiesResponseSchema,
+  type ServiceCapabilitiesResponse,
   ReadinessCheckResponseSchema,
   WorkspaceListResponseSchema,
   WorkspaceResponseSchema,
@@ -627,6 +629,11 @@ export class DaynoriApiClient {
   }
 
   // --- Foundation & Health ---
+
+  async getServiceCapabilities(options?: RequestOptions): Promise<ServiceCapabilitiesResponse> {
+    const raw = await this.request<unknown>('/v1/public/capabilities', { method: 'GET' }, options);
+    return ServiceCapabilitiesResponseSchema.parse(raw);
+  }
 
   async getHealth(options?: RequestOptions): Promise<HealthCheckResponse> {
     const raw = await this.request<unknown>('/v1/health', { method: 'GET' }, options);

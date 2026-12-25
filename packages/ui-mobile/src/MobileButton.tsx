@@ -37,12 +37,10 @@ export const MobileButton: React.FC<MobileButtonProps> = ({
 
   let bg: string = palette.action.primary;
   let fg: string = palette.action.label;
-  let borderColor: string = 'transparent';
 
   if (variant === 'secondary') {
-    bg = palette.surface;
+    bg = palette.surfaceRaised;
     fg = palette.text.primary;
-    borderColor = palette.border.strong;
   } else if (variant === 'subtle') {
     bg = palette.action.subtle;
     fg = palette.action.subtleText;
@@ -54,7 +52,6 @@ export const MobileButton: React.FC<MobileButtonProps> = ({
   if (isDisabled) {
     bg = palette.action.disabled;
     fg = palette.action.disabledText;
-    borderColor = variant === 'secondary' ? palette.border.subtle : 'transparent';
   }
 
   const labelText = typeof children === 'string' ? children : title;
@@ -93,9 +90,7 @@ export const MobileButton: React.FC<MobileButtonProps> = ({
         styles.button,
         {
           backgroundColor: bg,
-          borderColor,
-          borderWidth: variant === 'secondary' ? 1 : 0,
-          opacity: pressed && !isDisabled ? 0.85 : 1,
+          transform: [{ scale: pressed && !isDisabled ? 0.96 : 1 }],
         },
         style,
       ]}
@@ -114,7 +109,7 @@ const styles = StyleSheet.create({
   button: {
     minHeight: touchTargets.mobileMin, // 48dp minimum touch target
     minWidth: touchTargets.mobileMin,
-    borderRadius: radii.sm,
+    borderRadius: radii.pill,
     paddingHorizontal: spacing.base,
     paddingVertical: spacing.sm,
     flexDirection: 'row',

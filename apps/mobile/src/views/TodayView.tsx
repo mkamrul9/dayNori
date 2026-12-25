@@ -7,7 +7,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  View
+  View,
 } from 'react-native';
 import { colors, radii, spacing, type ThemeMode } from '@daynori/design-tokens';
 import {
@@ -17,7 +17,7 @@ import {
   MobileFeedback,
   MobileListRow,
   MobileModalSheet,
-  MobileRoutineRow
+  MobileRoutineRow,
 } from '@daynori/ui-mobile';
 import {
   calculateGentleProgress,
@@ -46,7 +46,7 @@ import {
   type HomeWidgetId,
   type ModuleShortcutId,
   type HomeDensity,
-  type RecentItemEntry
+  type RecentItemEntry,
 } from '@daynori/domain';
 import type {
   LocalRepositoryPort,
@@ -101,6 +101,7 @@ export interface MobileTaskItem {
   completed: boolean;
   isOverdue?: boolean;
 }
+import { TodayPlaces, TodaySky, type TodayPlace } from './TodaySky';
 
 export interface TodayViewProps {
   themeMode: ThemeMode;
@@ -118,6 +119,7 @@ export interface TodayViewProps {
   repository?: LocalRepositoryPort;
   /** Opens Nori, to type or straight to the microphone. */
   onOpenNori?: (mode: 'write' | 'talk') => void;
+  onOpenPlace?: (place: TodayPlace) => void;
   syncEngine?: SyncEngine;
   apiClient?: DaynoriApiClient;
   workspaceId?: string | null;
@@ -212,6 +214,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
   onOpenCreate,
   onTriggerOnboarding,
   onOpenNori,
+  onOpenPlace,
   testID = 'today-view',
   todayDate: todayDateProp = DEFAULT_TODAY,
   initialRoutines = DEFAULT_ROUTINES,
@@ -1344,35 +1347,13 @@ export const TodayView: React.FC<TodayViewProps> = ({
       contentContainerStyle={styles.scrollContent}
       keyboardShouldPersistTaps="handled"
     >
-      {onOpenNori && (
-        <View
-          style={[
-            styles.noriBar,
-            { backgroundColor: palette.surface, borderColor: palette.border.strong },
-          ]}
-        >
-          <Pressable
-            testID="today-tell-nori"
-            accessibilityRole="button"
-            accessibilityLabel="Tell Nori anything"
-            onPress={() => onOpenNori('write')}
-            style={styles.noriWrite}
-          >
-            <Text style={{ fontSize: 16, color: palette.text.secondary }}>
-              What’s on your mind?
-            </Text>
-          </Pressable>
-          <Pressable
-            testID="today-talk-to-nori"
-            accessibilityRole="button"
-            accessibilityLabel="Talk to Nori"
-            onPress={() => onOpenNori('talk')}
-            style={[styles.noriTalk, { backgroundColor: palette.action.primary }]}
-          >
-            <Icon name="microphone" size={20} color={palette.action.label} />
-          </Pressable>
-        </View>
-      )}
+      <TodaySky
+        themeMode={themeMode}
+        now={currentNow}
+        timeZone={viewingTimezone}
+        onOpenNori={onOpenNori}
+      />
+      {onOpenPlace && <TodayPlaces themeMode={themeMode} onOpen={onOpenPlace} />}
 
       {/* Production Loading State */}
       {isProduction && isLoading && (
@@ -1540,7 +1521,9 @@ export const TodayView: React.FC<TodayViewProps> = ({
                           variant="divided"
                           title={event.title}
                           metadata={event.time ?? undefined}
-                          leading={<Icon name="calendar" size={20} color={palette.action.primary} />}
+                          leading={
+                            <Icon name="calendar" size={20} color={palette.action.primary} />
+                          }
                           themeMode={themeMode}
                           onPress={onNavigateToPlan}
                           accessibilityLabel={`${event.title}, ${event.time ?? ''}, event`}
@@ -1580,8 +1563,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
                         <Text
                           style={{ fontSize: 12, fontWeight: '700', color: palette.status.danger }}
                         >
-                          <Icon name={isOverdueExpanded ? 'chevron-down' : 'chevron-right'} /> {overdueTasks.length}{' '}
-                          Overdue Task
+                          <Icon name={isOverdueExpanded ? 'chevron-down' : 'chevron-right'} />{' '}
+                          {overdueTasks.length} Overdue Task
                           {overdueTasks.length === 1 ? '' : 's'}
                         </Text>
                       </Pressable>
@@ -1668,7 +1651,10 @@ export const TodayView: React.FC<TodayViewProps> = ({
                         accessibilityRole="button"
                         accessibilityLabel="Quick capture task"
                         onPress={onOpenCreate}
-                        android_ripple={{ color: themeMode === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)' }}
+                        android_ripple={{
+                          color:
+                            themeMode === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)',
+                        }}
                         style={[
                           styles.quickButton,
                           {
@@ -1689,7 +1675,10 @@ export const TodayView: React.FC<TodayViewProps> = ({
                         accessibilityRole="button"
                         accessibilityLabel="Quick capture routine"
                         onPress={onOpenCreate}
-                        android_ripple={{ color: themeMode === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)' }}
+                        android_ripple={{
+                          color:
+                            themeMode === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)',
+                        }}
                         style={[
                           styles.quickButton,
                           {
@@ -1710,7 +1699,10 @@ export const TodayView: React.FC<TodayViewProps> = ({
                         accessibilityRole="button"
                         accessibilityLabel="Quick capture journal entry"
                         onPress={onNavigateToJournal}
-                        android_ripple={{ color: themeMode === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)' }}
+                        android_ripple={{
+                          color:
+                            themeMode === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)',
+                        }}
                         style={[
                           styles.quickButton,
                           {
@@ -2415,27 +2407,6 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: spacing.md,
     paddingBottom: spacing.xxl,
-  },
-  noriBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderRadius: 29,
-    marginBottom: spacing.lg,
-  },
-  noriWrite: {
-    flex: 1,
-    minHeight: 56,
-    justifyContent: 'center',
-    paddingLeft: 20,
-  },
-  noriTalk: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 4,
   },
   emptyText: {
     fontSize: 15,

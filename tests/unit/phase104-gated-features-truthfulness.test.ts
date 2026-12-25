@@ -67,8 +67,10 @@ describe('Phase 104: Gated Features Truthfulness and Barrier Verification', () =
     const termsContent = fs.readFileSync(termsPath, 'utf8');
 
     // Both files must explicitly state that optional modules remain disabled and cannot be marketed as available
-    expect(privacyContent).toMatch(/vault, rooms\/chat, live AI, production billing/i);
-    expect(termsContent).toMatch(/vault, rooms\/chat/i);
+    const disclosure =
+      /Not part of Daynori today: the document vault, shared rooms and chat, an AI chat service,\s+paid plans, and Google Drive/;
+    expect(privacyContent).toMatch(disclosure);
+    expect(termsContent).toMatch(disclosure);
   });
 
   it('verifies the provider assistant stays gated and Nori says where text is read', () => {

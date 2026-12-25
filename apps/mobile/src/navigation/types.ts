@@ -20,6 +20,8 @@ export type ActiveModal =
   | 'workspace-portability'
   | 'account-deletion'
   | 'expenses'
+  /** Private folders and file uploads. */
+  | 'files'
   | 'audio-recorder'
   | 'custom-sections'
   /** Synthetic Phase 46 harness only — not a production vault enablement. */

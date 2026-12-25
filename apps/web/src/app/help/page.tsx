@@ -21,7 +21,6 @@ import {
 } from '@daynori/domain';
 import { useShell } from '../../components/ShellContext';
 import { useAuth } from '../../components/AuthContext';
-import { isCorePreview } from '../../config/preview';
 import {
   clearHelpReturnContext,
   readContinueLearning,
@@ -721,9 +720,6 @@ function HelpPageInner() {
               See Support for troubleshooting and current contact status. No monitored inbox is
               invented here.
               {workspaceId ? null : null}
-              {isCorePreview
-                ? ' This free testing preview keeps uploads, live AI, rooms, and billing off.'
-                : null}
             </p>
             <Button
               variant="secondary"

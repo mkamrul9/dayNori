@@ -1025,7 +1025,7 @@ export async function deleteFileItem(
   _actorId: string,
   fileId: string,
   operationId?: string
-): Promise<void> {
+): Promise<string> {
   const file = await getFileItem(client, workspaceId, fileId);
 
   // 1. Release stored bytes
@@ -1075,6 +1075,7 @@ export async function deleteFileItem(
 
   // Physical deletion belongs exclusively to the committed job. Provider I/O
   // here could destroy bytes even if a later database commit/transaction fails.
+  return file.object_path;
 }
 
 /**

@@ -12,7 +12,6 @@ import { AiConsentHarness } from '../../components/AiConsentHarness';
 import { AssistantPanel } from '../../components/AssistantPanel';
 import { BillingPanel } from '../../components/BillingPanel';
 import { useAuth } from '../../components/AuthContext';
-import { isCorePreview } from '../../config/preview';
 
 function DeveloperToolsBody() {
   const { themeMode } = useShell();
@@ -61,13 +60,7 @@ function DeveloperToolsBody() {
         </div>
       </Card>
 
-      {isCorePreview ? (
-        <Feedback
-          severity="info"
-          themeMode={themeMode}
-          message="Core preview keeps provisional integration panels unavailable. Operator access does not override preview or production gates."
-        />
-      ) : workspaceId && csrfToken ? (
+      {workspaceId && csrfToken ? (
         <>
           <Card themeMode={themeMode} id="drive-connections" style={{ marginBottom: spacing.base }}>
             <DriveConnectionsPanel

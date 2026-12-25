@@ -36,7 +36,7 @@ import type {
 import { useAuth } from '../../components/AuthContext';
 import { useShell } from '../../components/ShellContext';
 import { createWebApiClient } from '../../data/webApiClient';
-import { isCorePreview } from '../../config/preview';
+import { useServiceCapabilities } from '../../config/capabilities';
 
 export default function CustomSectionsPage() {
   const router = useRouter();
@@ -44,6 +44,7 @@ export default function CustomSectionsPage() {
   const palette = colors[themeMode];
   const { workspaceId } = useAuth();
   const apiClient = createWebApiClient();
+  const capabilities = useServiceCapabilities();
 
   // Sections State
   const [sections, setSections] = useState<CustomSectionItem[]>([]);
@@ -801,10 +802,10 @@ export default function CustomSectionsPage() {
           initialValues={activeEditingRecord ? activeEditingRecord.values || {} : {}}
           initialFolderId={activeEditingRecord?.folderId}
           availableFolders={availableFolders}
-          attachmentsEnabled={!isCorePreview}
+          attachmentsEnabled={capabilities.files}
           attachmentsUnavailableMessage={
-            isCorePreview
-              ? 'New file attachments are off in this free testing preview. Existing attachment values stay preserved; other fields can still be saved.'
+            !capabilities.files
+              ? 'Attachments aren’t connected on this server yet. Everything else can still be saved.'
               : 'No verified files are available to attach yet. Existing attachment values stay preserved.'
           }
           themeMode={themeMode}

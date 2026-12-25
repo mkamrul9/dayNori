@@ -7,10 +7,10 @@ redeployed after each push (`manifest.start_url` `/today`, SW `daynori-static-v5
 
 - Web: https://daynori-web-preview.onrender.com (Render Free, Singapore).
 - API readiness: https://daynori-api-preview.onrender.com/v1/ready (Free, Singapore).
-- Source: `codex/free-core-preview`; Android source revision `840f147`.
-- Android: [download the APK](https://github.com/mkamrul9/dayNori/releases/download/preview-2026-10-22/daynori-preview-arm64.apk)
-  or open the [testing prerelease](https://github.com/mkamrul9/dayNori/releases/tag/preview-2026-10-22).
-- Successful Android build: [39734872562](https://github.com/mkamrul9/dayNori/actions/runs/39734872562).
+- Source: `codex/free-core-preview`.
+- Android: [download the APK](https://github.com/mkamrul9/dayNori/releases/download/preview-2026-12-25-2/daynori-preview-arm64.apk)
+  or open the [testing prerelease](https://github.com/mkamrul9/dayNori/releases/tag/preview-2026-12-25-2).
+- One link for every device: https://daynori-web-preview.onrender.com/get
 
 The closest fit for the current code is a Node/container host such as Render for
 Next.js and Fastify, with Supabase for identity and PostgreSQL. The web app has
@@ -24,13 +24,24 @@ payment method was added; the existing Render workspace has available free quota
 
 ## Selected free core profile
 
-Set `DAYNORI_CORE_PREVIEW=true` in the API, `NEXT_PUBLIC_DAYNORI_CORE_PREVIEW=true`
-when building web, and `EXPO_PUBLIC_DAYNORI_CORE_PREVIEW=true` when building Android.
-This rejects new file transfers/attachments and reminder/push mutations, disables
-upload/audio controls and displays the limits. Use sample content. The worker,
-scanner, storage provider and push credentials stay inactive. Background physical
-erasure/backup guarantees are unverified. Request timeouts allow 75 seconds for
-the free API to wake up; requests are not automatically duplicated.
+Every organizer feature is on. The apps ask the API what is connected
+(`GET /v1/public/capabilities`) and say so where something is not
+([ADR 0133](../../docs/decisions/0133-features-on-files-mascot-and-install-link.md)).
+
+**To turn on file uploads,** add two values to the API service and redeploy:
+
+| Name | Value |
+| --- | --- |
+| `SUPABASE_SERVICE_ROLE_KEY` | The project's secret key, from Supabase → Project Settings → API keys. Server only. |
+| `DAYNORI_FILE_CHECKS` | `basic` checks file type and signature. It is not antivirus. Leave it out and set `CLAMAV_HOST` when a scanner is available. |
+
+The API creates the private `private_assets` bucket itself and refuses a public one.
+`DAYNORI_CORE_PREVIEW=true` now only keeps the honest account-deletion wording while
+sign-in records cannot be erased automatically. Without a worker, reminders ring on
+the device that set them. Request timeouts allow 75 seconds for the free API to wake up.
+
+Before a public release, also set `DAYNORI_OPERATOR_NAME` and `DAYNORI_CONTACT_EMAIL`
+on the web service, and connect an email sender (SMTP) in Supabase.
 
 The owner created a project-only 24-hour setup token, saved privately in ignored
 `artifacts/local/supabase-preview-management-token`. No administrator password is

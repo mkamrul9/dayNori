@@ -87,7 +87,8 @@ describe('Phase 59: launch gates and disabled module denial', () => {
     expect((await fetch(`${baseUrl}/v1/rooms`, { headers: auth })).status).toBe(403);
     expect((await fetch(`${baseUrl}/v1/ai/consent`, { headers: auth })).status).toBe(403);
     expect((await fetch(`${baseUrl}/v1/billing/catalog`, { headers: auth })).status).toBe(403);
-    expect((await fetch(`${baseUrl}/v1/expenses`, { headers: auth })).status).toBe(403);
+    // Phase 133: the owner opened expenses, so the release barrier no longer covers them.
+    expect((await fetch(`${baseUrl}/v1/expenses`, { headers: auth })).status).not.toBe(403);
   });
 
   it('keeps core organizer usable under the same gates', async () => {

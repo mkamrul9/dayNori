@@ -114,8 +114,8 @@ describe('Phase 105: Visual Tokens, Accessibility, and Contrast Matrix', () => {
     });
 
     it('enforces warm notebook radii and spacing scale', () => {
-      expect(radii.card).toBe(14);
-      expect(radii.sheet).toBe(18);
+      expect(radii.card).toBe(20);
+      expect(radii.sheet).toBe(28);
       expect(radii.pill).toBe(9999);
       expect(spacing.base).toBe(16);
       expect(spacing.lg).toBe(24);

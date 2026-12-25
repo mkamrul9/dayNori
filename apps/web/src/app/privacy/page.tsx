@@ -1,96 +1,89 @@
-'use client';
-
 import React from 'react';
 import Link from 'next/link';
-import { colors, spacing, typography } from '@daynori/design-tokens';
-import { Card } from '@daynori/ui-web';
-import { useShell } from '../../components/ShellContext';
 
-/**
- * Draft privacy resource for local launch preparation.
- * Unresolved legal-entity / domain / retention fields are marked — not invented.
- */
+/** Who runs this deployment. Set both before a public release; stores require them. */
+const OPERATOR = process.env['DAYNORI_OPERATOR_NAME'];
+const CONTACT = process.env['DAYNORI_CONTACT_EMAIL'];
+
+export const metadata = { title: 'Privacy — Daynori' };
+
 export default function PrivacyPage() {
-  const { themeMode } = useShell();
-  const palette = colors[themeMode];
-
   return (
-    <main
-      id="main"
-      style={{
-        maxWidth: 860,
-        margin: '0 auto',
-        padding: `${spacing.lg}px ${spacing.base}px`,
-      }}
-    >
-      <h1
-        style={{
-          margin: 0,
-          fontSize: typography.webScale.welcomeTitle,
-          fontWeight: 800,
-          color: palette.text.primary,
-        }}
-      >
-        Privacy (draft)
-      </h1>
-      <p style={{ color: palette.text.secondary }}>
-        Daynori is a provisional name. This page describes implemented local behavior for launch
-        preparation. It is not a lawyer-approved policy and does not claim a deployed public URL.
+    <div className="dn-page dn-legal">
+      <header className="dn-page-head">
+        <h1>Privacy</h1>
+      </header>
+      <p>
+        Daynori stores what you write and upload so it can show it back to you on your devices.
+        There are no ads, no analytics trackers, and your content is not sold or used for
+        advertising.
       </p>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.base }}>
-        <Card themeMode={themeMode}>
-          <h2 style={{ marginTop: 0, color: palette.text.primary }}>Controller</h2>
-          <p style={{ color: palette.text.secondary }}>
-            <strong>UNRESOLVED:</strong> Legal entity name, registered address, and data-protection
-            contact. Do not invent an operator. Owner decision required before release validation.
-          </p>
-        </Card>
+      <h2>What is stored</h2>
+      <ul>
+        <li>Your email address, the name you choose, and what is needed to keep you signed in.</li>
+        <li>
+          What you add: notes, tasks, routines, events, expenses, journal entries, folders, photos,
+          files, and voice recordings you attach.
+        </li>
+        <li>Your settings, and the alarms you set.</li>
+        <li>
+          If you allow notifications, an address for your device so reminders can reach it. Turning
+          notifications off stops them.
+        </li>
+        <li>
+          Short technical logs, such as the time and result of a request. They do not contain what
+          you write.
+        </li>
+      </ul>
 
-        <Card themeMode={themeMode}>
-          <h2 style={{ marginTop: 0, color: palette.text.primary }}>What the app processes</h2>
-          <ul style={{ color: palette.text.secondary }}>
-            <li>Account identifiers and authentication tokens (session-scoped).</li>
-            <li>Personal organizer content you create: notes, tasks, routines, journals, files metadata/bytes.</li>
-            <li>Optional modules (vault, rooms/chat, live AI, production billing, Drive) remain disabled for the proposed release and must not be marketed as available.</li>
-            <li>No analytics SDK is assumed absent of collection — network/auth/storage still process account and content data.</li>
-          </ul>
-        </Card>
+      <h2>Talking to Nori</h2>
+      <p>
+        Nori sorts your messages on your own device. When you speak, your phone or browser turns the
+        sound into text, and may use its maker’s online service to do it. Daynori receives only the
+        text.
+      </p>
 
-        <Card themeMode={themeMode}>
-          <h2 style={{ marginTop: 0, color: palette.text.primary }}>Processors / subprocessors</h2>
-          <p style={{ color: palette.text.secondary }}>
-            <strong>UNRESOLVED:</strong> Production host, email delivery, object storage, and any
-            crash/telemetry vendors. Local development uses synthetic sinks and must not send real
-            verification email.
-          </p>
-        </Card>
+      <h2>Where it is kept</h2>
+      <p>
+        Accounts, content and files are kept with Supabase. The app is served by Render. Both
+        process data only to run Daynori. A copy of your recent items is also kept on each device
+        you sign in to, so the app works offline.
+      </p>
+      <p>
+        Data is encrypted while it travels. It is not end-to-end encrypted, so the operator of the
+        service could technically read it. Locking your screen does not encrypt your data.
+      </p>
 
-        <Card themeMode={themeMode}>
-          <h2 style={{ marginTop: 0, color: palette.text.primary }}>Retention, backups, deletion</h2>
-          <ul style={{ color: palette.text.secondary }}>
-            <li>
-              Account deletion is available in-app and via the public{' '}
-              <Link href="/account-deletion">account deletion</Link> resource (enumeration-safe;
-              verification required before destructive action).
-            </li>
-            <li>
-              Deletion suppression ledger retains content-free hashes for disaster-recovery
-              sanitization for a disclosed window (engineering default documented in backup runbook;
-              <strong> approved retention policy UNRESOLVED</strong>).
-            </li>
-            <li>Backup/restore of objects is separate from database snapshots.</li>
-          </ul>
-        </Card>
+      <p>
+        Not part of Daynori today: the document vault, shared rooms and chat, an AI chat service,
+        paid plans, and Google Drive.
+      </p>
 
-        <Card themeMode={themeMode}>
-          <h2 style={{ marginTop: 0, color: palette.text.primary }}>Security limits</h2>
-          <p style={{ color: palette.text.secondary }}>
-            Screen lock is not encryption. Vault remains disabled. Support inbox and on-call coverage
-            are <strong>unassigned</strong> until the owner names them.
-          </p>
-        </Card>
-      </div>
-    </main>
+      <h2>Your choices</h2>
+      <ul>
+        <li>
+          Export everything from <Link href="/settings/privacy">Settings, Privacy and data</Link>.
+        </li>
+        <li>
+          Delete your account and its content in the app, or from the{' '}
+          <Link href="/account-deletion">account deletion page</Link>. After that, a record with no
+          personal content is kept so a restored backup cannot bring your data back.
+        </li>
+      </ul>
+
+      <h2>Who to contact</h2>
+      {OPERATOR && CONTACT ? (
+        <p>
+          Daynori is run by {OPERATOR}. Write to <a href={`mailto:${CONTACT}`}>{CONTACT}</a> about
+          your data.
+        </p>
+      ) : (
+        <p>
+          This is a test version. The operator’s name and email will be listed here before the
+          public release. Until then, use the <Link href="/support">support form</Link>.
+        </p>
+      )}
+    </div>
   );
 }

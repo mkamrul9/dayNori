@@ -12,13 +12,12 @@ import {
   type FeaturePersonalization,
   type FeatureReleaseContext,
 } from '@daynori/domain';
-import { isCorePreview } from '../config/preview';
 import { useAuth } from '../components/AuthContext';
 
 function buildReleaseContext(): FeatureReleaseContext {
   return {
     platform: 'web',
-    corePreview: isCorePreview,
+    corePreview: false,
     production: process.env.NODE_ENV === 'production',
     moduleReleased: {
       // Gated modules stay closed unless a later phase flips true with real gates.

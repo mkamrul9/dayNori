@@ -293,9 +293,17 @@ export async function getWorkspace(
 }
 
 export async function listWorkspaces(client: PoolClient): Promise<WorkspaceRecord[]> {
+  // Row-level security still decides. The filter only names the same rows up front, because
+  // the policy alone calls a function for every workspace in the system.
   const res = await client.query<WorkspaceRecord>(
     `SELECT id, name, kind, owner_id, created_at, updated_at
      FROM app.workspaces
+     WHERE id = ANY (ARRAY(
+       SELECT workspace_id FROM app.workspace_memberships
+       WHERE user_id = (SELECT app.current_user_id())
+       UNION
+       SELECT id FROM app.workspaces WHERE owner_id = (SELECT app.current_user_id())
+     ))
      ORDER BY created_at DESC;`
   );
   return res.rows;

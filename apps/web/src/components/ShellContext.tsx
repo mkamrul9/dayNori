@@ -2,7 +2,13 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { colors, type DaynoriColors, type ThemeMode } from '@daynori/design-tokens';
+import {
+  colors,
+  TONE_NAMES,
+  tones,
+  type DaynoriColors,
+  type ThemeMode,
+} from '@daynori/design-tokens';
 import {
   readThemePreference,
   rememberThemeMode,
@@ -47,7 +53,7 @@ export interface ShellContextType {
 }
 
 /** Exposes the shared colour tokens to stylesheets, so rules never repeat a hex value. */
-function themeVariables(palette: DaynoriColors): React.CSSProperties {
+function themeVariables(palette: DaynoriColors, mode: ThemeMode): React.CSSProperties {
   return {
     '--dn-background': palette.background,
     '--dn-surface': palette.surface,
@@ -65,6 +71,13 @@ function themeVariables(palette: DaynoriColors): React.CSSProperties {
     '--dn-danger': palette.status.danger,
     '--dn-border': palette.border.subtle,
     '--dn-border-strong': palette.border.strong,
+    ...Object.fromEntries(
+      TONE_NAMES.flatMap((name) => [
+        [`--tone-${name}-soft`, tones[name][mode].soft],
+        [`--tone-${name}-ink`, tones[name][mode].ink],
+        [`--tone-${name}-solid`, tones[name][mode].solid],
+      ])
+    ),
   } as React.CSSProperties;
 }
 
@@ -281,7 +294,7 @@ export const ShellProvider: React.FC<{
       <div
         dir={direction}
         style={{
-          ...themeVariables(palette),
+          ...themeVariables(palette, themeMode),
           backgroundColor: palette.background,
           color: palette.text.primary,
           minHeight: '100vh',

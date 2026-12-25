@@ -75,7 +75,9 @@ export const MobileListRow: React.FC<MobileListRowProps> = ({
       accessibilityState={{ selected, disabled }}
       disabled={disabled}
       onPress={isInteractive ? onPress : undefined}
-      android_ripple={{ color: themeMode === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)' }}
+      android_ripple={{
+        color: themeMode === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)',
+      }}
       style={({ pressed }) => [
         styles.row,
         {
@@ -86,7 +88,8 @@ export const MobileListRow: React.FC<MobileListRowProps> = ({
           borderBottomColor: variant === 'divided' ? palette.border.subtle : borderColor,
           borderRadius,
           marginVertical,
-          opacity: pressed && isInteractive ? 0.8 : disabled ? 0.6 : 1,
+          opacity: disabled ? 0.6 : 1,
+          transform: [{ scale: pressed && isInteractive ? 0.98 : 1 }],
         },
         style,
       ]}

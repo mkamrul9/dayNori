@@ -30,8 +30,9 @@ export const MobileCard: React.FC<MobileCardProps> = ({
   const palette = colors[themeMode];
 
   let bg: string = palette.surface;
-  let borderColor: string = palette.border.subtle;
-  let elevation: number = 1;
+  // Cards lift off the page in light mode; in dark mode a hairline does that job better.
+  let borderColor: string = themeMode === 'dark' ? palette.border.subtle : 'transparent';
+  let elevation: number = 2;
 
   if (variant === 'flat') {
     bg = palette.surfaceRaised;
@@ -39,8 +40,7 @@ export const MobileCard: React.FC<MobileCardProps> = ({
     elevation = 0;
   } else if (variant === 'elevated') {
     bg = palette.surface;
-    borderColor = palette.border.subtle;
-    elevation = 2;
+    elevation = 4;
   } else if (variant === 'outlined') {
     bg = palette.surface;
     borderColor = palette.border.subtle;
@@ -60,9 +60,9 @@ export const MobileCard: React.FC<MobileCardProps> = ({
           borderColor,
           elevation,
           shadowColor: themeMode === 'dark' ? '#000000' : palette.text.primary,
-          shadowOffset: { width: 0, height: elevation > 0 ? 1 : 0 },
-          shadowOpacity: elevation > 1 ? 0.12 : elevation > 0 ? 0.06 : 0,
-          shadowRadius: elevation * 2,
+          shadowOffset: { width: 0, height: elevation * 2 },
+          shadowOpacity: elevation > 0 ? 0.08 : 0,
+          shadowRadius: elevation * 4,
         },
         style,
       ]}

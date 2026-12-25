@@ -176,3 +176,66 @@ export const AccessibilityInfo = {
 export function useColorScheme(): 'light' | 'dark' | null {
   return 'light';
 }
+
+/** Nothing moves in tests: a started animation reports that it did not finish. */
+class AnimatedValue {
+  constructor(private value: number) {}
+  setValue(value: number) {
+    this.value = value;
+  }
+  stopAnimation(callback?: (value: number) => void) {
+    callback?.(this.value);
+  }
+  interpolate(_config: unknown) {
+    return this.value;
+  }
+}
+
+class AnimatedValueXY {
+  x: AnimatedValue;
+  y: AnimatedValue;
+  constructor(at: { x: number; y: number } = { x: 0, y: 0 }) {
+    this.x = new AnimatedValue(at.x);
+    this.y = new AnimatedValue(at.y);
+  }
+  setValue(at: { x: number; y: number }) {
+    this.x.setValue(at.x);
+    this.y.setValue(at.y);
+  }
+  stopAnimation(callback?: () => void) {
+    callback?.();
+  }
+  getTranslateTransform() {
+    return [{ translateX: this.x }, { translateY: this.y }];
+  }
+}
+
+const animation = () => ({
+  start: (done?: (result: { finished: boolean }) => void) => {
+    if (done) queueMicrotask(() => done({ finished: false }));
+  },
+  stop: () => {},
+});
+
+export const Animated = {
+  View: 'Animated.View',
+  Value: AnimatedValue,
+  ValueXY: AnimatedValueXY,
+  timing: animation,
+  delay: animation,
+  loop: animation,
+  sequence: animation,
+};
+
+export const Easing = {
+  quad: (t: number) => t * t,
+  inOut: (easing: (t: number) => number) => easing,
+};
+
+export const Keyboard = {
+  addListener: () => ({ remove: () => {} }),
+  dismiss: () => {},
+};
+
+export const PanResponder = { create: () => ({ panHandlers: {} }) };
+export const PixelRatio = { getFontScale: () => 1, get: () => 2 };

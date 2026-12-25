@@ -14,6 +14,21 @@ export const HealthCheckResponseSchema = z.object({
 
 export type HealthCheckResponse = z.infer<typeof HealthCheckResponseSchema>;
 
+/** Optional services this deployment has connected. Never describes a user's own permissions. */
+export const ServiceCapabilitiesSchema = z.object({
+  files: z.boolean(),
+  expenses: z.boolean(),
+  webPush: z.boolean(),
+});
+export type ServiceCapabilities = z.infer<typeof ServiceCapabilitiesSchema>;
+
+export const ServiceCapabilitiesResponseSchema = z.object({
+  data: ServiceCapabilitiesSchema,
+  meta: ResponseMetaSchema,
+});
+
+export type ServiceCapabilitiesResponse = z.infer<typeof ServiceCapabilitiesResponseSchema>;
+
 export const ReadinessStatusSchema = z.enum(['ready', 'degraded', 'unavailable']);
 
 export const ReadinessCheckDataSchema = z.object({

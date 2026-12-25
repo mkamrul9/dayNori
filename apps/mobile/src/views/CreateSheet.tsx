@@ -3,7 +3,6 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, radii, spacing, touchTargets, type ThemeMode } from '@daynori/design-tokens';
 import { Icon, MobileButton, MobileModalSheet, MobileTextField } from '@daynori/ui-mobile';
 import type { CreateDraft } from '../navigation/types';
-import { isCorePreview } from '../config/runtime.js';
 
 export interface CreateSheetProps {
   visible: boolean;
@@ -115,40 +114,33 @@ export const CreateSheet: React.FC<CreateSheetProps> = ({
               { key: 'file', label: 'File', icon: 'file' },
               { key: 'journal', label: 'Journal', icon: 'book' },
             ] as const
-          )
-            .filter((t) => !isCorePreview || t.key !== 'file')
-            .map((t) => {
-              const isSelected = itemType === t.key;
-              const itemColor = isSelected ? palette.action.label : palette.text.primary;
-              return (
-                <Pressable
-                  key={t.key}
-                  testID={`create-type-${t.key}`}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Item type ${t.label}`}
-                  accessibilityState={{ selected: isSelected }}
-                  onPress={() => handleTypeSelect(t.key)}
-                  disabled={isSaving}
-                  style={[
-                    styles.typeButton,
-                    {
-                      backgroundColor: isSelected ? palette.action.primary : palette.surfaceRaised,
-                      borderColor: isSelected ? palette.action.primary : palette.border.subtle,
-                    },
-                  ]}
-                >
-                  <Icon name={t.icon} size={15} color={itemColor} />
-                  <Text
-                    style={[
-                      styles.typeButtonText,
-                      { color: itemColor, marginLeft: 4 },
-                    ]}
-                  >
-                    {t.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
+          ).map((t) => {
+            const isSelected = itemType === t.key;
+            const itemColor = isSelected ? palette.action.label : palette.text.primary;
+            return (
+              <Pressable
+                key={t.key}
+                testID={`create-type-${t.key}`}
+                accessibilityRole="button"
+                accessibilityLabel={`Item type ${t.label}`}
+                accessibilityState={{ selected: isSelected }}
+                onPress={() => handleTypeSelect(t.key)}
+                disabled={isSaving}
+                style={[
+                  styles.typeButton,
+                  {
+                    backgroundColor: isSelected ? palette.action.primary : palette.surfaceRaised,
+                    borderColor: isSelected ? palette.action.primary : palette.border.subtle,
+                  },
+                ]}
+              >
+                <Icon name={t.icon} size={15} color={itemColor} />
+                <Text style={[styles.typeButtonText, { color: itemColor, marginLeft: 4 }]}>
+                  {t.label}
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
 
         {/* Inputs — stable testIDs distinct from type chips and submit */}

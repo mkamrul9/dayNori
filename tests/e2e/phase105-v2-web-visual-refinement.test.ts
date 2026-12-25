@@ -193,10 +193,9 @@ describe('Phase 105: Web/PWA Visual Refinement and Modern Interface E2E Evidence
     const settingsContent = fs.readFileSync(settingsPath, 'utf8');
     const libraryContent = fs.readFileSync(libraryPath, 'utf8');
 
-    // Settings consolidated card
-    expect(settingsContent).toContain('SETTINGS_GROUPS.map((group, index)');
-    expect(settingsContent).toContain(
-      "borderBottom: isLast ? 'none' : `1px solid ${palette.border.subtle}`"
+    // Every settings group sits in one shared list card (Phase 133 moved its styles to CSS)
+    expect(settingsContent).toMatch(
+      /className="dn-surface dn-list"[^>]*>\s*\{SETTINGS_GROUPS\.map/
     );
 
     // Library clean search and bullet separator

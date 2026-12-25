@@ -162,18 +162,31 @@ export class SupabaseStorageProvider
   }
 }
 
+function issuerOrigin(issuer: string | undefined): string {
+  return issuer ? new URL(issuer).origin : '';
+}
+
 export function createConfiguredStorageProvider(
   pool: Pool,
   env: NodeJS.ProcessEnv = process.env,
   transport?: typeof fetch
 ): SupabaseStorageProvider | undefined {
-  if (!env['SUPABASE_URL'] && !env['SUPABASE_SERVICE_ROLE_KEY']) return undefined;
+  // The project URL alone is ordinary Auth configuration; only the server key connects storage.
+  const serviceRoleKey = env['SUPABASE_SERVICE_ROLE_KEY'];
+  if (!serviceRoleKey) return undefined;
   return new SupabaseStorageProvider(
     {
-      url: env['SUPABASE_URL'] ?? '',
-      serviceRoleKey: env['SUPABASE_SERVICE_ROLE_KEY'] ?? '',
-      apiOrigin: env['DAYNORI_API_ORIGIN'] ?? '',
-      signingSecret: env['STORAGE_CAPABILITY_SECRET'] ?? '',
+      url: env['SUPABASE_URL'] ?? issuerOrigin(env['SUPABASE_JWT_ISSUER']),
+      serviceRoleKey,
+      // Render publishes the service's own HTTPS origin.
+      apiOrigin: env['DAYNORI_API_ORIGIN'] ?? env['RENDER_EXTERNAL_URL'] ?? '',
+      // Derived one-way, so a leaked upload link never helps recover the server key.
+      signingSecret:
+        env['STORAGE_CAPABILITY_SECRET'] ??
+        crypto
+          .createHmac('sha256', serviceRoleKey)
+          .update('daynori:storage-capability:v1')
+          .digest('hex'),
     },
     async (claim, transfer) => {
       const workspaceId = z.string().uuid().safeParse(claim.objectPath.split('/')[0]);

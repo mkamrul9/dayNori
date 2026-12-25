@@ -6,13 +6,12 @@ import { AppBottomNav } from './AppBottomNav';
 import { AppHeader } from './AppHeader';
 import { AppModals } from './AppModals';
 import { AppSidebar } from './AppSidebar';
-import { PreviewNotice } from './PreviewNotice';
 import { AppStatusBanners } from './AppStatusBanners';
 import { FirstLoginOnboardingGate } from './FirstLoginOnboardingGate';
 import { useShell } from './ShellContext';
 import { NoriProvider } from '../nori/NoriContext';
+import { NoriCompanion } from '../nori/NoriCompanion';
 import { AlarmRinger } from '../nori/AlarmRinger';
-import { isCorePreview } from '../config/preview';
 import { subscribeVisualViewport } from '../browser/visualViewportAdapter';
 import { TourCoachmark } from '../tours/TourCoachmark';
 
@@ -28,7 +27,6 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         <RouteAnnouncer message={routeAnnouncement} />
         <FirstLoginOnboardingGate />
         <AppHeader />
-        {isCorePreview && <PreviewNotice themeMode={themeMode} />}
 
         <div style={{ display: 'flex', flex: 1, position: 'relative', minWidth: 0 }}>
           <AppSidebar />
@@ -55,6 +53,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         <AppBottomNav />
         <AppStatusBanners />
         <AlarmRinger />
+        <NoriCompanion />
         <AppModals />
         <TourCoachmark />
       </div>

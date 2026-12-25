@@ -1,6 +1,6 @@
 import { Icon } from './Icon.js';
 import React, { useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, radii, spacing, touchTargets, type ThemeMode } from '@daynori/design-tokens';
 import {
   formatByteSize,
@@ -50,6 +50,15 @@ export const MobileFilePreviewSheet: React.FC<MobileFilePreviewSheetProps> = ({
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const [isOfflineActive, setIsOfflineActive] = useState<boolean>(false);
   const [isUpdatingOffline, setIsUpdatingOffline] = useState<boolean>(false);
+  const [confirmingDelete, setConfirmingDelete] = useState<boolean>(false);
+  const [isDeleting, setIsDeleting] = useState<boolean>(false);
+  const [deleteFailed, setDeleteFailed] = useState<boolean>(false);
+
+  const fileId = file?.id;
+  useEffect(() => {
+    setConfirmingDelete(false);
+    setDeleteFailed(false);
+  }, [visible, fileId]);
 
   useEffect(() => {
     if (visible && file) {
@@ -83,6 +92,24 @@ export const MobileFilePreviewSheet: React.FC<MobileFilePreviewSheetProps> = ({
       setIsOfflineActive(next);
     } finally {
       setIsUpdatingOffline(false);
+    }
+  };
+
+  // Deleting removes the stored bytes, so there is no undo. Ask once.
+  const handleDelete = async () => {
+    if (!onDelete || isDeleting) return;
+    if (!confirmingDelete) {
+      setConfirmingDelete(true);
+      return;
+    }
+    setIsDeleting(true);
+    setDeleteFailed(false);
+    try {
+      await onDelete(file);
+    } catch {
+      setDeleteFailed(true);
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -125,7 +152,7 @@ export const MobileFilePreviewSheet: React.FC<MobileFilePreviewSheetProps> = ({
             >
               {file.quarantineStatus === 'verified' ? (
                 <>
-                  <Icon name="check" color={palette.action.primary} /> Verified Clean
+                  <Icon name="check" color={palette.action.primary} /> Checked
                 </>
               ) : file.quarantineStatus === 'rejected' ? (
                 <>
@@ -155,10 +182,6 @@ export const MobileFilePreviewSheet: React.FC<MobileFilePreviewSheetProps> = ({
               </Text>
             </View>
           )}
-
-          <Text style={[styles.checksumText, { color: palette.text.muted }]}>
-            SHA: {file.sha256Checksum.slice(0, 8)}...
-          </Text>
         </View>
 
         {/* Quarantine / Rejection Notice */}
@@ -267,6 +290,14 @@ export const MobileFilePreviewSheet: React.FC<MobileFilePreviewSheetProps> = ({
           </Text>
         </View>
 
+        {deleteFailed && (
+          <MobileFeedback
+            severity="danger"
+            message="This file could not be deleted. Check your connection and try again."
+            themeMode={themeMode}
+          />
+        )}
+
         {/* Action Controls */}
         <View style={styles.actionRow}>
           {onToggleOffline && file.quarantineStatus === 'verified' && (
@@ -290,14 +321,37 @@ export const MobileFilePreviewSheet: React.FC<MobileFilePreviewSheetProps> = ({
                   color: isOfflineActive ? palette.text.primary : palette.action.primary,
                 }}
               >
-                {isOfflineActive ? (<><Icon name='check' /> {'Available Offline'}</>) : (<><Icon name='download' /> {'Save Offline'}</>)}
+                {isOfflineActive ? (
+                  <>
+                    <Icon name="check" /> {'Available Offline'}
+                  </>
+                ) : (
+                  <>
+                    <Icon name="download" /> {'Save Offline'}
+                  </>
+                )}
               </Text>
             </Pressable>
           )}
 
+          {downloadUrl?.startsWith('http') && file.quarantineStatus === 'verified' && (
+            <MobileButton
+              variant="subtle"
+              themeMode={themeMode}
+              onPress={() => void Linking.openURL(downloadUrl)}
+            >
+              Open
+            </MobileButton>
+          )}
+
           {onDelete && (
-            <MobileButton variant="secondary" themeMode={themeMode} onPress={() => onDelete(file)}>
-              Delete
+            <MobileButton
+              variant={confirmingDelete ? 'danger' : 'secondary'}
+              themeMode={themeMode}
+              disabled={isDeleting}
+              onPress={() => void handleDelete()}
+            >
+              {confirmingDelete ? 'Yes, delete for good' : 'Delete'}
             </MobileButton>
           )}
 
@@ -329,10 +383,6 @@ const styles = StyleSheet.create({
   badgeText: {
     fontSize: 12,
     fontWeight: '600',
-  },
-  checksumText: {
-    fontSize: 11,
-    marginLeft: 'auto',
   },
   previewContainer: {
     borderRadius: radii.card,

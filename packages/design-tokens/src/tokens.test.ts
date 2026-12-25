@@ -29,9 +29,9 @@ describe('Design Tokens & Contrast Verification', () => {
 
   it('provides shared layout spacing, radii, and touch target scales', () => {
     expect(spacing.base).toBe(16);
-    expect(radii.sm).toBe(10);
-    expect(radii.card).toBe(14);
-    expect(radii.sheet).toBe(18);
+    expect(radii.sm).toBe(14);
+    expect(radii.card).toBe(20);
+    expect(radii.sheet).toBe(28);
     expect(touchTargets.webMin).toBe(44);
     expect(touchTargets.mobileMin).toBe(48);
   });

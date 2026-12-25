@@ -779,7 +779,9 @@ describe('UI Web Primitives Accessibility & Interaction Contracts', () => {
 
       expect(html).toContain('role="dialog"');
       expect(html).toContain('architecture-diagram.png');
-      expect(html).toContain('Verified Clean');
+      expect(html).toContain('Checked');
+      // Some deployments run type checks only, so the label must not promise a virus scan.
+      expect(html).not.toContain('Verified Clean');
       expect(html).toContain('data-icon="check"');
       expect(html).toContain('512 KB');
     });
@@ -942,7 +944,8 @@ describe('UI Web Primitives Accessibility & Interaction Contracts', () => {
             affectedRecordCount: 5,
             hasIncompatibleChanges: true,
             canMigrateSafely: true,
-            summary: '1 field type changed. 5 existing record(s) will be migrated to the new schema.',
+            summary:
+              '1 field type changed. 5 existing record(s) will be migrated to the new schema.',
           },
           onConfirmMigration: async () => {},
         })

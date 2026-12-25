@@ -1,5 +1,21 @@
 # Changelog
 
+## Phase 133 — Features on, file folders, Nori the mascot, one install link — 2026-12-25
+
+- **Every organizer feature is on, and the testing banner is gone.** The server now reports what is connected, so uploads switch on when storage is added, without a new app. A feature that is not connected says so where it is used.
+- **Files.** Make folders for Government, Private, Health or anything else, with your own names, colours and icons, up to five levels deep. Upload several files straight into a folder on web and Android, drag and drop on a computer. Removing a folder keeps its files.
+- **Nori walks around the screen.** Nori strolls, hops onto cards, naps, waves and gives short tips. Drag Nori anywhere, tap to talk, or switch it off in Settings. It stands still when the device asks for reduced motion.
+- **A one-minute guide** led by Nori replaces the old tutorial on web and Android. Replay it from Settings.
+- **A new look.** Today greets you under a sky that follows the time of day. Navigation floats, every place has its own colour, corners are softer, and pages, buttons and windows move gently. Settings and sign-in are redesigned.
+- **One link for every phone:** `/get` shows Android, iPhone or iPad the right steps. On iPhone and iPad, Daynori installs from Safari to the Home Screen.
+- **Play Store preparation:** signed-bundle workflow, upload-key script, icon, feature graphic, listing, and data-safety answers. Nothing was submitted.
+- The privacy page now says plainly what is stored and where, and deleting a file removes its stored bytes at once.
+- Fixed: uploads from the web needed a separate cross-origin setting on the API. They now travel through the site's own address.
+- Fixed: the web proxy decoded request bodies as text, which would have damaged photos and documents.
+- Fixed: opening the workspace list slowed down with the total number of people using Daynori. It now depends only on your own workspaces.
+- Fixed: deleting an account no longer reads everyone else's items. Migration `00081` adds indexes only.
+- ADR 0133 records the decisions. Vault, shared rooms, Google Drive, paid plans and open-ended AI chat stay closed.
+
 ## Phase 132 — Nori alarms, voice, widget, and Daylight identity — 2026-12-25
 
 - **Tell Nori anything.** One message, typed or spoken, is split into tasks, events, routines, expenses, notes and journal entries and filed at once, with Undo and a way to change the type. It runs on the device and works offline. A missing amount is asked for, not guessed.

@@ -1,0 +1,73 @@
+# Phase 133: Features on, custom file folders, wandering Nori, and one install link
+
+- Status: **complete for the implementation**. No store submission was made.
+- Selected by the owner on 2026-12-25: every feature on, no testing banner, their own file folders, a mascot, an easy tutorial, a modern look, one link for Android and iPhone, and whatever the Play Store needs.
+- Branch: `codex/free-core-preview`. Unrelated working-tree edits were left alone and are not in this commit.
+- Decisions: [ADR 0133](../decisions/0133-features-on-files-mascot-and-install-link.md).
+
+## Delivered
+
+- **Features on.** The build-time preview flag and the banner are gone from web and Android. The server reports what is connected, and the apps read it.
+- **Files.** Folders with custom names, eight colours and sixteen icons, up to five levels deep; starter sets such as Government and Private; several uploads at once with progress; preview, download, and delete with a confirmation. Web and Android.
+- **Nori.** A mascot that walks, hops onto cards, waves, naps and gives tips. It can be dragged, tapped or switched off, and stands still with reduced motion.
+- **Guide.** Six short steps led by Nori, replayable from Settings.
+- **Look and motion.** New Today header, floating navigation, coloured places, softer corners, page and window transitions, redesigned Settings and sign-in.
+- **One link.** `/get` shows the right install steps on Android, iPhone, iPad and computers.
+- **Play Store preparation.** [Checklist, listing and data-safety answers](../release/play/README.md), icon, feature graphic, signed-bundle workflow, upload-key script.
+- **Public pages.** Privacy, terms, account deletion and support say what is true today in plain words.
+
+## Faults found and fixed
+
+- The web proxy decoded request bodies as text, which would have damaged photos and documents.
+- Web uploads needed a separate cross-origin setting on the API. They now use the site's own address.
+- The file window said "Verified Clean" even when only the type and signature were checked. It now says "Checked".
+- One tap deleted a file for good. It now asks once, and says so if the deletion fails.
+- Deleted files left their stored bytes behind until a worker ran.
+- Listing a person's workspaces called the access check for every workspace in the system. With 11,685 workspaces it took 2.8 seconds on the test computer; it now takes 11 ms and returns the same rows. Access rules are unchanged.
+- Deleting an account read every item in the system. Migration `00081` adds the missing indexes, and only indexes. Confirming a deletion went from 9.0 to 3.1 seconds on the test computer, and no table is scanned in full any more.
+- One pattern in Nori's sentence reader slowed down with the square of the message length.
+- Windows clipped their right edge and focus rings when they scrolled.
+
+## Verification (2026-12-25, Windows 11, Node 24.21.0)
+
+The computer was short of memory and shared with other work, so the full runs below had time-outs. Every file that failed was run again on its own.
+
+| Check | First full run | After fixes and reruns |
+| --- | --- | --- |
+| `vitest run tests/unit --maxWorkers=2` | 232 of 233 | the one failure, an outdated style check, passes |
+| `vitest run packages apps --maxWorkers=2` | 668 of 674 | five fixed; one older failure remains (below) |
+| `vitest run tests/integration` with `.env` | 963 of 982, 3 skipped | all seven affected files pass |
+| `vitest run tests/security tests/contract tests/e2e` with `.env` | 321 of 325 | three fixed; one older failure remains (below) |
+| `tsc --noEmit` in web, mobile, API | clean | |
+| `eslint` on every changed source file | clean | |
+| `next build` in `apps/web` | succeeded | |
+| `node scripts/validate-planning.mjs`, `node scripts/check-brand-assets.mjs` | passed | |
+
+The account-deletion file (`phase36`) passes alone, and passed 20 of 20 with `--testTimeout=30000`. At the normal 5-second limit it can still time out on this computer when other suites run beside it. The search benchmark needed `--testTimeout=240000`: its setup refreshes statistics on 848,000 items left by earlier load tests. Searches took 0.15 to 0.26 seconds once warm.
+
+`tests/release`: 45 of 52 passed. The seven failures compare the tree with frozen candidates, and are the same seven as before this phase.
+
+Failures that existed before this phase and were left alone:
+
+- `apps/api/src/api.test.ts`, rate limiting: it calls `/v1/health`, which Phase 124 exempted from the limiter.
+- `phase102`, `PUB-REHEARSAL-07`: a sentence is missing from the publication record.
+
+Checked by hand on the production web build with a synthetic local account and in-memory storage:
+
+- Added the Government set, renamed it, changed its colour, uploaded a PNG, previewed it, fetched it back at the same byte size, and deleted it. An `.exe` was refused with a reason.
+- Today, Settings, Files and the guide at 375 × 812, 768 × 1024 and 1280 × 800, in light and dark.
+
+## Not verified
+
+- Migrations `00075` to `00081` on the hosted database. Applying them needs the owner's approval.
+- Uploads on the hosted service. They need the owner to add the storage secret first.
+- A real iPhone, iPad or Android phone, and file picking on Android.
+- Removing a folder that still holds files, in the browser.
+
+## Open, and why
+
+- **Vault, shared rooms, Google Drive, paid plans, open-ended AI chat** stay closed. Each needs a security review, moderation, a provider approval or a paid account.
+- **File checks** on the free service cover type and signature. A virus scanner is needed before people can share files.
+- **Email to new people** needs a custom sender in Supabase.
+- **Reminders from the server** need a worker. Until then an alarm rings on the device that has it.
+- **Play Store and App Store** steps that need the owner's identity or payment are in the checklist.

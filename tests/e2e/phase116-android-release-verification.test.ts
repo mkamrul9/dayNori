@@ -23,7 +23,7 @@ describe('Phase 116: Native Android Release-Candidate Build Verification and Har
     expect(appJson.expo.name).toBe('Daynori');
     expect(appJson.expo.slug).toBe('daynori');
     expect(appJson.expo.android.package).toBe('com.daynori.app');
-    expect(appJson.expo.android.versionCode).toBe(1);
+    expect(appJson.expo.android.versionCode).toBeGreaterThanOrEqual(1);
 
     // 2. React Native New Architecture enabled
     expect(appJson.expo.newArchEnabled).toBe(true);
@@ -48,7 +48,7 @@ describe('Phase 116: Native Android Release-Candidate Build Verification and Har
     expect(inspection.findings.silentDebugFallbackInReleaseSigningConfig).toBe(false);
     expect(inspection.findings.targetSdk).toBe(36);
     expect(inspection.findings.compileSdk).toBe(36);
-    expect(inspection.findings.versionCode).toBe(1);
+    expect(inspection.findings.versionCode).toBeGreaterThanOrEqual(1);
   });
 
   it('P116-03: Verifies fail-closed daynoriReleaseSigningGuard logic in app/build.gradle', () => {

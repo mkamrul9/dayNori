@@ -25,11 +25,13 @@ import {
   getFileDownloadCapability,
   getFileItem,
   deleteFileItem,
+  PRIVATE_ASSETS_BUCKET,
   linkItemAttachment,
   listItemAttachments,
   unlinkItemAttachment,
   type ReservationRecord,
 } from '../../modules/files/service.js';
+import { getDefaultStorageProvider } from '../../modules/files/storageAdapter.js';
 import { getStorageUsage } from '../../modules/files/quotaService.js';
 import { validateResponse, NotFoundError } from '../../plugins/errorHandler.js';
 
@@ -299,9 +301,16 @@ export function registerFileRoutes(app: FastifyInstance, pool: Pool): void {
         (request.headers['x-operation-id'] as string) ||
         (request.query as { operationId?: string })?.operationId;
 
-      await withTenantContext(pool, { userId: actor.userId, workspaceId }, async (client) => {
-        return deleteFileItem(client, workspaceId, actor.userId, fileId, operationId);
-      });
+      const objectPath = await withTenantContext(
+        pool,
+        { userId: actor.userId, workspaceId },
+        (client) => deleteFileItem(client, workspaceId, actor.userId, fileId, operationId)
+      );
+      // The committed job still owns deletion and its retries. Erasing now as well means a
+      // private document does not outlive its record where no worker is running.
+      await getDefaultStorageProvider()
+        .deleteObject(PRIVATE_ASSETS_BUCKET, objectPath)
+        .catch(() => request.log.warn('Stored bytes remain queued for deletion'));
 
       return reply.status(200).send({
         data: { success: true },
@@ -411,20 +420,16 @@ export function registerFileRoutes(app: FastifyInstance, pool: Pool): void {
         (request.headers['x-operation-id'] as string) ||
         (request.query as { operationId?: string })?.operationId;
 
-      await withTenantContext(
-        pool,
-        { userId: actor.userId, workspaceId },
-        async (client) => {
-          return unlinkItemAttachment(
-            client,
-            workspaceId,
-            actor.userId,
-            itemId,
-            attachmentId,
-            operationId
-          );
-        }
-      );
+      await withTenantContext(pool, { userId: actor.userId, workspaceId }, async (client) => {
+        return unlinkItemAttachment(
+          client,
+          workspaceId,
+          actor.userId,
+          itemId,
+          attachmentId,
+          operationId
+        );
+      });
 
       return reply.status(200).send({
         data: { success: true },

@@ -1,0 +1,630 @@
+/*
+ * The Daynori look: a sky that follows the time of day, soft raised surfaces, one colour per
+ * place, and short springy movement. Every animation here is switched off by the
+ * prefers-reduced-motion rule in globals.css.
+ */
+:root {
+  --dn-spring: cubic-bezier(0.2, 1.25, 0.35, 1);
+  --dn-glide: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dn-lift: 0 1px 2px rgb(22 40 74 / 0.05), 0 10px 28px -12px rgb(22 40 74 / 0.16);
+  --dn-float: 0 2px 6px rgb(22 40 74 / 0.08), 0 18px 44px -14px rgb(22 40 74 / 0.32);
+  --dn-hairline: rgb(22 40 74 / 0.06);
+}
+[data-theme='dark'] {
+  --dn-lift: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 12px 28px -14px rgb(0 0 0 / 0.7);
+  --dn-float: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 20px 44px -14px rgb(0 0 0 / 0.8);
+  --dn-hairline: rgb(255 255 255 / 0.07);
+}
+
+@keyframes dn-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes dn-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+}
+@keyframes dn-sheet {
+  from {
+    opacity: 0;
+    transform: translateY(40px) scale(0.98);
+  }
+}
+@keyframes dn-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Pages arrive as a short cascade rather than all at once. */
+.daynori-page,
+.dn-page {
+  animation: none;
+}
+.daynori-page > *,
+.dn-page > *,
+.dn-sections > * {
+  animation: dn-rise 420ms var(--dn-glide) both;
+}
+:is(.daynori-page, .dn-page, .dn-sections) > :nth-child(2) {
+  animation-delay: 50ms;
+}
+:is(.daynori-page, .dn-page, .dn-sections) > :nth-child(3) {
+  animation-delay: 100ms;
+}
+:is(.daynori-page, .dn-page, .dn-sections) > :nth-child(n + 4) {
+  animation-delay: 150ms;
+}
+
+:where(button, a, summary) {
+  transition:
+    transform 220ms var(--dn-spring),
+    background-color 180ms ease,
+    color 180ms ease,
+    box-shadow 220ms ease;
+}
+:where(button:not(:disabled), a.dn-row, a.dn-tab, summary):active {
+  transform: scale(0.965);
+}
+
+/* Header: part of the page until something scrolls beneath it. */
+.daynori-app-header {
+  background: color-mix(in srgb, var(--dn-background) 78%, transparent);
+  backdrop-filter: blur(18px) saturate(1.5);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+}
+
+/* Phone navigation: a floating bar, with Nori raised at its centre. */
+.dn-bottom-nav {
+  inset: auto 12px calc(10px + env(safe-area-inset-bottom, 0px));
+  min-height: 0;
+  height: 62px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 31px;
+  background: color-mix(in srgb, var(--dn-surface) 86%, transparent);
+  box-shadow: var(--dn-float);
+  outline: 1px solid var(--dn-hairline);
+  backdrop-filter: blur(22px) saturate(1.7);
+  -webkit-backdrop-filter: blur(22px) saturate(1.7);
+}
+.dn-tab {
+  position: relative;
+  gap: 2px;
+  font-size: 11px;
+  font-weight: 550;
+}
+.dn-tab svg {
+  transition: transform 320ms var(--dn-spring);
+}
+.dn-tab[aria-current='page'] svg {
+  transform: translateY(-1px) scale(1.12);
+}
+.dn-tab::before {
+  content: '';
+  position: absolute;
+  inset: 7px 5px;
+  z-index: -1;
+  border-radius: 24px;
+  background: var(--dn-action-subtle);
+  opacity: 0;
+  transform: scale(0.6);
+  transition:
+    opacity 200ms ease,
+    transform 320ms var(--dn-spring);
+}
+.dn-tab[aria-current='page']::before {
+  opacity: 1;
+  transform: none;
+}
+.dn-tab-nori::before {
+  content: none;
+}
+.dn-tab-nori img {
+  padding: 12px;
+  margin-top: -22px;
+  border-radius: 50%;
+  background: var(--dn-surface);
+  box-shadow: var(--dn-float);
+}
+
+.dn-side-link {
+  min-height: 46px;
+  border-radius: 23px;
+}
+
+/* Surfaces lift off the page instead of being outlined. */
+.dn-surface {
+  border: 0;
+  border-radius: 24px;
+  box-shadow: var(--dn-lift);
+  outline: 1px solid var(--dn-hairline);
+  outline-offset: -1px;
+}
+.dn-row {
+  min-height: 60px;
+}
+.dn-list > li + li,
+.dn-surface:not(.dn-row) > * + * {
+  border-top-color: var(--dn-hairline);
+}
+a.dn-row:hover,
+button.dn-row:hover {
+  background: var(--dn-surface-raised);
+}
+.dn-page-head h1 {
+  font-size: clamp(30px, 8vw, 38px);
+  font-weight: 750;
+  letter-spacing: -0.035em;
+}
+.dn-section-head h2 {
+  font-size: 19px;
+  letter-spacing: -0.015em;
+}
+.dn-tone-chip {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 15px;
+  background: var(--tone-soft);
+  color: var(--tone-ink);
+}
+.dn-primary-button,
+.dn-soft-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 24px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.dn-primary-button {
+  box-shadow: 0 8px 20px -8px color-mix(in srgb, var(--dn-action) 70%, transparent);
+}
+.dn-primary-button.desktop-only {
+  min-height: 44px;
+}
+.dn-soft-button {
+  background: var(--dn-action-subtle);
+  color: var(--dn-action-subtle-text);
+}
+.dn-primary-button:disabled,
+.dn-soft-button:disabled {
+  background: var(--dn-disabled);
+  color: var(--dn-disabled-text);
+  box-shadow: none;
+  cursor: default;
+}
+.dn-input,
+.dn-filters select {
+  border-color: transparent;
+  border-radius: 18px;
+  background: var(--dn-surface);
+  box-shadow: var(--dn-lift);
+  /* The 3:1 boundary a field needs, drawn inside so it does not look like a box. */
+  outline: 1px solid var(--dn-border-strong);
+  outline-offset: -1px;
+}
+.dn-check input {
+  width: 26px;
+  height: 26px;
+  transition:
+    background-color 200ms ease,
+    transform 320ms var(--dn-spring);
+}
+.dn-check input:checked {
+  transform: scale(1.08);
+}
+
+/* Dialogs slide up on phones and settle in the middle on larger screens. */
+.daynori-dialog-backdrop {
+  animation: dn-fade 200ms ease;
+}
+.daynori-dialog-panel {
+  border: 0 !important;
+  border-radius: 28px !important;
+  padding: 20px !important;
+  box-shadow: var(--dn-float) !important;
+  animation: dn-sheet 360ms var(--dn-glide);
+}
+.daynori-mobile-editor-panel {
+  border-radius: 0 !important;
+}
+@media (min-width: 768px) {
+  .daynori-mobile-editor-panel {
+    border-radius: 28px !important;
+  }
+}
+
+/* Today: the sky matches the hour. Text colours are fixed per sky so contrast holds. */
+.dn-sky {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  margin-bottom: 28px;
+  padding: 20px 18px 18px;
+  border-radius: 32px;
+  color: var(--sky-ink);
+  background: linear-gradient(168deg, var(--sky-top), var(--sky-low));
+  box-shadow: var(--dn-lift);
+}
+.dn-sky[data-hour='morning'] {
+  --sky-top: #bfe0ff;
+  --sky-low: #fff0c9;
+  --sky-ink: #12305e;
+  --sun: #ffc93c;
+}
+.dn-sky[data-hour='day'] {
+  --sky-top: #1d5bd0;
+  --sky-low: #3f7ae6;
+  --sky-ink: #ffffff;
+  --sun: #ffd35c;
+}
+.dn-sky[data-hour='evening'] {
+  --sky-top: #40307f;
+  --sky-low: #a8415f;
+  --sky-ink: #ffffff;
+  --sun: #ffae5c;
+}
+.dn-sky[data-hour='night'] {
+  --sky-top: #0b1836;
+  --sky-low: #243f7d;
+  --sky-ink: #ffffff;
+  --sun: #f1f5ff;
+}
+.dn-sky-orb {
+  position: absolute;
+  inset-block-start: -34px;
+  inset-inline-end: -26px;
+  z-index: -1;
+  width: 148px;
+  height: 148px;
+  border-radius: 50%;
+  background: var(--sun);
+  box-shadow:
+    0 0 0 22px color-mix(in srgb, var(--sun) 24%, transparent),
+    0 0 0 52px color-mix(in srgb, var(--sun) 12%, transparent);
+  animation: dn-orb 1.1s var(--dn-glide) both;
+}
+@keyframes dn-orb {
+  from {
+    transform: translateY(120px);
+    opacity: 0;
+  }
+}
+.dn-sky .dn-page-head {
+  margin-bottom: 22px;
+}
+.dn-sky .dn-page-head h1 {
+  max-width: 9em;
+}
+.dn-sky .dn-page-head p {
+  margin: 0 0 4px;
+  color: inherit;
+  font-weight: 600;
+}
+.dn-sky .dn-icon-button {
+  background: color-mix(in srgb, var(--sky-top) 62%, transparent);
+  color: inherit;
+}
+.dn-sky .nori-composer {
+  border-color: transparent;
+  border-radius: 28px;
+  box-shadow: 0 14px 30px -14px rgb(8 20 50 / 0.5);
+}
+.dn-sky .nori-speech {
+  color: inherit;
+}
+.nori-composer button {
+  width: 46px;
+  height: 46px;
+}
+
+/* Quick ways in, one colour each. */
+.dn-places {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin: 0 0 28px;
+  padding: 0;
+  list-style: none;
+}
+.dn-places a {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  color: var(--dn-text);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.dn-places .dn-tone-chip {
+  width: 100%;
+  max-width: 84px;
+  height: 58px;
+  border-radius: 21px;
+}
+.dn-places a:hover .dn-tone-chip {
+  transform: translateY(-3px);
+}
+.dn-places .dn-tone-chip {
+  transition: transform 260ms var(--dn-spring);
+}
+
+/* Settings */
+.dn-me {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 28px;
+  background: linear-gradient(120deg, #1d5bd0, #3f7ae6);
+  color: #fff;
+  text-decoration: none;
+}
+.dn-me-text {
+  flex: 1;
+  min-width: 0;
+}
+.dn-me strong,
+.dn-me small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dn-me strong {
+  font-size: 19px;
+}
+.dn-me small {
+  font-size: 14px;
+}
+.dn-auth-tabs,
+.dn-theme-choice {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 5px;
+  border-radius: 26px;
+  background: var(--dn-surface-raised);
+}
+.dn-auth-tabs button,
+.dn-theme-choice button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  border: 0;
+  border-radius: 22px;
+  background: none;
+  color: var(--dn-text-secondary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.dn-auth-tabs [aria-pressed='true'],
+.dn-theme-choice [aria-pressed='true'] {
+  background: var(--dn-surface);
+  color: var(--dn-text);
+  box-shadow: var(--dn-lift);
+}
+.dn-setting-text {
+  flex: 1;
+  min-width: 0;
+}
+.dn-setting-text strong,
+.dn-setting-text small {
+  display: block;
+}
+.dn-setting-text strong {
+  font-weight: 600;
+}
+.dn-setting-text small {
+  margin-top: 1px;
+  color: var(--dn-text-secondary);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.dn-tone-blue {
+  --tone-soft: var(--tone-blue-soft);
+  --tone-ink: var(--tone-blue-ink);
+}
+.dn-tone-sun {
+  --tone-soft: var(--tone-sun-soft);
+  --tone-ink: var(--tone-sun-ink);
+}
+.dn-tone-coral {
+  --tone-soft: var(--tone-coral-soft);
+  --tone-ink: var(--tone-coral-ink);
+}
+.dn-tone-green {
+  --tone-soft: var(--tone-green-soft);
+  --tone-ink: var(--tone-green-ink);
+}
+.dn-tone-teal {
+  --tone-soft: var(--tone-teal-soft);
+  --tone-ink: var(--tone-teal-ink);
+}
+.dn-tone-violet {
+  --tone-soft: var(--tone-violet-soft);
+  --tone-ink: var(--tone-violet-ink);
+}
+.dn-tone-pink {
+  --tone-soft: var(--tone-pink-soft);
+  --tone-ink: var(--tone-pink-ink);
+}
+.dn-tone-slate {
+  --tone-soft: var(--tone-slate-soft);
+  --tone-ink: var(--tone-slate-ink);
+}
+button.dn-me {
+  width: 100%;
+  border: 0;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.dn-switch {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 52px;
+  height: 32px;
+  margin: 0;
+  border-radius: 16px;
+  background: var(--dn-border-strong);
+  cursor: pointer;
+  transition: background-color 200ms ease;
+}
+.dn-switch::before {
+  content: '';
+  position: absolute;
+  inset: 4px auto auto 4px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 320ms var(--dn-spring);
+}
+.dn-switch:checked {
+  background: var(--dn-action);
+}
+.dn-switch:checked::before {
+  transform: translateX(20px);
+}
+[data-theme='dark'] .dn-switch:checked::before {
+  background: var(--dn-action-label);
+}
+
+/* The guide */
+.dn-guide {
+  animation: dn-rise 340ms var(--dn-glide);
+}
+.dn-guide-stage {
+  display: grid;
+  place-items: end center;
+  min-height: 132px;
+  padding: 20px 0 14px;
+  border-radius: 24px;
+  background: linear-gradient(168deg, var(--tone-blue-soft), var(--tone-sun-soft));
+}
+.dn-guide-body {
+  margin: 16px 0;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.dn-guide-examples {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dn-guide-examples li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.dn-guide-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 22px;
+}
+.dn-guide-foot .dn-primary-button {
+  margin: 0;
+}
+.dn-guide-dots {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+}
+.dn-guide-dots i {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--dn-border-strong);
+  transition: width 260ms var(--dn-spring);
+}
+.dn-guide-dots [data-on] {
+  width: 22px;
+  background: var(--dn-action);
+}
+
+.dn-get .dn-sky h1 {
+  margin: 12px 0 6px;
+  font-size: 34px;
+  letter-spacing: -0.035em;
+}
+.dn-get .dn-sky p {
+  margin: 0;
+  max-width: 34ch;
+}
+.dn-get-button {
+  justify-self: start;
+  margin: 0 0 14px;
+  text-decoration: none;
+}
+.dn-get ol {
+  margin: 0;
+  padding: 0;
+}
+.dn-list button.dn-row-button {
+  color: var(--dn-text);
+}
+.dn-me .nori-figure {
+  flex: none;
+  box-sizing: content-box;
+  padding: 8px 11px;
+  border-radius: 50%;
+  background: #fff;
+}
+.dn-get .dn-section + .dn-section {
+  margin-top: 28px;
+}
+
+.dn-legal {
+  max-width: 680px;
+  line-height: 1.6;
+}
+.dn-legal h2 {
+  margin: 28px 0 6px;
+  font-size: 20px;
+}
+.dn-legal ul {
+  padding-inline-start: 20px;
+}
+.dn-legal li {
+  margin-bottom: 6px;
+}
+.dn-legal a {
+  color: var(--dn-action);
+}
+
+.dn-auth-tabs {
+  grid-template-columns: 1fr 1fr;
+  margin-bottom: 18px;
+}
+
+/* Scrolling windows: keep focus rings and full-width controls clear of the edge. */
+.daynori-dialog-panel .daynori-mobile-editor-body {
+  margin-inline: -20px;
+  padding-inline: 20px;
+  padding-top: 4px;
+  scrollbar-width: thin;
+}
+.dn-page small {
+  overflow-wrap: anywhere;
+}

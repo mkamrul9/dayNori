@@ -10,7 +10,6 @@ import {
   type FeaturePersonalization,
   type FeatureReleaseContext,
 } from '@daynori/domain';
-import { isCorePreview } from '../config/runtime.js';
 
 export interface AllFeaturesSheetProps {
   themeMode: ThemeMode;
@@ -54,7 +53,7 @@ export function AllFeaturesSheet({
 
   const release: FeatureReleaseContext = {
     platform: 'android',
-    corePreview: isCorePreview,
+    corePreview: false,
     production: !__DEV__,
     moduleReleased: {
       vault: false,

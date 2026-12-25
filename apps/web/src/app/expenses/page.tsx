@@ -23,7 +23,7 @@ import type {
 import { useAuth } from '../../components/AuthContext';
 import { useShell } from '../../components/ShellContext';
 import { createWebApiClient } from '../../data/webApiClient';
-import { isCorePreview } from '../../config/preview';
+import { useServiceCapabilities } from '../../config/capabilities';
 
 type ExpenseCaptureDraft = {
   kind?: ExpenseKind;
@@ -95,6 +95,7 @@ export default function ExpensesPage() {
   const { themeMode } = useShell();
   const palette = colors[themeMode] || colors.light;
 
+  const capabilities = useServiceCapabilities();
   const now = useMemo(() => new Date(), []);
   const [currentYear, setCurrentYear] = useState<number>(now.getFullYear());
   const [currentMonth, setCurrentMonth] = useState<number>(now.getMonth() + 1);
@@ -967,10 +968,10 @@ export default function ExpensesPage() {
         onSubmit={handleCreateOrUpdateExpense}
         categories={categories}
         availableReceipts={availableReceipts}
-        receiptsEnabled={!isCorePreview}
+        receiptsEnabled={capabilities.files}
         receiptsUnavailableMessage={
-          isCorePreview
-            ? 'Receipt uploads are off in this free testing preview. Record the expense without a new receipt; existing receipt links stay preserved.'
+          !capabilities.files
+            ? 'Receipts aren’t connected on this server yet. Everything else can still be saved.'
             : 'No verified receipt files are available to attach yet. You can still save the transaction.'
         }
         availableOriginalExpenses={eligibleOriginalExpenses}

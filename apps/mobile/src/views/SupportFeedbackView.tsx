@@ -485,7 +485,7 @@ export function SupportFeedbackView({
             <View style={[styles.attachBox, { borderColor: palette.border.subtle }]}>
               <Icon name="attachment" />
               <Text style={[styles.attachText, { color: palette.text.secondary }]}>
-                File attachments: Hosted file uploads are unavailable in this testing preview (Phase 75 capability gate).
+                Reports are text only. Describe what you saw, and leave out private details.
               </Text>
             </View>
 

@@ -41,6 +41,7 @@ import {
 import { ApiClientError } from '@daynori/api-client';
 import { createWebApiClient } from '../data/webApiClient';
 import {
+  skyFor,
   getCalendarDateInTimezone,
   addCalendarDays,
   calculatePlannedInstant,
@@ -1560,6 +1561,10 @@ export const TodayView: React.FC = () => {
     typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : syncStatus;
   const cardPadding = homeLayout.density === 'compact' ? spacing.sm : spacing.base;
 
+  const sky = skyFor(
+    Number(currentNow.toLocaleTimeString('en-GB', { hour: '2-digit', timeZone: viewingTimezone }))
+  );
+
   return (
     <div className="daynori-page">
       {/* Live Region for Screen Reader Announcements */}
@@ -1583,18 +1588,10 @@ export const TodayView: React.FC = () => {
       </div>
 
       {/* Header and Welcome */}
-      <section
-        aria-label="Today summary"
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          gap: `${spacing.xs}px`,
-          marginBottom: `${spacing.lg}px`,
-        }}
-      >
+      <section aria-label="Today summary" className="dn-sky" data-hour={sky.hour}>
+        <span className="dn-sky-orb" aria-hidden="true" />
         <div className="dn-page-head">
           <div>
-            <h1 id="today-heading">Today</h1>
             <p>
               {currentNow.toLocaleDateString(undefined, {
                 weekday: 'long',
@@ -1603,6 +1600,7 @@ export const TodayView: React.FC = () => {
                 timeZone: viewingTimezone,
               })}
             </p>
+            <h1 id="today-heading">{sky.greeting}</h1>
           </div>
           {user && workspaceId ? (
             <button
@@ -1855,6 +1853,18 @@ export const TodayView: React.FC = () => {
       ) : (
         /* Render Customizable Cards in Configured Order */
         <div className="dn-sections" data-density={homeLayout.density}>
+          <ul className="dn-places" aria-label="Shortcuts">
+            {PLACES.map((place) => (
+              <li key={place.href}>
+                <Link href={place.href}>
+                  <span className={`dn-tone-chip dn-tone-${place.tone}`}>
+                    <Icon name={place.icon} size={24} />
+                  </span>
+                  {place.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
           {visibleWidgets.map((widget) => {
             const cardTitle = widget.customLabel || DEFAULT_WIDGET_LABELS[widget.id];
 
@@ -2885,3 +2895,10 @@ export const TodayView: React.FC = () => {
     </div>
   );
 };
+
+const PLACES = [
+  { href: '/files', label: 'Files', icon: 'folder', tone: 'violet' },
+  { href: '/plan/calendar', label: 'Calendar', icon: 'calendar', tone: 'coral' },
+  { href: '/expenses', label: 'Expenses', icon: 'wallet', tone: 'green' },
+  { href: '/features', label: 'More', icon: 'tools', tone: 'sun' },
+] as const;

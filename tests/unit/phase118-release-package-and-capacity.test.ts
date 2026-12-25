@@ -134,13 +134,14 @@ describe('Phase 118: Daynori Web-Core Release Packaging & Capacity Planning Unit
     expect(content).toContain('2.10 Customer Support & Operational Delivery');
   });
 
-  it('verifies all 80 database migrations are present and additive SQL files', () => {
+  it('verifies all 81 database migrations are present and additive SQL files', () => {
     const migrationsDir = path.join(repoRoot, 'infra/supabase/migrations');
     expect(fs.existsSync(migrationsDir)).toBe(true);
 
     const files = fs.readdirSync(migrationsDir).filter((f) => f.endsWith('.sql'));
-    expect(files.length).toBe(80);
+    expect(files.length).toBe(81);
     expect(files[0]).toContain('00001_initial_schema.sql');
     expect(files[79]).toContain('00080_ai_transcriptions.sql');
+    expect(files[80]).toContain('00081_ownership_lookup_indexes.sql');
   });
 });

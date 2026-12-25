@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { isCorePreview } from '../config/runtime.js';
+import { useServiceCapabilities } from '../config/capabilities.js';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { LocalRepositoryPort, SyncEngine, FileRecord } from '@daynori/sync';
 import type { DaynoriApiClient } from '@daynori/api-client';
@@ -298,6 +298,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   onClearTarget,
 }) => {
   const palette = colors[themeMode];
+  const capabilities = useServiceCapabilities(apiClient);
   const [activeFilter, setActiveFilter] = useState<LibraryFilter>(initialFilter);
 
   // Workspaces start empty by default unless initial data is injected
@@ -2079,7 +2080,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               themeMode={themeMode}
               variant="secondary"
               accessibilityLabel="Upload file"
-              disabled={isCorePreview}
+              disabled={!capabilities.files}
               onPress={() => setFileUploadSheetOpen(true)}
             >
               Upload

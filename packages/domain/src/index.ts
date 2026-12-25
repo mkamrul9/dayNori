@@ -45,3 +45,8 @@ export * from './noriCompanion.js';
 export * from './smartCapture.js';
 export { alarmLeadMinutes, type CaptureAlarm } from './captureAlarm.js';
 
+export * from './folderTemplates.js';
+export * from './quickGuide.js';
+export * from './noriWander.js';
+export * from './uploadRules.js';
+export * from './daySky.js';

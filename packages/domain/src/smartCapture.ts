@@ -207,7 +207,7 @@ interface Extracted<T> {
 
 type DateRule = [RegExp, (m: RegExpExecArray, today: string) => string | null];
 
-const LEAD = '(?:(?:due|by|on|before|until|this|for)\\s+)*';
+const LEAD = '(?:(?:due|by|on|before|until|this|for)\\s+){0,4}';
 const DATE_RULES: DateRule[] = [
   [word(`${LEAD}(\\d{4}-\\d{2}-\\d{2})`), (m) => (isValidCalendarDateString(m[1]!) ? m[1]! : null)],
   [word(`${LEAD}(?:the\\s+)?day after tomorrow|পরশু(?:দিন)?`), (_m, t) => addCalendarDays(t, 2)],

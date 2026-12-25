@@ -1,7 +1,6 @@
 'use client';
 
 import { Icon } from '@daynori/ui-web';
-import { isCorePreview } from '../config/preview';
 import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { colors, radii, spacing } from '@daynori/design-tokens';
@@ -292,16 +291,12 @@ export const AppModals: React.FC = () => {
       href: '/library',
       icon: 'library',
     },
-    ...(isCorePreview
-      ? []
-      : [
-          {
-            title: 'Files',
-            subtitle: 'Uploads and storage',
-            href: '/library?type=files',
-            icon: 'attachment',
-          },
-        ]),
+    {
+      title: 'Files',
+      subtitle: 'Your folders and documents',
+      href: '/files',
+      icon: 'folder',
+    },
     {
       title: 'Journal',
       subtitle: 'Private daily writing',

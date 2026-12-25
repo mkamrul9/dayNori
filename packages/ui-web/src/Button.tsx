@@ -49,9 +49,8 @@ export const Button: React.FC<ButtonProps> = ({
   let border: string = 'none';
 
   if (variant === 'secondary') {
-    bg = palette.surface;
+    bg = palette.surfaceRaised;
     fg = palette.text.primary;
-    border = `1px solid ${palette.border.strong}`;
   } else if (variant === 'subtle') {
     bg = palette.action.subtle;
     fg = palette.action.subtleText;
@@ -65,13 +64,12 @@ export const Button: React.FC<ButtonProps> = ({
   if (isDisabled) {
     bg = palette.action.disabled;
     fg = palette.action.disabledText;
-    border = variant === 'secondary' ? `1px solid ${palette.border.subtle}` : 'none';
   }
 
   // All primary web touch targets meet or exceed 44px
   const minHeight = touchTargets.webMin;
   const paddingY = size === 'compact' ? spacing.xs : spacing.sm;
-  const paddingX = size === 'compact' ? spacing.sm : spacing.base;
+  const paddingX = size === 'compact' ? spacing.base : spacing.lg;
 
   return (
     <button
@@ -95,7 +93,7 @@ export const Button: React.FC<ButtonProps> = ({
         backgroundColor: bg,
         color: fg,
         border,
-        borderRadius: `${radii.sm}px`,
+        borderRadius: `${radii.pill}px`,
         minHeight: `${minHeight}px`,
         minWidth: `${minHeight}px`,
         padding: `${paddingY}px ${paddingX}px`,
@@ -103,7 +101,7 @@ export const Button: React.FC<ButtonProps> = ({
           size === 'compact'
             ? 'calc(0.8125rem * var(--daynori-text-scale, 1))'
             : 'calc(0.875rem * var(--daynori-text-scale, 1))',
-        fontWeight: 500,
+        fontWeight: 600,
         fontFamily: 'inherit',
         cursor: isDisabled ? 'not-allowed' : 'pointer',
         outline:
@@ -115,7 +113,7 @@ export const Button: React.FC<ButtonProps> = ({
         textDecoration: 'none',
         transition: prefersReducedMotion
           ? 'none'
-          : 'background-color 150ms ease, opacity 150ms ease',
+          : 'transform 220ms cubic-bezier(0.2, 1.25, 0.35, 1), background-color 180ms ease',
         ...style,
       }}
       {...props}

@@ -6,6 +6,12 @@
       "runtimeExecutable": ".tools/node-v24.21.0-win-x64/node.exe",
       "runtimeArgs": ["--env-file=.env", "scripts/dev-local-app.mjs"],
       "port": 3110
+    },
+    {
+      "name": "daynori-built",
+      "runtimeExecutable": ".tools/node-v24.21.0-win-x64/node.exe",
+      "runtimeArgs": ["--env-file=.env", "scripts/dev-local-app.mjs", "--production"],
+      "port": 3110
     }
   ]
 }

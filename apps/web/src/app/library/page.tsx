@@ -2,7 +2,7 @@
 import { confirmTourRecordLoaded } from '../../tours/recordNavigation';
 
 import { Icon } from '@daynori/ui-web';
-import { isCorePreview } from '../../config/preview';
+import { useServiceCapabilities } from '../../config/capabilities';
 import { useTourOptional } from '../../tours/TourContext';
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { colors, radii, spacing, touchTargets, typography } from '@daynori/design-tokens';
@@ -114,6 +114,7 @@ async function readItemTitles(
 export default function LibraryPage() {
   const tour = useTourOptional();
   const liveRegionId = useId();
+  const capabilities = useServiceCapabilities();
   const { themeMode } = useShell();
   const palette = colors[themeMode];
   const { workspaceId, user, csrfToken } = useAuth();
@@ -2131,7 +2132,7 @@ export default function LibraryPage() {
 
     if (params.get('create') === 'note') {
       handleOpenNewNote();
-    } else if (params.get('create') === 'file' && !isCorePreview) {
+    } else if (params.get('create') === 'file') {
       setFileUploadOpen(true);
     }
     const typeOrView = params.get('type') || params.get('view');
@@ -2649,8 +2650,6 @@ export default function LibraryPage() {
                   variant="secondary"
                   size="compact"
                   onClick={() => setFileUploadOpen(true)}
-                  disabled={isCorePreview}
-                  title={isCorePreview ? 'Uploads unavailable in this testing preview' : undefined}
                 >
                   Upload file
                 </Button>
@@ -2659,8 +2658,7 @@ export default function LibraryPage() {
                   variant="secondary"
                   size="compact"
                   onClick={() => setAudioRecorderOpen(true)}
-                  disabled={isCorePreview}
-                  title={isCorePreview ? 'Audio unavailable in this testing preview' : undefined}
+                  disabled={!capabilities.files}
                 >
                   Record audio
                 </Button>

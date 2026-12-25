@@ -3,7 +3,7 @@
   "updatedAt": "2026-12-25",
   "activePhase": null,
   "nextPhase": null,
-  "schedulingDecision": "Owner selected Phase 132 (Nori alarms, voice, widget, and new colours) on 2026-12-25; its bounded local acceptance is complete. Phase 130 and public release remain blocked pending a new candidate, authenticated staging evidence, scale, and external operations gates.",
+  "schedulingDecision": "Owner selected Phase 133 (features on, file folders, Nori mascot, install link) on 2026-12-25; its implementation is complete. Phase 130 and public release remain blocked pending a new candidate, authenticated staging evidence, scale, and external operations gates.",
   "note": "Phase 37 release gate, Phase 38 private beta, and phases 39-45 remain recorded as blocked / provisional pending external infrastructure, independent external security audit, physical hardware, and release gates. Phases 61–62 blocked on Mac/device/TestFlight/store evidence. Phase 63 not started. Phase 102 assembled canonical owner publication review record (docs/release/v2-authorized-publication-record.md) and machine-readable register (artifacts/phase102/publication-review-record.json), separated bounded beta from full V2, recorded web readiness independently from Android, executed 7 publication rehearsals in tests/e2e/phase102-v2-publication-rehearsal.test.ts, and reconciled 11 gates; release signing credentials (OWNER-SIGNING-KEYS), owner release authorization (OWNER-RELEASE-AUTH), live human research (DEF-V2-013), physical TalkBack (DEF-V2-011), and external audits (DEF-V2-004, DEF-V2-008) remain open.",
   "phases": [
     {
@@ -777,6 +777,12 @@
       "status": "complete",
       "report": "docs/phase-reports/phase-132.md",
       "reason": "Nori files typed or spoken messages, sets alarms from the same sentence, and rings on web and Android; Android gains a home-screen widget, and both apps use the Daylight identity with a simpler Today. Complete for the local implementation only. A language model, web push keys, a new release candidate, staging evidence, paid capacity, Play review of exact alarms, and owner launch authorization remain open."
+    },
+    {
+      "id": "133",
+      "status": "complete",
+      "report": "docs/phase-reports/phase-133.md",
+      "reason": "Features on by server capability, custom file folders with upload, wandering Nori mascot, one-minute guide, refreshed design and motion, a shared install page, and Play Store preparation. Complete for the implementation only. Hosted storage needs the owner's secret; the store submission, an iPhone App Store build, an antivirus scanner, custom email sending and standing release gates remain open."
     }
   ]
 }
