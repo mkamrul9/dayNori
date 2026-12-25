@@ -33,6 +33,8 @@ jobs:
       EXPO_PUBLIC_DAYNORI_API_URL: http://127.0.0.1:3101
       EXPO_PUBLIC_SUPABASE_URL: http://127.0.0.1:54399
       DAYNORI_ALLOW_DEBUG_RELEASE_SIGNING: 'true'
+      # avdmanager and the emulator otherwise disagree about where virtual phones live.
+      ANDROID_AVD_HOME: /home/runner/.android/avd
       PGHOST: 127.0.0.1
       PGDATABASE: daynori_test
       PGUSER: postgres
@@ -72,15 +74,17 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          mkdir -p "$ANDROID_AVD_HOME"
           SDK="$ANDROID_HOME/cmdline-tools/latest/bin"
           IMAGE='system-images;android-35;google_apis;x86_64'
-          "$SDK/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
+          "$SDK/sdkmanager" --install emulator platform-tools "$IMAGE" < /dev/null | tail -n 3
           echo no | "$SDK/avdmanager" create avd -n check -k "$IMAGE" -d pixel_7
           nohup "$ANDROID_HOME/emulator/emulator" -avd check -no-window -no-audio -no-boot-anim \
             -no-snapshot -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
           nohup node scripts/dev-local-app.mjs > stack.log 2>&1 &
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          timeout 420 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' \
+            || { cat emulator.log stack.log; exit 1; }
           timeout 60 sh -c 'until [ -f artifacts/local/dev-app/accounts.json ]; do sleep 1; done' || { cat stack.log; exit 1; }
       - name: Walk through the app signed in
         run: |
@@ -93,7 +97,7 @@ jobs:
           node scripts/android-signed-in-check.mjs screens
       - name: Keep the phone and server logs
         if: always()
-        run: mkdir -p screens && adb logcat -d -t 3000 > screens/logcat.txt; cp stack.log screens/ || true
+        run: mkdir -p screens; cp stack.log emulator.log screens/ || true; timeout 30 adb logcat -d -t 3000 > screens/logcat.txt || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
