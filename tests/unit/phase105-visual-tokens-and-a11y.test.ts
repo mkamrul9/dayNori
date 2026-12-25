@@ -22,9 +22,9 @@ describe('Phase 105: Visual Tokens, Accessibility, and Contrast Matrix', () => {
       const light = colors.light;
 
       // Base background & surfaces
-      expect(light.background).toBe('#F7F7FF'); // Cool lilac
+      expect(light.background).toBe('#F7F9FC'); // Cool lilac
       expect(light.surface).toBe('#FFFFFF'); // Clean surface
-      expect(light.surfaceRaised).toBe('#EFEFFF'); // Raised card surface
+      expect(light.surfaceRaised).toBe('#EDF2F9'); // Raised card surface
 
       // Primary text contrast >= 4.5:1
       const textOnPaper = getContrastRatio(light.text.primary, light.background);
@@ -62,9 +62,9 @@ describe('Phase 105: Visual Tokens, Accessibility, and Contrast Matrix', () => {
       const dark = colors.dark;
 
       // Base dark surfaces
-      expect(dark.background).toBe('#0E1024'); // Deep ink
-      expect(dark.surface).toBe('#181B36'); // Dark surface
-      expect(dark.surfaceRaised).toBe('#24284B'); // Raised dark card
+      expect(dark.background).toBe('#0E141D'); // Deep ink
+      expect(dark.surface).toBe('#17202C'); // Dark surface
+      expect(dark.surfaceRaised).toBe('#222D3C'); // Raised dark card
 
       // Primary text contrast >= 4.5:1
       const textOnInk = getContrastRatio(dark.text.primary, dark.background);

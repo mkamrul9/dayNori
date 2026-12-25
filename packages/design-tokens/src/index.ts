@@ -2,50 +2,50 @@
  * Daynori semantic design tokens
  * Source: docs/design/design-system.md & docs/design/accessibility.md
  *
- * Implements the violet/coral Day Path identity for light and dark themes
+ * Implements the Daylight identity (sky blue, sun yellow) for light and dark themes
  * with strict WCAG 2.2 AA contrast compliance.
  */
 
 export const colors = {
   light: {
-    background: '#F7F7FF',
+    background: '#F7F9FC',
     surface: '#FFFFFF', // Clean surface
-    surfaceRaised: '#EFEFFF',
+    surfaceRaised: '#EDF2F9',
     text: {
-      primary: '#1C2142',
-      secondary: '#4F5877',
-      muted: '#626B87',
+      primary: '#16202E',
+      secondary: '#475467',
+      muted: '#5A687B',
       inverse: '#FFFFFF', // Pure white text for dark actions
     },
     action: {
-      primary: '#623DE8',
-      primaryHover: '#4F2CC8',
+      primary: '#1D5BD0',
+      primaryHover: '#174AAB',
       label: '#FFFFFF', // Pure white label
-      subtle: '#EEE9FF',
-      subtleText: '#4724AB',
-      disabled: '#D8DBEC',
-      disabledText: '#65708A',
+      subtle: '#E6EFFE',
+      subtleText: '#17489F',
+      disabled: '#D9E0EA',
+      disabledText: '#5C6B7D',
       danger: '#B3261E', // Deep red action
       dangerHover: '#8F1D18',
       dangerLabel: '#FFFFFF', // Pure white label on deep red (6.55:1)
     },
     accent: {
-      warm: '#B93865', // Coral accent; retained key for shared contract compatibility
+      warm: '#8F5B00', // Sun accent, darkened so it can carry text
       label: '#FFFFFF',
-      subtle: '#FFEAF1',
+      subtle: '#FFF3D1',
     },
     border: {
-      strong: '#7580A1',
-      subtle: '#DDE0F1',
-      focus: '#623DE8',
+      strong: '#74839A',
+      subtle: '#DCE3ED',
+      focus: '#1D5BD0',
     },
     status: {
       danger: '#B3261E',
       dangerBg: '#FDF2F2',
       dangerBorder: '#F5C2C0',
-      success: '#2854B8',
-      successBg: '#EAF0FF',
-      successBorder: '#B7CAFA',
+      success: '#1B7A43',
+      successBg: '#E9F7EF',
+      successBorder: '#B4E0C6',
       warning: '#8F4E00',
       warningBg: '#FFFBEB',
       warningBorder: '#FDE68A',
@@ -55,44 +55,44 @@ export const colors = {
     },
   },
   dark: {
-    background: '#0E1024',
-    surface: '#181B36',
-    surfaceRaised: '#24284B',
+    background: '#0E141D',
+    surface: '#17202C',
+    surfaceRaised: '#222D3C',
     text: {
-      primary: '#F7F5FF',
-      secondary: '#C7C9E3',
-      muted: '#ADB3D4',
-      inverse: '#1B1735',
+      primary: '#F2F6FB',
+      secondary: '#C2CCDA',
+      muted: '#A5B2C4',
+      inverse: '#0C1E3C',
     },
     action: {
-      primary: '#B8A3FF',
-      primaryHover: '#D0C1FF',
-      label: '#1B1735',
-      subtle: '#382B65',
-      subtleText: '#DDD3FF',
-      disabled: '#343955',
-      disabledText: '#98A0C0',
+      primary: '#8DB8FF',
+      primaryHover: '#B0CEFF',
+      label: '#0C1E3C',
+      subtle: '#1C3459',
+      subtleText: '#CFE0FF',
+      disabled: '#313D4D',
+      disabledText: '#95A3B6',
       danger: '#F2B8B5', // Soft coral red action
       dangerHover: '#F7C8C5',
       dangerLabel: '#381615', // High-contrast dark red ink label (9.58:1)
     },
     accent: {
-      warm: '#FF9DBB',
-      label: '#37182A',
-      subtle: '#49243D',
+      warm: '#FFD166',
+      label: '#2E2200',
+      subtle: '#3A2F10',
     },
     border: {
-      strong: '#8892B9',
-      subtle: '#373C60',
-      focus: '#B8A3FF',
+      strong: '#8090A6',
+      subtle: '#2F3B4C',
+      focus: '#8DB8FF',
     },
     status: {
       danger: '#F2B8B5',
       dangerBg: '#381615',
       dangerBorder: '#5C2220',
-      success: '#B8A3FF',
-      successBg: '#202A50',
-      successBorder: '#43559A',
+      success: '#7FD6A0',
+      successBg: '#12301F',
+      successBorder: '#2A5B3E',
       warning: '#FFB951',
       warningBg: '#362208',
       warningBorder: '#5E3B0E',

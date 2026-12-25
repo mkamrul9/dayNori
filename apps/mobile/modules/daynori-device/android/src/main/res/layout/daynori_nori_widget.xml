@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/daynori_widget_root"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:background="@drawable/daynori_widget_background"
+  android:gravity="center_vertical"
+  android:orientation="horizontal"
+  android:paddingStart="20dp"
+  android:paddingEnd="6dp">
+
+  <LinearLayout
+    android:id="@+id/daynori_widget_write"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1"
+    android:contentDescription="@string/daynori_widget_write"
+    android:gravity="center_vertical"
+    android:orientation="vertical">
+
+    <TextView
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:ellipsize="end"
+      android:maxLines="1"
+      android:text="@string/daynori_widget_prompt"
+      android:textColor="@color/daynori_widget_text"
+      android:textSize="16sp" />
+
+    <TextView
+      android:id="@+id/daynori_widget_summary"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:ellipsize="end"
+      android:maxLines="1"
+      android:textColor="@color/daynori_widget_text_secondary"
+      android:textSize="13sp"
+      android:visibility="gone" />
+  </LinearLayout>
+
+  <ImageButton
+    android:id="@+id/daynori_widget_talk"
+    android:layout_width="48dp"
+    android:layout_height="48dp"
+    android:background="@drawable/daynori_widget_button"
+    android:contentDescription="@string/daynori_widget_talk"
+    android:scaleType="center"
+    android:src="@drawable/daynori_widget_mic" />
+</LinearLayout>

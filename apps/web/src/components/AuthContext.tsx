@@ -5,6 +5,7 @@ import type { AuthSession, NoriCompanionPreferences, SignInResponse, SignUpRespo
 import { createWebApiClient } from '../data/webApiClient';
 import { OfflineFileCache } from '../data/offlineFileCache.js';
 import { getTrustedDeviceConsent, IndexedDbLocalRepository } from '../data/indexedDbRepository';
+import { discardSessionWorkspace } from '../data/localWorkspace';
 import { cleanupWebPushOnSignOutAsync } from '../notifications/webPushManager';
 
 export interface AuthUser {
@@ -555,6 +556,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     // Reset client state immediately
+    discardSessionWorkspace();
     setUser(null);
     setIsAuthenticated(false);
     setWorkspaceId(null);

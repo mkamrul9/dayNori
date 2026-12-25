@@ -272,7 +272,9 @@ export function materializeReminderOccurrences(params: {
       const utcDay = dateUtc.getUTCDay(); // 0 = Sun, 1 = Mon, ..., 6 = Sat
       const isoWeekday = ((utcDay + 6) % 7) + 1; // 1 = Mon, ..., 7 = Sun
 
-      if (routine.frequency === 'weekdays' && (utcDay === 0 || utcDay === 6)) {
+      // Chosen days win: "weekdays" with Saturday picked does ring on Saturday.
+      const hasChosenDays = routine.weekdays && routine.weekdays.length > 0;
+      if (routine.frequency === 'weekdays' && !hasChosenDays && (utcDay === 0 || utcDay === 6)) {
         continue;
       }
       if (routine.weekdays && routine.weekdays.length > 0 && !routine.weekdays.includes(isoWeekday)) {
@@ -287,12 +289,13 @@ export function materializeReminderOccurrences(params: {
             ? disambig.suggestedUtcTimestamp || new Date(`${candidateDate}T${timeStr}:00.000Z`).toISOString()
             : disambig.earlierUtcTimestamp;
 
-      const scheduledMs = new Date(scheduledIso).getTime();
+      const scheduledMs = new Date(scheduledIso).getTime() - (rule.offsetMinutes ?? 0) * 60 * 1000;
       if (scheduledMs >= now.getTime() - 15 * 60 * 1000) {
+        const ringIso = new Date(scheduledMs).toISOString();
         results.push({
           occurrenceKey: `${rule.id}_rev${rule.ruleRevision}_routine_${candidateDate}`,
-          scheduledAt: scheduledIso,
-          originalScheduledAt: scheduledIso,
+          scheduledAt: ringIso,
+          originalScheduledAt: ringIso,
         });
       }
     }

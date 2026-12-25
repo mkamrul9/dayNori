@@ -56,11 +56,7 @@ export interface AuthResult {
 }
 
 export type WorkspaceProvisionStatus =
-  | 'ready'
-  | 'unavailable'
-  | 'unauthenticated'
-  | 'rate_limited'
-  | 'conflict';
+  'ready' | 'unavailable' | 'unauthenticated' | 'rate_limited' | 'conflict';
 
 export interface WorkspaceProvisionResult {
   status: WorkspaceProvisionStatus;
@@ -119,6 +115,32 @@ export const SEC_KEY_WORKSPACE_ID = 'daynori_sec_workspace_id';
 export const SEC_KEY_SESSION_REVOKED = 'daynori_sec_session_revoked';
 export const SEC_KEY_PENDING_FLOW = 'daynori_sec_pending_flow';
 
+/** The provider gave no verdict: no connection, a timeout, or a server fault. */
+export class ProviderUnreachableError extends Error {
+  /** Zero marks a connection failure, so sync retries instead of ending the session. */
+  readonly statusCode = 0;
+
+  constructor(cause?: unknown) {
+    super('Authentication service unavailable', { cause });
+    this.name = 'ProviderUnreachableError';
+  }
+}
+
+/** Renew this long before expiry, so a request never leaves with a token about to lapse. */
+const RENEW_BEFORE_MS = 60_000;
+
+/** When an access token lapses, or null if it does not say. The server still verifies it. */
+function tokenExpiry(accessToken: string): number | null {
+  try {
+    const body = accessToken.split('.')[1]!.replace(/-/g, '+').replace(/_/g, '/');
+    const claims: unknown = JSON.parse(atob(body.padEnd(Math.ceil(body.length / 4) * 4, '=')));
+    const exp = (claims as { exp?: unknown } | null)?.exp;
+    return typeof exp === 'number' ? exp * 1000 : null;
+  } catch {
+    return null;
+  }
+}
+
 export class MobileProviderAuthAdapter {
   private authenticated: boolean = false;
   private currentUser: MobileUser | null = null;
@@ -141,6 +163,9 @@ export class MobileProviderAuthAdapter {
 
   /** Single-flight guard for personal workspace provision (idempotent). */
   private provisionInFlight: Promise<WorkspaceProvisionResult> | null = null;
+
+  /** Refresh tokens are single use, so callers share one renewal. */
+  private renewInFlight: Promise<string | null> | null = null;
 
   /** Monotonic generation so late responses after sign-out/switch are ignored. */
   private sessionGeneration = 0;
@@ -203,10 +228,57 @@ export class MobileProviderAuthAdapter {
 
   public async getAccessToken(): Promise<string | null> {
     try {
-      return await this.secureStore.getItemAsync(SEC_KEY_ACCESS_TOKEN);
+      return await this.getRequestToken();
     } catch {
       return null;
     }
+  }
+
+  /**
+   * A token for the next request, renewed first when it is about to lapse. Throws when it cannot
+   * be renewed for lack of a connection: a request sent without one would look like a sign-out.
+   */
+  public async getRequestToken(): Promise<string | null> {
+    const token = await this.secureStore.getItemAsync(SEC_KEY_ACCESS_TOKEN);
+    if (!token || !this.authenticated) return token;
+    const expiry = tokenExpiry(token);
+    if (expiry === null || expiry - Date.now() > RENEW_BEFORE_MS) return token;
+    return this.renewAccessToken();
+  }
+
+  private renewAccessToken(): Promise<string | null> {
+    this.renewInFlight ??= this.runRenewAccessToken().finally(() => {
+      this.renewInFlight = null;
+    });
+    return this.renewInFlight;
+  }
+
+  /** Throws ProviderUnreachableError when there is no verdict; the saved session is then kept. */
+  private async runRenewAccessToken(): Promise<string | null> {
+    const generation = this.sessionGeneration;
+    const refreshToken = await this.secureStore.getItemAsync(SEC_KEY_REFRESH_TOKEN);
+    let renewed: { accessToken: string; refreshToken: string } | null = null;
+    if (refreshToken) {
+      try {
+        renewed = this.customProvider
+          ? await this.customProvider.refreshToken(refreshToken)
+          : await this.fetchProviderRefresh(refreshToken);
+      } catch (err) {
+        if (err instanceof ProviderUnreachableError) throw err;
+      }
+    }
+    // Signed out or switched account while waiting: this answer belongs to nobody.
+    if (generation !== this.sessionGeneration) return null;
+    if (!renewed) {
+      await this.clearStoredCredentials();
+      this.authenticated = false;
+      this.currentUser = null;
+      this.notify();
+      return null;
+    }
+    await this.secureStore.setItemAsync(SEC_KEY_REFRESH_TOKEN, renewed.refreshToken);
+    await this.secureStore.setItemAsync(SEC_KEY_ACCESS_TOKEN, renewed.accessToken);
+    return renewed.accessToken;
   }
 
   public getSessionGeneration(): number {
@@ -418,80 +490,59 @@ export class MobileProviderAuthAdapter {
   }
 
   /**
-   * Cold start / Process restart session restoration.
-   * Reads session secrets from OS-backed secure storage and verifies with provider before exposing private content.
+   * Restores the saved session when the app starts.
+   * A rejected session is wiped. With no verdict, the device reopens its own encrypted data
+   * (ADR 0077); every server request is still authorized by the server.
    */
   public async restoreSession(): Promise<boolean> {
     try {
-      const isRevoked = await this.secureStore.getItemAsync(SEC_KEY_SESSION_REVOKED);
-      if (isRevoked === 'true') {
+      if ((await this.secureStore.getItemAsync(SEC_KEY_SESSION_REVOKED)) === 'true') {
         await this.clearStoredCredentials();
-        this.authenticated = false;
-        this.currentUser = null;
-        return false;
-      }
-
-      const accessToken = await this.secureStore.getItemAsync(SEC_KEY_ACCESS_TOKEN);
-      const refreshToken = await this.secureStore.getItemAsync(SEC_KEY_REFRESH_TOKEN);
-
-      if (!accessToken) {
-        this.authenticated = false;
-        this.currentUser = null;
-        return false;
-      }
-
-      // Verify token with provider
-      let verifiedUser: MobileUser | null = null;
-      if (this.customProvider) {
-        verifiedUser = await this.customProvider.verifyToken(accessToken);
       } else {
-        verifiedUser = await this.fetchProviderUser(accessToken);
-      }
-
-      if (verifiedUser) {
-        const storedWorkspaceId = await this.secureStore.getItemAsync(SEC_KEY_WORKSPACE_ID);
-        this.currentUser = {
-          ...verifiedUser,
-          workspaceId: storedWorkspaceId || null,
-        };
-        this.authenticated = true;
-        this.notify();
-        return true;
-      }
-
-      // Access token verification failed (expired/revoked), attempt refresh
-      if (refreshToken) {
-        try {
-          let refreshed: { accessToken: string; refreshToken: string };
-          if (this.customProvider) {
-            refreshed = await this.customProvider.refreshToken(refreshToken);
-          } else {
-            refreshed = await this.fetchProviderRefresh(refreshToken);
-          }
-
-          // Re-verify refreshed token
-          const reVerified = this.customProvider
-            ? await this.customProvider.verifyToken(refreshed.accessToken)
-            : await this.fetchProviderUser(refreshed.accessToken);
-
-          if (reVerified) {
-            await this.persistSession(reVerified, refreshed.accessToken, refreshed.refreshToken);
+        const accessToken = await this.secureStore.getItemAsync(SEC_KEY_ACCESS_TOKEN);
+        if (accessToken) {
+          const user = await this.verifySavedSession(accessToken);
+          if (user) {
+            this.currentUser = user;
+            this.authenticated = true;
+            this.notify();
             return true;
           }
-        } catch {
-          // Refresh failed
+          await this.clearStoredCredentials();
         }
       }
-
-      // Session could not be validated; wipe stale credentials
-      await this.clearStoredCredentials();
     } catch {
-      // Storage or network error: fail safely without exposing private session
+      // Storage error: fail safely without exposing the private session.
     }
 
     this.authenticated = false;
     this.currentUser = null;
     return false;
+  }
+
+  /** The saved session's owner, or null when the provider rejects it. */
+  private async verifySavedSession(accessToken: string): Promise<MobileUser | null> {
+    const verify = (token: string) =>
+      this.customProvider ? this.customProvider.verifyToken(token) : this.fetchProviderUser(token);
+    const [savedId, workspaceId] = await Promise.all([
+      this.secureStore.getItemAsync(SEC_KEY_USER_ID),
+      this.secureStore.getItemAsync(SEC_KEY_WORKSPACE_ID),
+    ]);
+    try {
+      let user = await verify(accessToken);
+      if (!user) {
+        const renewed = await this.renewAccessToken();
+        user = renewed ? await verify(renewed) : null;
+      }
+      if (!user) return null;
+      const isSameOwner = !savedId || savedId === user.id;
+      return { ...user, workspaceId: isSameOwner ? workspaceId : null };
+    } catch (err) {
+      if (!(err instanceof ProviderUnreachableError) || !savedId) throw err;
+      const email = (await this.secureStore.getItemAsync(SEC_KEY_USER_EMAIL)) ?? '';
+      const name = (await this.secureStore.getItemAsync(SEC_KEY_USER_NAME)) ?? email;
+      return { id: savedId, email, name, workspaceId };
+    }
   }
 
   /**
@@ -1013,50 +1064,58 @@ export class MobileProviderAuthAdapter {
     await this.secureStore.deleteItemAsync(SEC_KEY_WORKSPACE_ID);
   }
 
+  /** Null means the provider rejected the token. */
   private async fetchProviderUser(accessToken: string): Promise<MobileUser | null> {
-    try {
-      const res = await fetch(`${this.supabaseUrl}/auth/v1/user`, {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          apikey: this.supabaseAnonKey,
-        },
-        signal: createTimeoutSignal(this.requestTimeoutMs),
-      });
-
-      if (!res.ok) return null;
-      const data = await res.json();
-      return {
-        id: data.id,
-        email: data.email,
-        name: data.user_metadata?.display_name || data.email.split('@')[0],
-        workspaceId: null,
-      };
-    } catch {
-      return null;
-    }
+    const res = await this.fetchVerdict('/auth/v1/user', {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        apikey: this.supabaseAnonKey,
+      },
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return {
+      id: data.id,
+      email: data.email,
+      name: data.user_metadata?.display_name || data.email.split('@')[0],
+      workspaceId: null,
+    };
   }
 
   private async fetchProviderRefresh(
     refreshToken: string
   ): Promise<{ accessToken: string; refreshToken: string }> {
-    const res = await fetch(`${this.supabaseUrl}/auth/v1/token?grant_type=refresh_token`, {
+    const res = await this.fetchVerdict('/auth/v1/token?grant_type=refresh_token', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         apikey: this.supabaseAnonKey,
       },
       body: JSON.stringify({ refresh_token: refreshToken }),
-      signal: createTimeoutSignal(this.requestTimeoutMs),
     });
-
-    if (!res.ok) {
-      throw new Error('Refresh token rejected');
-    }
+    if (!res.ok) throw new Error('Refresh token rejected');
     const data = await res.json();
     return {
       accessToken: data.access_token,
       refreshToken: data.refresh_token,
     };
+  }
+
+  /** Only an answer about the session itself counts; rate limits and server faults do not. */
+  private async fetchVerdict(path: string, init: RequestInit): Promise<Response> {
+    let res: Response;
+    try {
+      res = await fetch(`${this.supabaseUrl}${path}`, {
+        ...init,
+        signal: createTimeoutSignal(this.requestTimeoutMs),
+      });
+    } catch (err) {
+      throw new ProviderUnreachableError(err);
+    }
+    if (!res.ok && ![400, 401, 403].includes(res.status)) {
+      throw new ProviderUnreachableError(`HTTP ${res.status}`);
+    }
+    return res;
   }
 
   private async fetchProviderCodeExchange(

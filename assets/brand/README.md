@@ -1,10 +1,10 @@
 # Daynori logo kit
 
-The rounded D holds a coral path rising toward a sun. It ties the name to the idea of moving through a day while keeping the silhouette readable at app-icon size. The wordmark is custom vector lettering; it contains no font dependency or stock artwork.
+The D is an upright blue bar, the day, with a yellow half sun rising beside it. It stays readable at app-icon size. The wordmark is custom vector lettering; it contains no font dependency or stock artwork.
 
 Start with `daynori-logo.svg` for the primary horizontal logo and `daynori-symbol.svg` for compact placements. The matching PNG wordmarks are 1328 × 384 with transparent backgrounds. `daynori-logo-inverse` is for dark surfaces; `daynori-logo-monochrome` is black for one-color reproduction. `daynori-app-icon-1024.png` is the opaque square master; platforms apply their own icon masks. `preview.png` shows the identity together.
 
-Keep the logo's proportions. Leave at least one stem-width of clear space around the visible artwork. Use the symbol below a 120 px-wide wordmark placement, and avoid displaying the symbol below 16 px. Use violet `#623DE8`, coral `#FF799D`, and ink `#1C2142` on light surfaces, or cool white `#F7F7FF` and soft coral `#FF9DBB` on dark surfaces. The rising-path mark is original project geometry. The monochrome version preserves the full silhouette for one-color reproduction.
+Keep the logo's proportions. Leave at least one stem-width of clear space around the visible artwork. Use the symbol below a 120 px-wide wordmark placement, and avoid displaying the symbol below 16 px. Use sky blue `#1D5BD0`, sun yellow `#FFB81C`, and ink `#16202E` on light surfaces, or cool white `#F2F6FB` and light sun `#FFD166` on dark surfaces. The mark is original project geometry. The monochrome version preserves the full silhouette for one-color reproduction.
 
 Edit [geometry.json](geometry.json), then run from the repository root:
 

@@ -131,61 +131,59 @@ describe('Phase 105: Web/PWA Visual Refinement and Modern Interface E2E Evidence
     expect(gateNames).toContain('DEF-V2-013');
   });
 
-  it('verifies AppHeader calm navigation, ghost buttons, and prominent create action', () => {
-    const headerPath = path.join(repoRoot, 'apps/web/src/components/AppHeader.tsx');
-    const content = fs.readFileSync(headerPath, 'utf8');
+  // The four checks below describe the current shell (Phase 132), which moved these styles
+  // from inline props to shell.css. The captures above remain the Phase 105 record.
+  const readWeb = (file: string) =>
+    fs.readFileSync(path.join(repoRoot, 'apps/web/src', file), 'utf8');
+  const rule = (selector: string) => {
+    const css = readWeb('app/shell.css');
+    const start = css.indexOf(`\n${selector} {`);
+    expect(start, `missing ${selector}`).toBeGreaterThan(-1);
+    return css.slice(start, css.indexOf('}', start));
+  };
 
-    // Ghost button styling
-    expect(content).toContain("border: '1px solid transparent'");
-    expect(content).toContain("backgroundColor: 'transparent'");
-
-    // Primary create button prominence
-    expect(content).toContain('backgroundColor: palette.action.primary');
-    expect(content).toContain('color: palette.action.label');
-    expect(content).toContain('fontWeight: 600');
-
-    // Accessibility & touch targets
-    expect(content).toContain('minHeight: `${touchTargets.webMin}px`');
-    expect(content).toContain('minWidth: `${touchTargets.webMin}px`');
-    expect(content).toContain('aria-label="Create item (Shortcut C)"');
+  it('verifies AppHeader calm navigation, ghost buttons, and one prominent action', () => {
+    const content = readWeb('components/AppHeader.tsx');
+    expect(content).toContain('dn-primary-button');
     expect(content).toContain('aria-label="Search items (Shortcut /)"');
-    expect(content).toContain(
-      "aria-label={`Switch to ${themeMode === 'light' ? 'dark' : 'light'} theme`}"
+    expect(content).toContain('aria-label="Create item (Shortcut C)"');
+
+    expect(rule('.dn-icon-button')).toContain('background: none');
+    expect(rule('.dn-icon-button')).toContain('min-width: 44px');
+    expect(rule('.dn-icon-button')).toContain('min-height: 44px');
+    expect(rule('.dn-primary-button')).toContain('background: var(--dn-action)');
+    expect(rule('.dn-primary-button')).toContain('color: var(--dn-action-label)');
+  });
+
+  it('verifies AppBottomNav height, touch targets, and current-page state', () => {
+    const content = readWeb('components/AppBottomNav.tsx');
+    expect(content).toContain("aria-current={isActive ? 'page' : undefined}");
+    expect(content).toContain('daynori-bottom-nav-label');
+    expect(content).toContain('aria-label="Tell Nori"');
+
+    expect(rule('.dn-bottom-nav')).toContain('min-height: var(--daynori-bottom-nav-height)');
+    expect(rule('.dn-tab')).toContain('min-height: 56px');
+    expect(rule(".dn-tab[aria-current='page']")).toContain('color: var(--dn-action)');
+  });
+
+  it('verifies AppSidebar touch targets and current-page state', () => {
+    expect(readWeb('components/AppSidebar.tsx')).toContain(
+      "aria-current={isActive ? 'page' : undefined}"
+    );
+    expect(rule('.dn-side-link')).toContain('min-height: 44px');
+    expect(rule(".dn-side-link[aria-current='page']")).toContain(
+      'background: var(--dn-action-subtle)'
     );
   });
 
-  it('verifies AppBottomNav mobile navigation height and active pill indicator', () => {
-    const bottomNavPath = path.join(repoRoot, 'apps/web/src/components/AppBottomNav.tsx');
-    const content = fs.readFileSync(bottomNavPath, 'utf8');
-
-    expect(content).toContain("minHeight: 'var(--daynori-bottom-nav-height)'");
-    expect(content).toContain('borderRadius: `${radii.pill}px`');
-    expect(content).toContain("backgroundColor: isActive ? palette.action.subtle : 'transparent'");
-    expect(content).toContain('minHeight: `${touchTargets.webMin}px`');
-    expect(content).toContain('daynori-bottom-nav-label');
-  });
-
-  it('verifies AppSidebar active pill styling and current category hierarchy', () => {
-    const sidebarPath = path.join(repoRoot, 'apps/web/src/components/AppSidebar.tsx');
-    const content = fs.readFileSync(sidebarPath, 'utf8');
-
-    expect(content).toContain("letterSpacing: '0.06em'");
-    expect(content).toContain("textTransform: 'uppercase'");
-    expect(content).toContain('Workspace');
-    expect(content).toContain('Pinned');
-    expect(content).toContain('More');
-    expect(content).toContain("backgroundColor: isActive ? palette.action.subtle : 'transparent'");
-    expect(content).toContain('color: isActive ? palette.action.primary : palette.text.primary');
-  });
-
-  it('verifies TodayView first viewport desktop layout and softened stat cards', () => {
-    const todayPath = path.join(repoRoot, 'apps/web/src/components/TodayView.tsx');
-    const content = fs.readFileSync(todayPath, 'utf8');
-
-    expect(content).toContain("flexDirection: 'row'");
-    expect(content).toContain("justifyContent: 'space-between'");
-    expect(content).toContain("alignItems: 'flex-start'");
-    expect(content).toContain('radii.pill');
+  it('verifies TodayView opens with Nori and shows plain rows, not stat cards', () => {
+    const content = readWeb('components/TodayView.tsx');
+    expect(content).toContain('id="today-heading"');
+    expect(content).toContain('NoriComposer');
+    expect(content).toContain('dn-row-title');
+    expect(content.indexOf('<NoriComposer')).toBeLessThan(
+      content.indexOf('className="dn-sections"')
+    );
   });
 
   it('verifies Settings page unified card structure and Library clean search', () => {

@@ -360,6 +360,44 @@ describe('Phase 26: Calendar and Deadline Views Integration Suite', () => {
       createdTimedEventId = res.data.id;
     });
 
+    it('accepts calendar events pushed through sync with a numeric sequence', async () => {
+      const entityId = crypto.randomUUID();
+      const push = (command: 'createCalendarEvent' | 'updateCalendarEvent', baseRevision: number) =>
+        clientA.syncPush({
+          commands: [
+            {
+              operationId: crypto.randomUUID(),
+              deviceId: crypto.randomUUID(),
+              workspaceId: workspaceAId,
+              commandVersion: 1,
+              schemaVersion: 1,
+              dependencyOperationIds: [],
+              entityType: 'calendar_event',
+              entityId,
+              command,
+              baseRevision,
+              payload: {
+                title: 'Synced dentist visit',
+                allDay: false,
+                startAt: '2026-10-30T09:00:00.000Z',
+                endAt: '2026-10-30T10:00:00.000Z',
+                timezone: 'Asia/Dhaka',
+              },
+              clientTimestamp: new Date().toISOString(),
+            },
+          ],
+        });
+      for (const [command, base] of [
+        ['createCalendarEvent', 0],
+        ['updateCalendarEvent', 1],
+      ] as const) {
+        const result = (await push(command, base)).data.results[0]!;
+        expect(result.status).toBe('accepted');
+        expect(result.seq).toBeTypeOf('number');
+      }
+      await clientA.deleteCalendarEvent(workspaceAId, entityId);
+    });
+
     it('rejects invalid or inverted intervals with 400 Bad Request', async () => {
       // Inverted all-day: end date is before start date
       await expect(

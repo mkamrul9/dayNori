@@ -9,7 +9,7 @@ afterEach(() => {
 it('uses the hosted API and resolves bearer credentials again after session replacement', async () => {
   vi.stubEnv('EXPO_PUBLIC_DAYNORI_API_URL', 'https://api.phone-test.example');
   const token = vi
-    .spyOn(defaultAuthAdapter, 'getAccessToken')
+    .spyOn(defaultAuthAdapter, 'getRequestToken')
     .mockResolvedValueOnce('first-session')
     .mockResolvedValueOnce('renewed-session')
     .mockResolvedValueOnce(null);

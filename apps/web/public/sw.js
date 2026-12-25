@@ -1,5 +1,5 @@
 // Daynori Service Worker (Phase 29/30/31 + Phase 77 trusted-device offline shell)
-const CACHE_VERSION = 'daynori-static-v11';
+const CACHE_VERSION = 'daynori-static-v13';
 
 // Strict allowlist: immutable public static assets only.
 // Root navigation ('/') and personalized views (Today, Plan, Journal, Settings) are strictly excluded.
@@ -76,9 +76,11 @@ function isAllowlistedStaticAsset(url) {
       return !parsed.search;
     }
 
-    // Allow Next.js immutable static build bundles
+    // Allow Next.js build bundles only when the filename carries a content hash. A stable name
+    // (development chunks) can change under a cache-first entry and pin a stale or cut-off script.
     if (path.startsWith('/_next/static/')) {
-      return true;
+      const fileName = path.slice(path.lastIndexOf('/') + 1);
+      return /(^|[-.])[0-9a-f]{16}([-.]|$)/.test(fileName);
     }
 
     return false;
@@ -284,14 +286,17 @@ self.addEventListener('fetch', (event) => {
       (async () => {
         try {
           const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 4000);
+          // A slow connection or a waking server is not "offline", so wait much longer for it.
+          const patience = self.navigator.onLine === false ? 4000 : 30000;
+          const timer = setTimeout(() => controller.abort(), patience);
           const response = await fetch(req, {
             cache: 'no-store',
             credentials: req.credentials,
             signal: controller.signal,
           });
           clearTimeout(timer);
-          if (!response || !response.ok) {
+          // Only a failing server falls back; a missing page must say so itself.
+          if (!response || response.status >= 500) {
             return navigationOfflineFallback();
           }
           return response;

@@ -470,7 +470,7 @@ export default function ExpensesPage() {
           fontFamily: typography.fontFamily.sans,
         }}
       >
-        <Card>
+        <Card themeMode={themeMode}>
           <div
             style={{
               padding: spacing.xxl,
@@ -492,7 +492,7 @@ export default function ExpensesPage() {
                 color: palette.text.primary,
               }}
             >
-              Personal Expenses & Budgets
+              Expenses
             </h1>
             <p
               style={{
@@ -503,24 +503,20 @@ export default function ExpensesPage() {
                 margin: 0,
               }}
             >
-              Track personal expenses, income, and refunds with exact minor-unit arithmetic,
-              multi-currency isolation, category summaries, and monthly budgets.
-            </p>
-            <p
-              style={{
-                fontSize: typography.webScale.supporting,
-                color: palette.text.secondary,
-                margin: 0,
-              }}
-            >
-              This module is optional and kept separate from your default workspace home.
+              See where your money goes. Record what you spend, or just tell Nori, and set a monthly
+              budget when you want one.
             </p>
 
             {feedback && <Feedback severity={feedback.severity} message={feedback.message} />}
 
             <div style={{ marginTop: spacing.md }}>
-              <Button variant="primary" onClick={handleEnableModule} disabled={isLoading}>
-                {isLoading ? 'Enabling...' : 'Enable Expenses & Budgets for this Workspace'}
+              <Button
+                themeMode={themeMode}
+                variant="primary"
+                onClick={handleEnableModule}
+                disabled={isLoading}
+              >
+                {isLoading ? 'Turning on…' : 'Turn on expenses'}
               </Button>
             </div>
           </div>
@@ -625,11 +621,11 @@ export default function ExpensesPage() {
             </button>
           </div>
 
-          <Button variant="primary" onClick={() => setIsCaptureOpen(true)}>
+          <Button themeMode={themeMode} variant="primary" onClick={() => setIsCaptureOpen(true)}>
             <Icon name="plus" /> Record Transaction
           </Button>
 
-          <Button variant="secondary" onClick={() => handleExportCsv()}>
+          <Button themeMode={themeMode} variant="secondary" onClick={() => handleExportCsv()}>
             <Icon name="download" /> Export CSV
           </Button>
         </div>
@@ -743,8 +739,9 @@ export default function ExpensesPage() {
 
           {/* Transactions List */}
           {filteredTransactions.length === 0 ? (
-            <Card>
+            <Card themeMode={themeMode}>
               <EmptyState
+                themeMode={themeMode}
                 title="No transactions found"
                 description={`No transactions recorded in ${MONTH_NAMES[currentMonth - 1]} ${currentYear} matching your filters.`}
                 actionLabel="Record Transaction"
@@ -900,7 +897,12 @@ export default function ExpensesPage() {
 
           {hasMore && (
             <div style={{ textAlign: 'center', marginTop: spacing.md }}>
-              <Button variant="secondary" onClick={handleLoadMore} disabled={isLoadingMore}>
+              <Button
+                themeMode={themeMode}
+                variant="secondary"
+                onClick={handleLoadMore}
+                disabled={isLoadingMore}
+              >
                 {isLoadingMore ? 'Loading More...' : 'Load More Transactions'}
               </Button>
             </div>
@@ -918,10 +920,18 @@ export default function ExpensesPage() {
               flexWrap: 'wrap',
             }}
           >
-            <Button variant="secondary" onClick={() => handleExportCsv('filtered')}>
+            <Button
+              themeMode={themeMode}
+              variant="secondary"
+              onClick={() => handleExportCsv('filtered')}
+            >
               <Icon name="download" /> Export CSV ({MONTH_NAMES[currentMonth - 1]} {currentYear})
             </Button>
-            <Button variant="secondary" onClick={() => handleExportCsv('all')}>
+            <Button
+              themeMode={themeMode}
+              variant="secondary"
+              onClick={() => handleExportCsv('all')}
+            >
               <Icon name="download" /> Export All Records
             </Button>
           </div>

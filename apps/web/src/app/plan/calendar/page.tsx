@@ -3,13 +3,16 @@
 import { Icon } from '@daynori/ui-web';
 import React, { useState, useEffect, useRef, useId, useMemo, useCallback } from 'react';
 import Link from 'next/link';
-import { colors, radii, spacing, touchTargets, typography } from '@daynori/design-tokens';
-import { Button, Card, Dialog, TextField } from '@daynori/ui-web';
+import { colors, radii, spacing } from '@daynori/design-tokens';
+import { Button, Dialog, Feedback, TextField } from '@daynori/ui-web';
+import { formatNoriDate } from '@daynori/sync';
 import { useShell } from '../../../components/ShellContext';
 import { useAuth } from '../../../components/AuthContext';
 import { createApiClient, type DaynoriApiClient } from '@daynori/api-client';
 import {
+  addCalendarDays,
   buildMonthGrid,
+  getCalendarDateInTimezone,
   buildCalendarReadModel,
   getCalendarDateTimeParts,
   checkLocalTimeDisambiguation,
@@ -19,7 +22,7 @@ import {
   type CalendarPersonalEventItem,
   type JournalDateIndicator,
 } from '@daynori/domain';
-import { IndexedDbLocalRepository } from '../../../data/indexedDbRepository';
+import { onWorkspaceChange, openLocalWorkspace } from '../../../data/localWorkspace';
 import { getActiveWebSyncEngine } from '../../../data/syncAdapter';
 import { useTour } from '../../../tours/TourContext';
 import { beginTourRecordNavigation } from '../../../tours/recordNavigation';
@@ -50,23 +53,9 @@ export default function PlanCalendarPage() {
   const palette = colors[themeMode];
   const { workspaceId, user } = useAuth();
 
-  // Narrow screens prefer agenda (readable); month remains reachable via the toggle.
   const [viewMode, setViewMode] = useState<CalendarViewMode>('agenda');
   const [currentDate, setCurrentDate] = useState(() => new Date());
-  const [selectedDateStr, setSelectedDateStr] = useState(() => {
-    const now = new Date();
-    return now.toISOString().slice(0, 10);
-  });
-  const [isNarrowCalendar, setIsNarrowCalendar] = useState(false);
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return;
-    const mq = window.matchMedia('(max-width: 767px)');
-    const apply = () => setIsNarrowCalendar(mq.matches);
-    apply();
-    mq.addEventListener('change', apply);
-    return () => mq.removeEventListener('change', apply);
-  }, []);
+  const [isOptionsOpen, setIsOptionsOpen] = useState(false);
 
   const timezone = useMemo(() => {
     try {
@@ -75,6 +64,10 @@ export default function PlanCalendarPage() {
       return 'UTC';
     }
   }, []);
+
+  // The person's own calendar day: a UTC date would show yesterday during early mornings here.
+  const todayDate = getCalendarDateInTimezone(new Date(), timezone);
+  const [selectedDateStr, setSelectedDateStr] = useState(todayDate);
 
   const [weekStart, setWeekStart] = useState<1 | 6 | 7>(1); // 1 = Mon, 7 = Sun, 6 = Sat
   const [sourceTasks, setSourceTasks] = useState(true);
@@ -180,11 +173,8 @@ export default function PlanCalendarPage() {
 
       // Offline fallback: try reading from IndexedDB
       try {
-        const repo = new IndexedDbLocalRepository();
-        await repo.initialize({
-          userId: user?.id || 'offline-user',
-          workspaceId,
-        });
+        if (!user?.id) throw err;
+        const { repository: repo } = await openLocalWorkspace({ userId: user.id, workspaceId });
 
         const [localEvents, localTasks, localOccurrences, localJournals] = await Promise.all([
           sourceEvents
@@ -283,6 +273,7 @@ export default function PlanCalendarPage() {
 
   useEffect(() => {
     void loadFeed();
+    return onWorkspaceChange(() => void loadFeed());
   }, [loadFeed]);
 
   // Month navigation (safe from 31st rollover)
@@ -297,20 +288,25 @@ export default function PlanCalendarPage() {
   };
 
   const handleTodayJump = () => {
-    const today = new Date();
-    setCurrentDate(today);
-    setSelectedDateStr(today.toISOString().slice(0, 10));
-    setLiveAnnouncement(`Jumped to today, ${today.toISOString().slice(0, 10)}.`);
+    setCurrentDate(new Date());
+    setSelectedDateStr(todayDate);
+    setLiveAnnouncement('Jumped to today.');
+  };
+
+  const handleStepDay = (days: number) => {
+    const next = addCalendarDays(selectedDateStr, days);
+    setSelectedDateStr(next);
+    setCurrentDate(new Date(Number(next.slice(0, 4)), Number(next.slice(5, 7)) - 1, 1));
+    setLiveAnnouncement(formatNoriDate(next, todayDate));
   };
 
   // Month grid
   const monthWeeks = useMemo(() => {
-    const todayStr = new Date().toISOString().slice(0, 10);
     return buildMonthGrid({
       year,
       month,
       weekStart,
-      todayDate: todayStr,
+      todayDate,
       items,
       journalIndicators,
       viewingTimezone: timezone,
@@ -553,508 +549,168 @@ export default function PlanCalendarPage() {
     'December',
   ];
 
+  // The current month's agenda starts today; earlier days stay reachable in Day and Month.
+  const isCurrentMonth = todayDate.startsWith(`${year}-${String(month).padStart(2, '0')}`);
+  const agendaDays = isCurrentMonth
+    ? itemsByDate.filter(({ date }) => date >= todayDate)
+    : itemsByDate;
+
+  const renderItems = (rows: CalendarItem[]) =>
+    rows.map((item) => (
+      <CalendarItemRow
+        key={item.id}
+        item={item}
+        onEditEvent={handleOpenEditEvent}
+        onDeleteEvent={handleDeleteEvent}
+      />
+    ));
+
+  const selectedDay =
+    selectedDayItems.length > 0 ? (
+      <div className="dn-surface">{renderItems(selectedDayItems)}</div>
+    ) : (
+      <p className="dn-empty">Nothing scheduled.</p>
+    );
+
   return (
-    <div
-      style={{
-        maxWidth: '960px',
-        margin: '0 auto',
-        padding: `${spacing.lg}px ${spacing.base}px`,
-        width: '100%',
-        boxSizing: 'border-box',
-      }}
-    >
+    <div className="dn-page">
       {/* Live Region for Screen Readers */}
-      <div
-        id={liveRegionId}
-        aria-live="polite"
-        aria-atomic="true"
-        style={{
-          position: 'absolute',
-          width: '1px',
-          height: '1px',
-          padding: 0,
-          margin: '-1px',
-          overflow: 'hidden',
-          clip: 'rect(0, 0, 0, 0)',
-          whiteSpace: 'nowrap',
-          border: 0,
-        }}
-      >
+      <div id={liveRegionId} aria-live="polite" aria-atomic="true" className="sr-only">
         {liveAnnouncement}
       </div>
 
-      {/* Breadcrumb back to Plan */}
-      <nav aria-label="Breadcrumb" style={{ marginBottom: `${spacing.sm}px` }}>
-        <Link
-          href="/plan"
-          style={{
-            color: palette.action.primary,
-            fontSize: '13px',
-            fontWeight: 600,
-            textDecoration: 'none',
-            display: 'inline-flex',
-            alignItems: 'center',
-            minHeight: '36px',
-          }}
-        >
-          <Icon name="arrow-left" /> Return to Plan
-        </Link>
-      </nav>
-
-      {/* Top Header & Actions */}
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'flex-start',
-          flexWrap: 'wrap',
-          gap: `${spacing.base}px`,
-          marginBottom: `${spacing.base}px`,
-        }}
-      >
-        <div>
-          <h1
-            style={{
-              margin: 0,
-              fontSize: `${typography.webScale.welcomeTitle}px`,
-              fontWeight: 800,
-              color: palette.text.primary,
-            }}
-          >
-            Calendar & Deadlines
-          </h1>
-          <p style={{ margin: '4px 0 0 0', color: palette.text.secondary }}>
-            Unified schedule projecting canonical task deadlines, routine occurrences, and personal
-            events.
-          </p>
-        </div>
-
-        {/* View Mode Toggle + Add Event Button */}
-        <div
-          style={{
-            display: 'flex',
-            gap: `${spacing.xs}px`,
-            alignItems: 'center',
-            flexWrap: 'wrap',
-          }}
-        >
-          <div
-            role="group"
-            aria-label="Calendar view type"
-            style={{
-              display: 'flex',
-              backgroundColor: palette.surfaceRaised,
-              borderRadius: `${radii.sm}px`,
-              padding: '2px',
-              border: `1px solid ${palette.border.subtle}`,
-            }}
-          >
-            <button
-              type="button"
-              id="view-agenda-btn"
-              aria-pressed={viewMode === 'agenda'}
-              onClick={() => setViewMode('agenda')}
-              style={{
-                padding: '6px 14px',
-                border: 'none',
-                borderRadius: `${radii.sm}px`,
-                backgroundColor: viewMode === 'agenda' ? palette.action.primary : 'transparent',
-                color: viewMode === 'agenda' ? palette.action.label : palette.text.primary,
-                fontWeight: 600,
-                fontSize: '13px',
-                cursor: 'pointer',
-                minHeight: '36px',
-              }}
-            >
-              Agenda
-            </button>
-            <button
-              type="button"
-              id="view-day-btn"
-              aria-pressed={viewMode === 'day'}
-              onClick={() => setViewMode('day')}
-              style={{
-                padding: '6px 14px',
-                border: 'none',
-                borderRadius: `${radii.sm}px`,
-                backgroundColor: viewMode === 'day' ? palette.action.primary : 'transparent',
-                color: viewMode === 'day' ? palette.action.label : palette.text.primary,
-                fontWeight: 600,
-                fontSize: '13px',
-                cursor: 'pointer',
-                minHeight: '36px',
-              }}
-            >
-              Day
-            </button>
-            <button
-              type="button"
-              id="view-month-btn"
-              aria-pressed={viewMode === 'month'}
-              onClick={() => setViewMode('month')}
-              style={{
-                padding: '6px 14px',
-                border: 'none',
-                borderRadius: `${radii.sm}px`,
-                backgroundColor: viewMode === 'month' ? palette.action.primary : 'transparent',
-                color: viewMode === 'month' ? palette.action.label : palette.text.primary,
-                fontWeight: 600,
-                fontSize: '13px',
-                cursor: 'pointer',
-                minHeight: '36px',
-              }}
-            >
-              Month
-            </button>
-          </div>
-
-          <Button
-            size="compact"
-            variant="primary"
-            themeMode={themeMode}
-            onClick={() => handleOpenAddEvent()}
-          >
-            <Icon name="plus" /> Add Event
+      <div className="dn-page-head">
+        <h1>Calendar</h1>
+        <div className="dn-page-actions">
+          <Link href="/plan" className="dn-icon-button" aria-label="Back to Plan">
+            <Icon name="clipboard" size={22} />
+          </Link>
+          <Button variant="primary" themeMode={themeMode} onClick={() => handleOpenAddEvent()}>
+            Add event
           </Button>
         </div>
-        {isNarrowCalendar ? (
-          <p
-            id="calendar-narrow-hint"
-            className="daynori-break"
-            style={{
-              margin: `${spacing.xs}px 0 0`,
-              fontSize: '12px',
-              color: palette.text.secondary,
-              width: '100%',
-            }}
-          >
-            Agenda is the default on phones. Month stays available; selecting a date keeps your
-            place when you switch views. Timezone: {timezone}.
-          </p>
-        ) : null}
       </div>
 
-      {/* Navigation & Controls Bar */}
-      <Card themeMode={themeMode} style={{ marginBottom: `${spacing.base}px` }}>
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: `${spacing.sm}px`,
-          }}
+      <div className="dn-tab-bar">
+        <div role="group" aria-label="Calendar view type" className="dn-tabs">
+          {(
+            [
+              { mode: 'agenda', label: 'Agenda' },
+              { mode: 'day', label: 'Day' },
+              { mode: 'month', label: 'Month' },
+            ] as const
+          ).map(({ mode, label }) => (
+            <button
+              key={mode}
+              type="button"
+              id={`view-${mode}-btn`}
+              aria-pressed={viewMode === mode}
+              onClick={() => setViewMode(mode)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          className="dn-icon-button"
+          aria-label="Calendar options"
+          aria-expanded={isOptionsOpen}
+          aria-controls="calendar-options"
+          onClick={() => setIsOptionsOpen((open) => !open)}
         >
-          {/* Month/Date Header & Prev/Today/Next Buttons */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: `${spacing.xs}px` }}>
-            <h2
-              style={{
-                margin: 0,
-                fontSize: `${typography.webScale.sectionHeading}px`,
-                color: palette.text.primary,
-                minWidth: '180px',
-              }}
-            >
-              {viewMode === 'day' ? selectedDateStr : `${monthNames[month - 1]} ${year}`}
-            </h2>
+          <Icon name="sliders" size={20} />
+        </button>
+      </div>
 
-            <Button
-              size="compact"
-              variant="secondary"
-              themeMode={themeMode}
-              onClick={handlePrevMonth}
-              aria-label="Previous month"
+      {isOptionsOpen ? (
+        <div id="calendar-options" className="dn-filters">
+          <label>
+            Week starts on
+            <select
+              value={weekStart}
+              onChange={(e) => setWeekStart(Number(e.target.value) as 1 | 6 | 7)}
             >
-              <Icon name="arrow-left" /> Prev
-            </Button>
-            <Button
-              size="compact"
-              variant="secondary"
-              themeMode={themeMode}
-              onClick={handleTodayJump}
-              aria-label="Jump to today"
-            >
-              Today
-            </Button>
-            <Button
-              size="compact"
-              variant="secondary"
-              themeMode={themeMode}
-              onClick={handleNextMonth}
-              aria-label="Next month"
-            >
-              Next <Icon name="arrow-right" />
-            </Button>
-          </div>
-
-          {/* Preferences: Week Start, Timezone & Source Filters */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: `${spacing.sm}px`,
-              flexWrap: 'wrap',
-            }}
-          >
-            <label
-              style={{
-                fontSize: '12px',
-                color: palette.text.secondary,
-                display: 'flex',
-                alignItems: 'center',
-                gap: '4px',
-              }}
-            >
-              Week Start:
-              <select
-                value={weekStart}
-                onChange={(e) => setWeekStart(Number(e.target.value) as 1 | 6 | 7)}
-                style={{
-                  fontSize: '12px',
-                  padding: '3px 8px',
-                  borderRadius: `${radii.sm}px`,
-                  border: `1px solid ${palette.border.subtle}`,
-                  backgroundColor: palette.surface,
-                  color: palette.text.primary,
-                }}
-              >
-                <option value={1}>Monday</option>
-                <option value={7}>Sunday</option>
-                <option value={6}>Saturday</option>
-              </select>
-            </label>
-
-            {/* Source Filters */}
-            <div
-              role="group"
-              aria-label="Filter calendar item sources"
-              style={{ display: 'flex', gap: `${spacing.xs}px` }}
-            >
-              <label
-                style={{
-                  fontSize: '12px',
-                  color: palette.text.primary,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  cursor: 'pointer',
-                }}
-              >
-                <input
-                  type="checkbox"
-                  checked={sourceTasks}
-                  onChange={(e) => setSourceTasks(e.target.checked)}
-                />
-                Tasks
+              <option value={1}>Monday</option>
+              <option value={7}>Sunday</option>
+              <option value={6}>Saturday</option>
+            </select>
+          </label>
+          <div role="group" aria-label="Show on calendar" className="dn-check-group">
+            {(
+              [
+                { label: 'Tasks', checked: sourceTasks, set: setSourceTasks },
+                { label: 'Routines', checked: sourceRoutines, set: setSourceRoutines },
+                { label: 'Events', checked: sourceEvents, set: setSourceEvents },
+              ] as const
+            ).map(({ label, checked, set }) => (
+              <label key={label}>
+                <input type="checkbox" checked={checked} onChange={(e) => set(e.target.checked)} />
+                {label}
               </label>
-              <label
-                style={{
-                  fontSize: '12px',
-                  color: palette.text.primary,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  cursor: 'pointer',
-                }}
-              >
-                <input
-                  type="checkbox"
-                  checked={sourceRoutines}
-                  onChange={(e) => setSourceRoutines(e.target.checked)}
-                />
-                Routines
-              </label>
-              <label
-                style={{
-                  fontSize: '12px',
-                  color: palette.text.primary,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  cursor: 'pointer',
-                }}
-              >
-                <input
-                  type="checkbox"
-                  checked={sourceEvents}
-                  onChange={(e) => setSourceEvents(e.target.checked)}
-                />
-                Events
-              </label>
-            </div>
+            ))}
           </div>
         </div>
-      </Card>
+      ) : null}
 
-      {/* Error state */}
-      {errorMessage && (
-        <div
-          role="alert"
-          style={{
-            padding: `${spacing.sm}px`,
-            backgroundColor: '#fee2e2',
-            color: '#991b1b',
-            borderRadius: `${radii.sm}px`,
-            marginBottom: `${spacing.base}px`,
-            fontSize: '13px',
-          }}
+      <div className="dn-date-bar">
+        <h2>
+          {viewMode === 'day'
+            ? formatNoriDate(selectedDateStr, todayDate)
+            : `${monthNames[month - 1]} ${year}`}
+        </h2>
+        <button type="button" className="dn-text-button" onClick={handleTodayJump}>
+          Today
+        </button>
+        <button
+          type="button"
+          className="dn-icon-button"
+          aria-label={viewMode === 'day' ? 'Previous day' : 'Previous month'}
+          onClick={viewMode === 'day' ? () => handleStepDay(-1) : handlePrevMonth}
         >
-          {errorMessage}
+          <Icon name="chevron-left" size={20} />
+        </button>
+        <button
+          type="button"
+          className="dn-icon-button"
+          aria-label={viewMode === 'day' ? 'Next day' : 'Next month'}
+          onClick={viewMode === 'day' ? () => handleStepDay(1) : handleNextMonth}
+        >
+          <Icon name="chevron-right" size={20} />
+        </button>
+      </div>
+
+      {errorMessage ? (
+        <div style={{ marginBottom: `${spacing.md}px` }}>
+          <Feedback severity="danger" message={errorMessage} />
         </div>
-      )}
+      ) : null}
 
-      {/* 1. Agenda View */}
-      {viewMode === 'agenda' && (
-        <Card themeMode={themeMode}>
-          <div role="feed" aria-label="Calendar agenda items">
-            {itemsByDate.length === 0 ? (
-              <div
-                style={{
-                  textAlign: 'center',
-                  padding: `${spacing.xl}px 0`,
-                  color: palette.text.secondary,
-                }}
-              >
-                {isLoading
-                  ? 'Loading calendar schedule...'
-                  : 'No scheduled tasks, routines, or events found in this date range.'}
-              </div>
-            ) : (
-              itemsByDate.map(({ date, items: dayItems }) => (
-                <section
-                  key={date}
-                  aria-labelledby={`date-heading-${date}`}
-                  style={{
-                    marginBottom: `${spacing.md}px`,
-                    borderBottom: `1px solid ${palette.border.subtle}`,
-                    paddingBottom: `${spacing.sm}px`,
-                  }}
-                >
-                  <h3
-                    id={`date-heading-${date}`}
-                    style={{
-                      margin: '0 0 8px 0',
-                      fontSize: '14px',
-                      fontWeight: 700,
-                      color:
-                        date === selectedDateStr ? palette.action.primary : palette.text.secondary,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                    }}
-                  >
-                    <span>{date}</span>
-                    {journalIndicators[date]?.hasEntry && (
-                      <span
-                        title="Journal entries recorded on this day"
-                        style={{
-                          fontSize: '11px',
-                          fontWeight: 500,
-                          backgroundColor: palette.surfaceRaised,
-                          padding: '1px 6px',
-                          borderRadius: `${radii.pill}px`,
-                          color: palette.text.secondary,
-                        }}
-                      >
-                        <Icon name="journal" /> Journal recorded
-                      </span>
-                    )}
-                  </h3>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: `${spacing.xs}px` }}>
-                    {dayItems.map((item) => (
-                      <CalendarItemRow
-                        key={item.id}
-                        item={item}
-                        themeMode={themeMode}
-                        onEditEvent={handleOpenEditEvent}
-                        onDeleteEvent={handleDeleteEvent}
-                      />
-                    ))}
-                  </div>
-                </section>
-              ))
-            )}
-          </div>
-        </Card>
-      )}
-
-      {/* 2. Day View */}
-      {viewMode === 'day' && (
-        <Card themeMode={themeMode}>
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: `${spacing.md}px`,
-            }}
-          >
-            <h2
-              style={{
-                margin: 0,
-                fontSize: `${typography.webScale.sectionHeading}px`,
-                color: palette.text.primary,
-              }}
-            >
-              Schedule for {selectedDateStr}
-            </h2>
-            <Button
-              size="compact"
-              variant="secondary"
-              themeMode={themeMode}
-              onClick={() => handleOpenAddEvent(selectedDateStr)}
-            >
-              <Icon name="plus" /> Add Event on this Day
-            </Button>
-          </div>
-
-          {selectedDayItems.length === 0 ? (
-            <div
-              style={{
-                textAlign: 'center',
-                padding: `${spacing.xl}px 0`,
-                color: palette.text.secondary,
-              }}
-            >
-              Nothing scheduled on {selectedDateStr}.
-            </div>
+      {viewMode === 'agenda' ? (
+        <div role="feed" aria-label="Calendar agenda items" className="dn-sections">
+          {agendaDays.length === 0 ? (
+            <p className="dn-empty">
+              {isLoading ? 'Loading your calendar…' : 'Nothing coming up.'}
+            </p>
           ) : (
-            <div
-              role="list"
-              aria-label={`Events on ${selectedDateStr}`}
-              style={{ display: 'flex', flexDirection: 'column', gap: `${spacing.sm}px` }}
-            >
-              {selectedDayItems.map((item) => (
-                <CalendarItemRow
-                  key={item.id}
-                  item={item}
-                  themeMode={themeMode}
-                  onEditEvent={handleOpenEditEvent}
-                  onDeleteEvent={handleDeleteEvent}
-                />
-              ))}
-            </div>
+            agendaDays.map(({ date, items: dayItems }) => (
+              <section key={date} aria-labelledby={`date-heading-${date}`}>
+                <div className="dn-section-head">
+                  <h2 id={`date-heading-${date}`}>{formatNoriDate(date, todayDate)}</h2>
+                  {journalIndicators[date]?.hasEntry ? <span>Journal written</span> : null}
+                </div>
+                <div className="dn-surface">{renderItems(dayItems)}</div>
+              </section>
+            ))
           )}
-        </Card>
-      )}
+        </div>
+      ) : null}
+
+      {viewMode === 'day' ? selectedDay : null}
 
       {/* 3. Month Grid View */}
       {viewMode === 'month' && (
-        <Card themeMode={themeMode}>
-          {isNarrowCalendar ? (
-            <div style={{ marginBottom: `${spacing.sm}px` }}>
-              <Button
-                size="compact"
-                variant="secondary"
-                themeMode={themeMode}
-                id="calendar-month-to-agenda-btn"
-                onClick={() => setViewMode('agenda')}
-              >
-                Open agenda for {selectedDateStr}
-              </Button>
-            </div>
-          ) : null}
+        <>
           <div
             role="grid"
             aria-label={`Calendar grid for ${monthNames[month - 1]} ${year}`}
@@ -1186,61 +842,11 @@ export default function PlanCalendarPage() {
               })}
           </div>
 
-          {/* Details for selected day below month grid */}
-          <div
-            style={{
-              marginTop: `${spacing.lg}px`,
-              borderTop: `1px solid ${palette.border.subtle}`,
-              paddingTop: `${spacing.base}px`,
-            }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginBottom: `${spacing.sm}px`,
-              }}
-            >
-              <h3
-                style={{
-                  margin: 0,
-                  fontSize: '15px',
-                  fontWeight: 700,
-                  color: palette.text.primary,
-                }}
-              >
-                Selected Date: {selectedDateStr}
-              </h3>
-              <Button
-                size="compact"
-                variant="secondary"
-                themeMode={themeMode}
-                onClick={() => handleOpenAddEvent(selectedDateStr)}
-              >
-                <Icon name="plus" /> Add Event
-              </Button>
-            </div>
-
-            {selectedDayItems.length === 0 ? (
-              <p style={{ fontSize: '13px', color: palette.text.secondary, margin: 0 }}>
-                No scheduled items for this date.
-              </p>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: `${spacing.xs}px` }}>
-                {selectedDayItems.map((item) => (
-                  <CalendarItemRow
-                    key={item.id}
-                    item={item}
-                    themeMode={themeMode}
-                    onEditEvent={handleOpenEditEvent}
-                    onDeleteEvent={handleDeleteEvent}
-                  />
-                ))}
-              </div>
-            )}
+          <div className="dn-section-head" style={{ marginTop: `${spacing.lg}px` }}>
+            <h2>{formatNoriDate(selectedDateStr, todayDate)}</h2>
           </div>
-        </Card>
+          {selectedDay}
+        </>
       )}
 
       {/* Add / Edit Personal Calendar Event Modal */}
@@ -1429,12 +1035,11 @@ export default function PlanCalendarPage() {
 
 interface CalendarItemRowProps {
   item: CalendarItem;
-  themeMode: 'light' | 'dark';
   onEditEvent: (ev: CalendarPersonalEventItem) => void;
   onDeleteEvent: (id: string, title: string) => void;
 }
 
-function CalendarItemRow({ item, themeMode, onEditEvent, onDeleteEvent }: CalendarItemRowProps) {
+function CalendarItemRow({ item, onEditEvent, onDeleteEvent }: CalendarItemRowProps) {
   const tour = useTour();
   const { user, workspaceId } = useAuth();
   const beginProjection = (entityId: string, entityType: 'task' | 'routine') => {
@@ -1448,142 +1053,74 @@ function CalendarItemRow({ item, themeMode, onEditEvent, onDeleteEvent }: Calend
         report: tour.captureEvidence(entityId),
       });
   };
-  const palette = colors[themeMode];
   const isTask = item.sourceType === 'task_deadline';
   const isRoutine = item.sourceType === 'routine_occurrence';
   const isPersonal = item.sourceType === 'calendar_event';
+  const kind = isTask ? 'Task' : isRoutine ? 'Routine' : 'Event';
 
-  const badgeColor = isTask ? '#ef4444' : isRoutine ? '#3b82f6' : '#10b981';
-  const badgeLabel = isTask ? 'Task Deadline' : isRoutine ? 'Routine' : 'Personal Event';
-
-  let timeStr = 'All Day';
+  let timeStr = 'All day';
   if (isPersonal) {
     const p = item as CalendarPersonalEventItem;
     if (!p.allDay && p.startAt) {
       try {
         const d = new Date(p.startAt);
-        timeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        timeStr = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
       } catch {
         timeStr = 'Timed';
       }
     }
-  } else if (isRoutine) {
-    timeStr = 'Routine';
-  } else if (isTask) {
-    timeStr = 'Due Date';
+  } else {
+    const isDone =
+      (item.sourceType === 'task_deadline' && item.status === 'completed') ||
+      (item.sourceType === 'routine_occurrence' && item.status === 'done');
+    timeStr = isDone ? 'Done' : isTask ? 'Due' : 'Routine';
   }
 
   const title = getItemTitle(item);
 
+  const icon = isTask ? 'check-circle' : isRoutine ? 'repeat' : 'calendar';
+
   return (
-    <article
-      role="article"
-      aria-label={`${title} (${badgeLabel})`}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        padding: '8px 12px',
-        borderRadius: `${radii.sm}px`,
-        backgroundColor: palette.surfaceRaised,
-        border: `1px solid ${palette.border.subtle}`,
-        gap: `${spacing.md}px`,
-        minHeight: `${touchTargets.webMin}px`,
-      }}
-    >
-      {/* Time indicator */}
-      <div
-        style={{
-          minWidth: '70px',
-          fontSize: '12px',
-          fontWeight: 700,
-          color: palette.text.secondary,
-        }}
-      >
-        {timeStr}
-      </div>
-
-      {/* Title & canonical linking */}
-      <div style={{ flex: 1 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span
-            style={{
-              fontSize: `${typography.webScale.body}px`,
-              fontWeight: 600,
-              color: palette.text.primary,
-            }}
-          >
-            {title}
-          </span>
-          {isTask && (
-            <Link
-              href={`/plan?taskId=${(item as { taskId: string }).taskId}`}
-              data-tour-target="calendar.projection.open"
-              onClick={() => beginProjection((item as { taskId: string }).taskId, 'task')}
-              style={{
-                fontSize: '11px',
-                color: palette.action.primary,
-                textDecoration: 'none',
-                fontWeight: 600,
-              }}
-            >
-              View Task <Icon name="arrow-up-right" />
-            </Link>
-          )}
-          {isRoutine && (
-            <Link
-              href={`/?routineId=${(item as { routineId: string }).routineId}`}
-              data-tour-target="calendar.projection.open"
-              onClick={() => beginProjection((item as { routineId: string }).routineId, 'routine')}
-              style={{
-                fontSize: '11px',
-                color: palette.action.primary,
-                textDecoration: 'none',
-                fontWeight: 600,
-              }}
-            >
-              View Routine <Icon name="arrow-up-right" />
-            </Link>
-          )}
-        </div>
-      </div>
-
-      {/* Source Badge */}
-      <span
-        style={{
-          fontSize: '11px',
-          padding: '2px 8px',
-          borderRadius: `${radii.pill}px`,
-          backgroundColor: `${badgeColor}18`,
-          color: badgeColor,
-          fontWeight: 600,
-        }}
-      >
-        {badgeLabel}
-      </span>
-
-      {/* Actions for personal events */}
-      {isPersonal && (
-        <div style={{ display: 'flex', gap: '4px' }}>
-          <Button
-            size="compact"
-            variant="secondary"
-            themeMode={themeMode}
-            onClick={() => onEditEvent(item as CalendarPersonalEventItem)}
-            aria-label={`Edit ${title}`}
-          >
-            Edit
-          </Button>
-          <Button
-            size="compact"
-            variant="secondary"
-            themeMode={themeMode}
-            onClick={() => onDeleteEvent(item.id, title)}
-            aria-label={`Delete ${title}`}
-          >
-            <Icon name="x" />
-          </Button>
-        </div>
+    <article aria-label={`${title} (${kind})`} className="dn-row">
+      <Icon name={icon} size={20} color="var(--dn-action)" />
+      {isPersonal ? (
+        <button
+          type="button"
+          className="dn-row-title dn-link-title"
+          aria-label={`Edit ${title}`}
+          onClick={() => onEditEvent(item as CalendarPersonalEventItem)}
+        >
+          {title}
+        </button>
+      ) : (
+        <Link
+          href={
+            isTask
+              ? `/plan?taskId=${(item as { taskId: string }).taskId}`
+              : `/?routineId=${(item as { routineId: string }).routineId}`
+          }
+          className="dn-row-title"
+          data-tour-target="calendar.projection.open"
+          onClick={() =>
+            isTask
+              ? beginProjection((item as { taskId: string }).taskId, 'task')
+              : beginProjection((item as { routineId: string }).routineId, 'routine')
+          }
+        >
+          {title}
+        </Link>
       )}
+      <span className="dn-row-meta">{timeStr}</span>
+      {isPersonal ? (
+        <button
+          type="button"
+          className="dn-icon-button"
+          aria-label={`Delete ${title}`}
+          onClick={() => onDeleteEvent(item.id, title)}
+        >
+          <Icon name="trash" size={18} />
+        </button>
+      ) : null}
     </article>
   );
 }

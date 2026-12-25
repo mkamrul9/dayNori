@@ -172,3 +172,7 @@ export const AccessibilityInfo = {
     };
   },
 };
+
+export function useColorScheme(): 'light' | 'dark' | null {
+  return 'light';
+}

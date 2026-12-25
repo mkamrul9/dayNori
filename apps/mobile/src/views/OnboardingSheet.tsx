@@ -760,7 +760,7 @@ export const OnboardingSheet: React.FC<OnboardingSheetProps> = ({
                         >
                           {isChecked && (
                             <Text style={[styles.checkIcon, { color: palette.action.label }]}>
-                              <Icon name="check" />
+                              <Icon name="check" size={16} color={palette.action.label} />
                             </Text>
                           )}
                         </View>
@@ -895,7 +895,7 @@ export const OnboardingSheet: React.FC<OnboardingSheetProps> = ({
                 >
                   {createStarterFolder && (
                     <Text style={[styles.checkIcon, { color: palette.action.label }]}>
-                      <Icon name="check" />
+                      <Icon name="check" size={16} color={palette.action.label} />
                     </Text>
                   )}
                 </View>
@@ -937,7 +937,7 @@ export const OnboardingSheet: React.FC<OnboardingSheetProps> = ({
                 >
                   {createStarterNote && (
                     <Text style={[styles.checkIcon, { color: palette.action.label }]}>
-                      <Icon name="check" />
+                      <Icon name="check" size={16} color={palette.action.label} />
                     </Text>
                   )}
                 </View>
@@ -979,7 +979,7 @@ export const OnboardingSheet: React.FC<OnboardingSheetProps> = ({
                 >
                   {createStarterTask && (
                     <Text style={[styles.checkIcon, { color: palette.action.label }]}>
-                      <Icon name="check" />
+                      <Icon name="check" size={16} color={palette.action.label} />
                     </Text>
                   )}
                 </View>

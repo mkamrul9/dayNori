@@ -1,13 +1,13 @@
 /* Global Styles & Reset for Daynori Web Application */
 
 :root {
-  --color-focus-ring: #623de8;
-  --color-focus-offset: #f7f7ff;
+  --color-focus-ring: #1d5bd0;
+  --color-focus-offset: #f7f9fc;
   --font-sans:
     system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --font-bangla: 'Hind Siliguri', 'Kalpurush', system-ui, -apple-system, sans-serif;
   --daynori-header-height: 60px;
-  --daynori-bottom-nav-height: 58px;
+  --daynori-bottom-nav-height: 60px;
   --daynori-keyboard-inset: 0px;
   --daynori-vv-height: 100dvh;
   --daynori-main-bottom-pad: calc(
@@ -26,8 +26,8 @@
 }
 
 [data-theme='dark'] {
-  --color-focus-ring: #b8a3ff;
-  --color-focus-offset: #0e1024;
+  --color-focus-ring: #8db8ff;
+  --color-focus-offset: #0e141d;
 }
 
 [data-theme='dark'] ::selection {
@@ -119,7 +119,7 @@ body {
   }
 
   .daynori-bottom-nav-label {
-    font-size: 9px;
+    font-size: 11px;
   }
 }
 
@@ -267,7 +267,7 @@ body {
   position: fixed;
   top: 16px;
   left: 16px;
-  background-color: #623de8;
+  background-color: #1d5bd0;
   color: #ffffff;
   padding: 10px 16px;
   border-radius: 8px;
@@ -276,19 +276,20 @@ body {
   display: inline-flex;
   align-items: center;
   text-decoration: none;
-  outline: 2px solid #623de8;
+  outline: 2px solid #1d5bd0;
   outline-offset: 2px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
 }
 
 [data-theme='dark'] .daynori-skip-link:focus {
-  background-color: #b8a3ff;
-  color: #1b1735;
-  outline-color: #b8a3ff;
+  background-color: #8db8ff;
+  color: #0c1e3c;
+  outline-color: #8db8ff;
 }
 
 /* Visually Hidden Utility for Screen Readers */
-.visually-hidden {
+.visually-hidden,
+.sr-only {
   position: absolute !important;
   width: 1px !important;
   height: 1px !important;

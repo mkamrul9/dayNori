@@ -50,7 +50,8 @@ export const MobileHeader: React.FC<MobileHeaderProps> = ({
           width: 34,
           height: 34,
           marginRight: spacing.sm,
-          tintColor: palette.action.primary,
+          // The two-colour mark needs a light surface; on dark it becomes one bright tone.
+          ...(themeMode === 'dark' ? { tintColor: palette.action.primary } : null),
         }}
       />
       <View style={styles.titleContainer}>
@@ -87,7 +88,7 @@ export const MobileHeader: React.FC<MobileHeaderProps> = ({
           <Pressable
             testID="header-assistant-btn"
             accessibilityRole="button"
-            accessibilityLabel="Ask Nori assistant (Gated under DEF-V2-008)"
+            accessibilityLabel="Tell Nori"
             onPress={onOpenAssistant}
             android_ripple={{ color: themeMode === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)' }}
             style={({ pressed }) => [

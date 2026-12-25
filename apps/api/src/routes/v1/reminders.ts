@@ -31,6 +31,7 @@ import {
   getReminderRule,
   listReminderRules,
   listReminderInstances,
+  replenishRollingHorizonReminders,
   snoozeReminderInstance,
   recordDeliveryReceipt,
   registerDevice,
@@ -249,6 +250,11 @@ export function registerReminderRoutes(app: FastifyInstance, pool: Pool): void {
         throw new NotFoundError('Workspace not found or unauthorized');
       }
 
+      // Devices ask for this list whenever the app opens, which is the moment to extend
+      // repeating reminders beyond their first two weeks.
+      if (!query.status && !query.targetId) {
+        await replenishRollingHorizonReminders(client, workspaceId);
+      }
       const instances = await listReminderInstances(client, workspaceId, query);
 
       return reply.status(200).send(

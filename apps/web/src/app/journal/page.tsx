@@ -4,14 +4,13 @@ import { confirmTourRecordLoaded } from '../../tours/recordNavigation';
 import { Icon } from '@daynori/ui-web';
 import { useTourOptional } from '../../tours/TourContext';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { colors, radii, spacing, touchTargets, typography } from '@daynori/design-tokens';
+import { colors, radii, spacing, typography } from '@daynori/design-tokens';
 import {
   Button,
   Card,
   EmptyState,
   JournalEditor,
   RouteAnnouncer,
-  TextField,
   Feedback,
   ConflictReviewDialog,
 } from '@daynori/ui-web';
@@ -35,8 +34,13 @@ import type {
 import { useShell } from '../../components/ShellContext';
 import { useAuth } from '../../components/AuthContext';
 import { ContextualHelpLink } from '../../components/ContextualHelpLink';
-import { IndexedDbLocalRepository } from '../../data/indexedDbRepository';
-import { createWebSyncEngine } from '../../data/syncAdapter';
+import type { IndexedDbLocalRepository } from '../../data/indexedDbRepository';
+import {
+  createWorkspaceEngine,
+  onWorkspaceChange,
+  openLocalWorkspace,
+  startWorkspaceEngine,
+} from '../../data/localWorkspace';
 
 /**
  * Computes calendar date YYYY-MM-DD for a given timezone.
@@ -71,19 +75,6 @@ function offsetDateIso(dateIso: string, dayOffset: number): string {
   }
 }
 
-/**
- * Adds or subtracts months from a YYYY-MM-DD string safely.
- */
-function offsetMonthIso(dateIso: string, monthOffset: number): string {
-  try {
-    const [y, m, d] = dateIso.split('-').map(Number);
-    const date = new Date(Date.UTC(y!, m! - 1 + monthOffset, d!));
-    return date.toISOString().slice(0, 10);
-  } catch {
-    return dateIso;
-  }
-}
-
 export default function JournalPage() {
   const tour = useTourOptional();
   const { themeMode } = useShell();
@@ -102,6 +93,7 @@ export default function JournalPage() {
 
   // Navigation & timeline filter state
   const [selectedDate, setSelectedDate] = useState<string>(todayIso);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [viewMode, setViewMode] = useState<'day' | 'timeline' | 'trash'>('day');
   const [searchQuery, setSearchQuery] = useState('');
   const [suppressSnippets, setSuppressSnippets] = useState(true);
@@ -110,6 +102,8 @@ export default function JournalPage() {
   // Storage, sync engine, and namespace isolation
   const syncEngineRef = useRef<SyncEngine | null>(null);
   const localRepoRef = useRef<IndexedDbLocalRepository | null>(null);
+  // Decides whether a finished save may honestly be described as "on this device".
+  const isPersistentRef = useRef(false);
   const apiClientRef = useRef<DaynoriApiClient | null>(null);
   const activeNamespaceRef = useRef<{ userId: string; workspaceId: string } | null>(null);
 
@@ -177,6 +171,8 @@ export default function JournalPage() {
     }
   }, []);
 
+  useEffect(() => onWorkspaceChange(() => void reloadEntries()), [reloadEntries]);
+
   // Midnight date refresh timer for today
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -231,8 +227,10 @@ export default function JournalPage() {
 
     async function initStorage() {
       try {
-        const repo = new IndexedDbLocalRepository();
-        await repo.initialize({ userId: user!.id, workspaceId: workspaceId! });
+        const namespace = { userId: user!.id, workspaceId: workspaceId! };
+        const store = await openLocalWorkspace(namespace);
+        const repo = store.repository;
+        isPersistentRef.current = store.persistent;
 
         if (isCancelled) {
           await repo.close();
@@ -240,7 +238,7 @@ export default function JournalPage() {
         }
 
         localRepoRef.current = repo;
-        setLocalSaveStatus('Saved on this device');
+        setLocalSaveStatus(store.persistent ? 'Saved on this device' : 'Saved to your account');
 
         // Load persisted privacy preferences
         const snapshot = await repo.getPreferenceSnapshot(user!.id);
@@ -251,11 +249,7 @@ export default function JournalPage() {
         }
 
         // Create and start sync engine
-        const engine = createWebSyncEngine({
-          repository: repo,
-          apiClient: client,
-          namespace: { userId: user!.id, workspaceId: workspaceId! },
-        });
+        const engine = createWorkspaceEngine(store, namespace, client);
         syncEngineRef.current = engine;
 
         engine.onEvent((evt) => {
@@ -269,7 +263,11 @@ export default function JournalPage() {
                 setCloudSyncStatus('Syncing changes...');
                 break;
               case 'saved_locally':
-                setCloudSyncStatus('Offline — saved on device');
+                setCloudSyncStatus(
+                  store.persistent
+                    ? 'Offline — saved on device'
+                    : 'Waiting to sync — keep this tab open'
+                );
                 break;
               case 'conflict':
                 setCloudSyncStatus('Sync conflict detected');
@@ -289,7 +287,7 @@ export default function JournalPage() {
           }
         });
 
-        await engine.start();
+        await startWorkspaceEngine(engine, store);
         await reloadEntries();
       } catch {
         setLocalSaveStatus('Local storage unavailable');
@@ -564,7 +562,7 @@ export default function JournalPage() {
       }
 
       isSavingRef.current = true;
-      setLocalSaveStatus('Saving on device...');
+      setLocalSaveStatus('Saving...');
       const nowIso = new Date().toISOString();
       const isNew = !editingEntry;
       const entryId = editingEntry?.id ?? activeDraftIdRef.current;
@@ -669,7 +667,9 @@ export default function JournalPage() {
 
         // Update editingEntry with the saved entry so subsequent saves are updates
         setEditingEntry(journalEntry);
-        setLocalSaveStatus('Saved on this device');
+        setLocalSaveStatus(
+          isPersistentRef.current ? 'Saved on this device' : 'Saving to your account'
+        );
         void import('../../editing/unsavedWork.js').then((m) => m.setUnsavedWork(false));
 
         // Delete any draft tied to this editing session ONLY after replacement is durable
@@ -1018,57 +1018,20 @@ export default function JournalPage() {
   }
 
   return (
-    <main
-      id="main-content"
-      style={{
-        maxWidth: '860px',
-        margin: '0 auto',
-        padding: `${spacing.lg}px ${spacing.base}px`,
-        width: '100%',
-        boxSizing: 'border-box',
-      }}
-    >
+    <main id="main-content" className="dn-page">
       <RouteAnnouncer message={liveAnnouncement} />
 
-      {/* Header Bar */}
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'flex-start',
-          flexWrap: 'wrap',
-          gap: `${spacing.sm}px`,
-          marginBottom: `${spacing.base}px`,
-        }}
-      >
-        <div>
-          <h1
-            style={{
-              margin: 0,
-              fontSize: `${typography.webScale.welcomeTitle}px`,
-              fontWeight: 800,
-              color: palette.text.primary,
-            }}
-          >
-            Journal
-          </h1>
-          <p style={{ margin: '4px 0 0 0', color: palette.text.secondary }}>
-            A calm, distraction-free space for daily reflections and personal notes.
-          </p>
-        </div>
-
-        <div style={{ display: 'flex', gap: `${spacing.xs}px`, alignItems: 'center' }}>
-          <Button
-            size="compact"
-            variant="primary"
-            themeMode={themeMode}
-            data-testid="write-entry-button"
-            data-tour-target={!isEditorOpen ? 'journal.entry.save' : undefined}
-            onClick={() => handleOpenNewEntry(selectedDate)}
-          >
-            <Icon name="edit" /> Write Entry
-          </Button>
-        </div>
+      <div className="dn-page-head">
+        <h1>Journal</h1>
+        <Button
+          variant="primary"
+          themeMode={themeMode}
+          data-testid="write-entry-button"
+          data-tour-target={!isEditorOpen ? 'journal.entry.save' : undefined}
+          onClick={() => handleOpenNewEntry(selectedDate)}
+        >
+          Write
+        </Button>
       </div>
 
       {/* Conflict Notice Banner */}
@@ -1132,242 +1095,125 @@ export default function JournalPage() {
         </div>
       )}
 
-      {/* Navigation Controls: Views & Date Selector */}
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: `${spacing.sm}px`,
-          padding: `${spacing.sm}px 0`,
-          borderBottom: `1px solid ${themeMode === 'dark' ? palette.border.subtle : 'rgba(23, 35, 58, 0.08)'}`,
-          marginBottom: `${spacing.base}px`,
-        }}
-      >
-        {/* View Mode Tabs */}
-        <div role="tablist" aria-label="Journal views" style={{ display: 'flex', gap: '4px' }}>
-          <Button
-            size="compact"
-            variant={viewMode === 'day' ? 'primary' : 'subtle'}
-            themeMode={themeMode}
+      <div className="dn-tab-bar">
+        <div role="tablist" aria-label="Journal views" className="dn-tabs">
+          <button
+            type="button"
             role="tab"
             aria-selected={viewMode === 'day'}
             data-testid="tab-day-view"
             onClick={() => setViewMode('day')}
           >
-            Day View
-          </Button>
-          <Button
-            size="compact"
-            variant={viewMode === 'timeline' ? 'primary' : 'subtle'}
-            themeMode={themeMode}
+            Day
+          </button>
+          <button
+            type="button"
             role="tab"
             aria-selected={viewMode === 'timeline'}
             data-testid="tab-timeline-view"
             onClick={() => setViewMode('timeline')}
           >
-            Timeline
-          </Button>
-          <Button
-            size="compact"
-            variant={viewMode === 'trash' ? 'primary' : 'subtle'}
-            themeMode={themeMode}
+            All entries
+          </button>
+          <button
+            type="button"
             role="tab"
             aria-selected={viewMode === 'trash'}
             data-testid="tab-trash-view"
             onClick={() => setViewMode('trash')}
           >
             Trash
-          </Button>
+          </button>
         </div>
+        <button
+          type="button"
+          className="dn-icon-button"
+          aria-label="Search journal"
+          aria-expanded={isSearchOpen}
+          aria-controls="journal-search"
+          onClick={() => {
+            // Closing the field must not leave an invisible filter behind.
+            if (isSearchOpen) setSearchQuery('');
+            setIsSearchOpen(!isSearchOpen);
+          }}
+        >
+          <Icon name={isSearchOpen ? 'x' : 'search'} size={20} />
+        </button>
+        <button
+          type="button"
+          className="dn-icon-button"
+          data-testid="toggle-snippets-button"
+          aria-pressed={!suppressSnippets}
+          aria-label="Show the first lines of each entry"
+          onClick={handleToggleSnippets}
+        >
+          <Icon name={suppressSnippets ? 'eye' : 'eye-off'} size={20} />
+        </button>
+      </div>
 
-        {/* Date Stepper (When in Day View) */}
-        {viewMode === 'day' && (
-          <div
-            data-testid="journal-date-stepper"
-            style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}
+      {isSearchOpen ? (
+        <div
+          id="journal-search"
+          role="search"
+          className="dn-field-row"
+          style={{ marginBottom: `${spacing.base}px` }}
+        >
+          <input
+            id="journal-search-input"
+            type="search"
+            className="dn-input"
+            aria-label="Search journal"
+            placeholder="Search your journal"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            autoFocus
+          />
+        </div>
+      ) : null}
+
+      {viewMode === 'day' && !searchQuery.trim() ? (
+        <div data-testid="journal-date-stepper" className="dn-date-bar">
+          <button
+            type="button"
+            className="dn-icon-button"
+            aria-label="Previous day"
+            data-testid="prev-day-button"
+            onClick={() => setSelectedDate((d) => offsetDateIso(d, -1))}
           >
+            <Icon name="chevron-left" size={20} />
+          </button>
+          <input
+            type="date"
+            className="dn-input"
+            value={selectedDate}
+            data-testid="journal-date-picker"
+            aria-label="Jump to a date"
+            onChange={(e) => {
+              if (e.target.value) setSelectedDate(e.target.value);
+            }}
+          />
+          <button
+            type="button"
+            className="dn-icon-button"
+            aria-label="Next day"
+            data-testid="next-day-button"
+            onClick={() => setSelectedDate((d) => offsetDateIso(d, 1))}
+          >
+            <Icon name="chevron-right" size={20} />
+          </button>
+          {selectedDate !== todayIso ? (
             <Button
               size="compact"
               variant="subtle"
-              themeMode={themeMode}
-              aria-label="Previous month"
-              data-testid="prev-month-button"
-              onClick={() => setSelectedDate((d) => offsetMonthIso(d, -1))}
-            >
-              <Icon name="chevron-left" /> Month
-            </Button>
-            <Button
-              size="compact"
-              variant="subtle"
-              themeMode={themeMode}
-              aria-label="Previous day"
-              data-testid="prev-day-button"
-              onClick={() => setSelectedDate((d) => offsetDateIso(d, -1))}
-            >
-              <Icon name="chevron-left" />
-            </Button>
-            <input
-              type="date"
-              value={selectedDate}
-              data-testid="journal-date-picker"
-              aria-label="Jump to specific date"
-              onChange={(e) => {
-                if (e.target.value) setSelectedDate(e.target.value);
-              }}
-              style={{
-                padding: '6px 10px',
-                borderRadius: `${radii.sm}px`,
-                border: `1px solid ${palette.border.strong}`,
-                backgroundColor: palette.surface,
-                color: palette.text.primary,
-                fontSize: `${typography.webScale.body}px`,
-                minHeight: `${touchTargets.webMin}px`,
-              }}
-            />
-            <Button
-              size="compact"
-              variant="subtle"
-              themeMode={themeMode}
-              aria-label="Next day"
-              data-testid="next-day-button"
-              onClick={() => setSelectedDate((d) => offsetDateIso(d, 1))}
-            >
-              <Icon name="play" />
-            </Button>
-            <Button
-              size="compact"
-              variant="subtle"
-              themeMode={themeMode}
-              aria-label="Next month"
-              data-testid="next-month-button"
-              onClick={() => setSelectedDate((d) => offsetMonthIso(d, 1))}
-            >
-              Month <Icon name="play" />
-            </Button>
-            <Button
-              size="compact"
-              variant={selectedDate === todayIso ? 'subtle' : 'secondary'}
               themeMode={themeMode}
               data-testid="today-jump-button"
               onClick={() => setSelectedDate(todayIso)}
             >
               Today
             </Button>
-          </div>
-        )}
-      </div>
-
-      {/* Journal-Scoped Search & Privacy Snippet Toggle */}
-      <div
-        role="search"
-        aria-label="Search Journal"
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          gap: `${spacing.sm}px`,
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          marginBottom: `${spacing.base}px`,
-        }}
-      >
-        <div style={{ flex: '1 1 280px', display: 'flex', gap: '8px', alignItems: 'center' }}>
-          <TextField
-            id="journal-search-input"
-            label="Search Journal"
-            placeholder="Search entries by title, tags, or reflections..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            themeMode={themeMode}
-          />
-          <span
-            data-testid="journal-scope-indicator"
-            style={{
-              fontSize: '11px',
-              padding: '4px 8px',
-              borderRadius: `${radii.pill}px`,
-              backgroundColor: palette.action.subtle,
-              color: palette.action.subtleText,
-              fontWeight: 600,
-              whiteSpace: 'nowrap',
-              alignSelf: 'flex-end',
-              marginBottom: '4px',
-            }}
-          >
-            Scope: Journal only
-          </span>
+          ) : null}
         </div>
-
-        {/* Privacy snippet toggle */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <Button
-            size="compact"
-            variant="subtle"
-            themeMode={themeMode}
-            data-testid="toggle-snippets-button"
-            aria-label={
-              suppressSnippets
-                ? 'Unhide reflection text snippets'
-                : 'Hide reflection text snippets for privacy'
-            }
-            onClick={handleToggleSnippets}
-          >
-            {suppressSnippets ? (
-              <>
-                <Icon name="eye" /> {'Show Snippets'}
-              </>
-            ) : (
-              <>
-                <Icon name="lock" /> {'Hide Snippets'}
-              </>
-            )}
-          </Button>
-          <ContextualHelpLink articleId="help.journal-privacy" label="Journal privacy Help" />
-        </div>
-      </div>
-
-      {/* Date Header for Day View */}
-      {viewMode === 'day' && !searchQuery.trim() && (
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'baseline',
-            marginBottom: `${spacing.sm}px`,
-          }}
-        >
-          <h2
-            style={{
-              margin: 0,
-              fontSize: `${typography.webScale.sectionHeading}px`,
-              fontWeight: 700,
-              color: palette.text.primary,
-            }}
-          >
-            {selectedDate === todayIso ? 'Today' : selectedDate}
-            {isEntryBackdated(selectedDate, new Date(), userTimezone) && (
-              <span
-                data-testid="day-backdated-indicator"
-                style={{
-                  marginLeft: '8px',
-                  fontSize: '11px',
-                  padding: '2px 8px',
-                  borderRadius: `${radii.pill}px`,
-                  backgroundColor: palette.accent.subtle,
-                  color: palette.accent.label,
-                  fontWeight: 600,
-                }}
-              >
-                Past date
-              </span>
-            )}
-          </h2>
-          <span style={{ fontSize: '13px', color: palette.text.secondary }}>
-            {visibleEntries.length} {visibleEntries.length === 1 ? 'entry' : 'entries'}
-          </span>
-        </div>
-      )}
+      ) : null}
 
       {/* Entries List or Empty State */}
       {visibleEntries.length === 0 ? (
@@ -1378,7 +1224,11 @@ export default function JournalPage() {
               ? 'No matching journal entries'
               : viewMode === 'trash'
                 ? 'Trash is empty'
-                : `No entries for ${selectedDate}`
+                : viewMode === 'timeline'
+                  ? 'No entries yet'
+                  : selectedDate === todayIso
+                    ? 'Nothing written today'
+                    : 'Nothing written on this day'
           }
           description={
             searchQuery.trim()
@@ -1387,18 +1237,8 @@ export default function JournalPage() {
                 ? 'Items moved to trash will appear here for recovery.'
                 : 'Take a quiet moment to write about your day.'
           }
-          actionLabel={
-            viewMode === 'trash' || searchQuery.trim()
-              ? undefined
-              : `Write Entry for ${selectedDate}`
-          }
-          onAction={
-            viewMode === 'trash' || searchQuery.trim()
-              ? undefined
-              : () => handleOpenNewEntry(selectedDate)
-          }
           themeMode={themeMode}
-          icon={viewMode === 'trash' ? 'trash' : 'book'}
+          icon={<Icon name={viewMode === 'trash' ? 'trash' : 'book'} size={28} />}
         />
       ) : (
         <div
@@ -1496,6 +1336,7 @@ export default function JournalPage() {
                           variant="subtle"
                           themeMode={themeMode}
                           data-testid={`trash-entry-${entry.id}`}
+                          aria-label={`Move “${displayTitle}” to Trash`}
                           onClick={() => handleTrashEntry(entry)}
                         >
                           <Icon name="trash" />
@@ -1572,30 +1413,16 @@ export default function JournalPage() {
                     ))}
                   </div>
                 )}
-
-                {/* Metadata Footer */}
-                <div
-                  style={{
-                    marginTop: `${spacing.sm}px`,
-                    fontSize: '12px',
-                    color: palette.text.secondary,
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    borderTop: `1px solid ${palette.border.subtle}`,
-                    paddingTop: '6px',
-                  }}
-                >
-                  <span>{entry.wordCount} words</span>
-                  <span>{localSaveStatus}</span>
-                </div>
               </Card>
             );
           })}
         </div>
       )}
 
-      {/* Conflict Review Dialog */}
+      <div style={{ marginTop: `${spacing.lg}px` }}>
+        <ContextualHelpLink articleId="help.journal-privacy" label="Journal privacy" />
+      </div>
+
       <ConflictReviewDialog
         isOpen={isConflictDialogOpen && !!activeConflict}
         onClose={() => setIsConflictDialogOpen(false)}

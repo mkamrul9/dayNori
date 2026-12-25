@@ -1,8 +1,9 @@
-import { describe, expect, it, beforeEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UpdatePreferencesRequest } from '@daynori/contracts';
 import {
   MobileProviderAuthAdapter,
   SEC_KEY_ACCESS_TOKEN,
+  SEC_KEY_REFRESH_TOKEN,
   SEC_KEY_USER_ID,
   SEC_KEY_USER_EMAIL,
   SEC_KEY_WORKSPACE_ID,
@@ -435,6 +436,73 @@ describe('Android Mobile Authentication & Session Lifecycle (Phase 09 Hardened)'
       expect(restored).toBe(false);
       expect(freshAdapter.isAuthenticated()).toBe(false);
       expect(freshAdapter.getCurrentUser()).toBeNull();
+    });
+
+    describe('without a verdict from the provider', () => {
+      const jwt = (expiresInMs: number) =>
+        `h.${btoa(JSON.stringify({ exp: Math.floor((Date.now() + expiresInMs) / 1000) }))}.s`;
+      const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+      const user = { id: 'owner-1', email: 'owner@daynori.local', user_metadata: {} };
+
+      async function savedSession(accessToken: string) {
+        await secureStore.setItemAsync(SEC_KEY_ACCESS_TOKEN, accessToken);
+        await secureStore.setItemAsync(SEC_KEY_REFRESH_TOKEN, 'refresh-1');
+        await secureStore.setItemAsync(SEC_KEY_USER_ID, user.id);
+        await secureStore.setItemAsync(SEC_KEY_USER_EMAIL, user.email);
+        await secureStore.setItemAsync(SEC_KEY_WORKSPACE_ID, 'workspace-1');
+        return new MobileProviderAuthAdapter({ secureStore, quarantineManager: quarantine });
+      }
+
+      afterEach(() => vi.unstubAllGlobals());
+
+      it.each([
+        ['no connection', () => Promise.reject(new TypeError('Network request failed'))],
+        ['a server fault', () => Promise.resolve(json({}, 503))],
+      ])('reopens the saved account on %s and keeps its credentials', async (_name, answer) => {
+        vi.stubGlobal('fetch', vi.fn(answer));
+        const adapter = await savedSession(jwt(-1000));
+
+        expect(await adapter.restoreSession()).toBe(true);
+        expect(adapter.getCurrentUser()).toMatchObject({
+          id: 'owner-1',
+          workspaceId: 'workspace-1',
+        });
+        await expect(adapter.getRequestToken()).rejects.toMatchObject({ statusCode: 0 });
+        expect(await secureStore.getItemAsync(SEC_KEY_REFRESH_TOKEN)).toBe('refresh-1');
+      });
+
+      it('wipes the session when the provider rejects it', async () => {
+        vi.stubGlobal(
+          'fetch',
+          vi.fn(() => Promise.resolve(json({}, 401)))
+        );
+        const adapter = await savedSession(jwt(-1000));
+
+        expect(await adapter.restoreSession()).toBe(false);
+        expect(await secureStore.getItemAsync(SEC_KEY_ACCESS_TOKEN)).toBeNull();
+      });
+
+      it('renews a lapsed token once for several requests and keeps the workspace', async () => {
+        const fresh = jwt(3_600_000);
+        const fetchMock = vi.fn((url: string, init: RequestInit) => {
+          if (url.includes('/token')) {
+            return Promise.resolve(json({ access_token: fresh, refresh_token: 'refresh-2' }));
+          }
+          const sent = new Headers(init.headers).get('Authorization');
+          return Promise.resolve(sent === `Bearer ${fresh}` ? json(user) : json({}, 403));
+        });
+        vi.stubGlobal('fetch', fetchMock);
+        const adapter = await savedSession(jwt(-1000));
+        expect(await adapter.restoreSession()).toBe(true);
+        expect(adapter.getCurrentUser()?.workspaceId).toBe('workspace-1');
+
+        await secureStore.setItemAsync(SEC_KEY_ACCESS_TOKEN, jwt(30_000));
+        fetchMock.mockClear();
+        const tokens = await Promise.all([adapter.getRequestToken(), adapter.getRequestToken()]);
+        expect(tokens).toEqual([fresh, fresh]);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(await secureStore.getItemAsync(SEC_KEY_REFRESH_TOKEN)).toBe('refresh-2');
+      });
     });
 
     it('FAILED CREDENTIAL DELETION: marks session as revoked so restart cannot restore signed-out account', async () => {

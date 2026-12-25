@@ -51,8 +51,13 @@ import { useShell } from '../../components/ShellContext';
 import { ContextualHelpLink } from '../../components/ContextualHelpLink';
 import { useAuth } from '../../components/AuthContext';
 import { createWebApiClient } from '../../data/webApiClient';
-import { getTrustedDeviceConsent, IndexedDbLocalRepository } from '../../data/indexedDbRepository';
-import { createWebSyncEngine } from '../../data/syncAdapter';
+import type { IndexedDbLocalRepository } from '../../data/indexedDbRepository';
+import {
+  createWorkspaceEngine,
+  onWorkspaceChange,
+  openLocalWorkspace,
+  startWorkspaceEngine,
+} from '../../data/localWorkspace';
 import { OfflineFileCache, computeBufferSha256 } from '../../data/offlineFileCache';
 
 export interface FolderNode {
@@ -93,6 +98,19 @@ export type LibraryTypeFilter = 'all' | 'notes' | 'knowledge' | 'files' | 'tasks
 
 const ITEMS_PER_PAGE = 10;
 
+/** Headers downloaded from the account carry no title for typed items, so read their records. */
+async function readItemTitles(
+  repository: IndexedDbLocalRepository,
+  workspaceId: string
+): Promise<Map<string, string>> {
+  const records = await Promise.all([
+    repository.listNotes(workspaceId),
+    repository.listTasks(workspaceId),
+    repository.listRoutines(workspaceId),
+  ]);
+  return new Map(records.flat().map((record) => [record.id, record.title]));
+}
+
 export default function LibraryPage() {
   const tour = useTourOptional();
   const liveRegionId = useId();
@@ -115,7 +133,6 @@ export default function LibraryPage() {
   const [isOnline, setIsOnline] = useState<boolean>(
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
-  const [hasConsent, setHasConsent] = useState<boolean>(false);
   const [localSaveStatus, setLocalSaveStatus] = useState<string>('Checking storage...');
   const [cloudSyncStatus, setCloudSyncStatus] = useState<string>('Checking sync...');
   const [conflictMessage, setConflictMessage] = useState<string | null>(null);
@@ -286,31 +303,27 @@ export default function LibraryPage() {
       return;
     }
 
-    const consent = getTrustedDeviceConsent();
-    setHasConsent(consent);
-
     const client = createWebApiClient({ csrfToken });
     apiClientRef.current = client;
 
+    let stopListening: (() => void) | null = null;
+
     async function initStorageAndSync() {
       setIsLoading(true);
-      if (consent) {
+      {
         try {
-          const repo = new IndexedDbLocalRepository();
-          await repo.initialize({ userId: user!.id, workspaceId: workspaceId! });
+          const namespace = { userId: user!.id, workspaceId: workspaceId! };
+          const store = await openLocalWorkspace(namespace);
+          const repo = store.repository;
           if (isCancelled) {
             await repo.close();
             return;
           }
           localRepoRef.current = repo;
-          setLocalSaveStatus('Saved on this device');
+          setLocalSaveStatus(store.persistent ? 'Saved on this device' : 'Saved');
 
           // Initialize sync engine
-          const engine = createWebSyncEngine({
-            repository: repo,
-            apiClient: client,
-            namespace: { userId: user!.id, workspaceId: workspaceId! },
-          });
+          const engine = createWorkspaceEngine(store, namespace, client);
           syncEngineRef.current = engine;
 
           // Subscribe to sync events
@@ -345,11 +358,10 @@ export default function LibraryPage() {
             }
           });
 
-          await engine.start();
-
-          // Load local records
-          const headers = await repo.listItemHeaders(workspaceId!);
-          if (!isCancelled) {
+          const readRecords = async () => {
+            const headers = await repo.listItemHeaders(workspaceId!);
+            const titles = await readItemTitles(repo, workspaceId!);
+            if (isCancelled) return;
             const loadedFolders: FolderNode[] = [];
             const loadedItems: LibraryItemRecord[] = [];
 
@@ -372,7 +384,7 @@ export default function LibraryPage() {
               } else {
                 loadedItems.push({
                   id: h.id,
-                  title: h.name ?? 'Untitled Item',
+                  title: h.name ?? h.title ?? titles.get(h.id) ?? 'Untitled',
                   kind: (h.kind as LibraryItemRecord['kind']) ?? 'note',
                   folderId: h.folderId ?? null,
                   rank: h.rank ?? '00001000',
@@ -405,7 +417,7 @@ export default function LibraryPage() {
                     rank: '00001000',
                     scope: 'workspace',
                     revision: Number(f.version) || 1,
-                    metadata: `${formatByteSize(f.byteSize)} ? ${f.quarantineStatus}`,
+                    metadata: `${formatByteSize(f.byteSize)} · ${f.quarantineStatus}`,
                   });
                 }
               }
@@ -414,6 +426,21 @@ export default function LibraryPage() {
               /* ignore */
             }
 
+            setFolders(loadedFolders);
+            setItems(loadedItems);
+          };
+          const refresh = () =>
+            void readRecords().catch(() => {
+              if (!isCancelled) setCloudSyncStatus('Your library could not be refreshed.');
+            });
+          stopListening = onWorkspaceChange(refresh);
+          engine.onEvent((evt) => {
+            if (evt.type === 'state_changed' && evt.status === 'synced') refresh();
+          });
+
+          await startWorkspaceEngine(engine, store);
+          await readRecords();
+          if (!isCancelled) {
             // Fetch storage usage
             try {
               const usageRes = await client.getWorkspaceStorageQuota(workspaceId!);
@@ -438,78 +465,12 @@ export default function LibraryPage() {
               /* ignore */
             }
 
-            setFolders(loadedFolders);
-            setItems(loadedItems);
             setCloudSyncStatus('Synchronized');
           }
         } catch {
           if (!isCancelled) {
             setLocalSaveStatus('Local storage failed');
             setCloudSyncStatus('Error connecting local storage');
-          }
-        }
-      } else {
-        // Honest indication: consent not granted
-        setLocalSaveStatus('Device storage off (consent needed)');
-        setCloudSyncStatus('Connecting cloud...');
-
-        // Fetch folders directly from API
-        try {
-          const res = await client.listFolders(workspaceId!);
-          if (!isCancelled && res.data) {
-            const loaded: FolderNode[] = res.data.map((f) => ({
-              id: f.id,
-              name: f.name,
-              parentId: f.parentId,
-              color: f.color ?? null,
-              icon: f.icon ?? 'folder',
-              rank: f.rank,
-              scope: f.securityScope === 'vault' ? 'private' : 'workspace',
-              revision: f.revision,
-              archivedAt: f.isArchived ? f.updatedAt : null,
-              trashedAt: f.deletedAt ?? null,
-            }));
-            setFolders(loaded);
-            setCloudSyncStatus('Synchronized');
-          }
-
-          const usageRes = await client.getWorkspaceStorageQuota(workspaceId!);
-          if (usageRes.data && !isCancelled) {
-            setStorageUsage({
-              storedBytes: usageRes.data.storedBytes,
-              reservedBytes: usageRes.data.reservedBytes,
-              maxBytes: usageRes.data.maxStorageBytes,
-            });
-          }
-
-          const itemsRes = await client.listItems(workspaceId!);
-          if (itemsRes.data && !isCancelled) {
-            const loadedFiles: LibraryItemRecord[] = itemsRes.data
-              .filter((it) => it.kind === 'file')
-              .map((it) => ({
-                id: it.id,
-                title: it.name || 'Untitled File',
-                kind: 'file',
-                folderId: it.parentId ?? null,
-                rank: it.rank,
-                scope: 'workspace',
-                revision: it.revision,
-                metadata: 'File item',
-              }));
-            setItems((prev) => [...prev, ...loadedFiles]);
-          }
-
-          try {
-            const svRes = await client.listSavedViews(workspaceId!);
-            if (svRes.data && !isCancelled) {
-              setSavedViews(svRes.data);
-            }
-          } catch {
-            /* ignore */
-          }
-        } catch {
-          if (!isCancelled) {
-            setCloudSyncStatus('Cloud connection offline');
           }
         }
       }
@@ -522,6 +483,7 @@ export default function LibraryPage() {
 
     return () => {
       isCancelled = true;
+      stopListening?.();
       if (syncEngineRef.current) {
         void syncEngineRef.current.stop();
         syncEngineRef.current = null;
@@ -629,21 +591,26 @@ export default function LibraryPage() {
         );
       }
 
-      if (item.folderId !== currentFolderId) return false;
+      const query = searchQuery.trim().toLowerCase();
+      // A search looks everywhere, not only in the folder that happens to be open.
+      if (!query && item.folderId !== currentFolderId) return false;
 
-      // Module filter matching
-      if (typeFilter !== 'all') {
+      if (typeFilter === 'all') {
+        // Plan, Journal and Expenses list their own items. A folder still shows its tasks.
+        const belongsHere =
+          item.kind === 'note' ||
+          item.kind === 'knowledge' ||
+          item.kind === 'file' ||
+          (currentFolderId !== null && (item.kind === 'task' || item.kind === 'routine'));
+        if (!belongsHere) return false;
+      } else {
         if (typeFilter === 'notes' && item.kind !== 'note') return false;
         if (typeFilter === 'knowledge' && item.kind !== 'knowledge') return false;
         if (typeFilter === 'files' && item.kind !== 'file') return false;
         if (typeFilter === 'tasks' && item.kind !== 'task' && item.kind !== 'routine') return false;
       }
 
-      // Search query match
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        if (!item.title.toLowerCase().includes(q)) return false;
-      }
+      if (query && !item.title.toLowerCase().includes(query)) return false;
 
       return true;
     });
@@ -1118,10 +1085,10 @@ export default function LibraryPage() {
       prev.map((f) =>
         f.id === folderId
           ? {
-            ...f,
-            archivedAt: isNowArchived ? new Date().toISOString() : null,
-            revision: f.revision + 1,
-          }
+              ...f,
+              archivedAt: isNowArchived ? new Date().toISOString() : null,
+              revision: f.revision + 1,
+            }
           : f
       )
     );
@@ -1617,7 +1584,7 @@ export default function LibraryPage() {
         if (_abortSignal?.aborted) {
           await apiClientRef.current
             .cancelFileUploadReservation(workspaceId, reservationId)
-            .catch(() => { });
+            .catch(() => {});
           return { success: false, error: 'Upload cancelled.' };
         }
 
@@ -1680,7 +1647,7 @@ export default function LibraryPage() {
         if (_abortSignal?.aborted) {
           await apiClientRef.current
             .cancelFileUploadReservation(workspaceId, reservationId)
-            .catch(() => { });
+            .catch(() => {});
           return { success: false, error: 'Upload cancelled.' };
         }
 
@@ -1779,7 +1746,7 @@ export default function LibraryPage() {
         if (reservationId && apiClientRef.current && workspaceId) {
           await apiClientRef.current
             .cancelFileUploadReservation(workspaceId, reservationId)
-            .catch(() => { });
+            .catch(() => {});
         }
         return {
           success: false,
@@ -1799,7 +1766,7 @@ export default function LibraryPage() {
       byteSize: number;
     }) => {
       const fileObj = new File([data.blob], data.fileName, { type: data.mimeType });
-      const res = await handlePerformUpload(fileObj, currentFolderId, () => { });
+      const res = await handlePerformUpload(fileObj, currentFolderId, () => {});
       if (!res.success) {
         throw new Error(res.error || 'Failed to upload recorded audio.');
       }
@@ -1957,12 +1924,12 @@ export default function LibraryPage() {
           setEditingNote((prev) =>
             prev
               ? {
-                ...prev,
-                isNew: false,
-                title: saved.title,
-                document: saved.document,
-                folderId: targetFolderId,
-              }
+                  ...prev,
+                  isNew: false,
+                  title: saved.title,
+                  document: saved.document,
+                  folderId: targetFolderId,
+                }
               : null
           );
           if (isOnline) {
@@ -1990,12 +1957,12 @@ export default function LibraryPage() {
           setEditingNote((prev) =>
             prev
               ? {
-                ...prev,
-                isNew: false,
-                title: saved.title,
-                document: saved.document,
-                folderId: targetFolderId,
-              }
+                  ...prev,
+                  isNew: false,
+                  title: saved.title,
+                  document: saved.document,
+                  folderId: targetFolderId,
+                }
               : null
           );
         }
@@ -2020,10 +1987,10 @@ export default function LibraryPage() {
             prev.map((i) =>
               i.id === editingNote.id
                 ? {
-                  ...i,
-                  title: saved.title,
-                  folderId: targetFolderId,
-                }
+                    ...i,
+                    title: saved.title,
+                    folderId: targetFolderId,
+                  }
                 : i
             )
           );
@@ -2073,6 +2040,7 @@ export default function LibraryPage() {
         announce(`Resolved conflict with option: ${resolution}`);
         if (localRepoRef.current && workspaceId) {
           const headers = await localRepoRef.current.listItemHeaders(workspaceId);
+          const titles = await readItemTitles(localRepoRef.current, workspaceId);
           const loadedFolders: FolderNode[] = [];
           const loadedItems: LibraryItemRecord[] = [];
           for (const h of headers) {
@@ -2093,7 +2061,7 @@ export default function LibraryPage() {
             } else {
               loadedItems.push({
                 id: h.id,
-                title: h.name ?? 'Untitled Item',
+                title: h.name ?? h.title ?? titles.get(h.id) ?? 'Untitled',
                 kind: (h.kind as LibraryItemRecord['kind']) ?? 'note',
                 folderId: h.folderId ?? null,
                 rank: h.rank ?? '00001000',
@@ -2299,17 +2267,7 @@ export default function LibraryPage() {
   }, [handleOpenNewNote, handleOpenItem, items, workspaceId, isOnline]);
 
   return (
-    <div
-      aria-busy={isLoading}
-      style={{
-        padding: spacing.md,
-        maxWidth: 1200,
-        margin: '0 auto',
-        minHeight: '100%',
-        color: palette.text.primary,
-        fontFamily: typography.fontFamily.sans,
-      }}
-    >
+    <div aria-busy={isLoading} className="dn-page">
       {/* Live Region for Screen-Reader Announcements */}
       <div
         id={liveRegionId}
@@ -2329,90 +2287,64 @@ export default function LibraryPage() {
         {liveAnnouncement}
       </div>
 
-      {/* Header with Title and Sync Badges */}
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: spacing.sm,
-          marginBottom: spacing.md,
-        }}
-      >
-        <div>
-          <h1
-            style={{
-              fontSize: typography.webScale.pageTitle,
-              fontWeight: 700,
-              margin: 0,
-              color: palette.text.primary,
-            }}
-          >
-            Library & Folders
-          </h1>
-          <p
-            style={{
-              fontSize: typography.webScale.supporting,
-              color: palette.text.secondary,
-              margin: '4px 0 0 0',
-            }}
-          >
-            Notes, folders, and saved items · search or write a note to begin
-          </p>
-        </div>
-
-        {/* Sync & Device Storage Badges */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: spacing.xs, flexWrap: 'wrap' }}>
-          <span
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              fontSize: typography.webScale.metadata,
-              padding: '4px 8px',
-              borderRadius: radii.pill,
-              backgroundColor: hasConsent ? palette.status.successBg : palette.surface,
-              color: hasConsent ? palette.status.success : palette.text.secondary,
-              border: `1px solid ${hasConsent ? palette.status.successBorder : palette.border.subtle}`,
-            }}
-          >
-            <span
-              style={{
-                width: 6,
-                height: 6,
-                borderRadius: '50%',
-                backgroundColor: hasConsent ? palette.status.success : palette.text.muted,
-              }}
-            />
-            {localSaveStatus}
-          </span>
-
-          <span
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              fontSize: typography.webScale.metadata,
-              padding: '4px 8px',
-              borderRadius: radii.pill,
-              backgroundColor: isOnline ? palette.status.successBg : palette.status.warningBg,
-              color: isOnline ? palette.status.success : palette.status.warning,
-              border: `1px solid ${isOnline ? palette.status.successBorder : palette.status.warningBorder}`,
-            }}
-          >
-            <span
-              style={{
-                width: 6,
-                height: 6,
-                borderRadius: '50%',
-                backgroundColor: isOnline ? palette.status.success : palette.status.warning,
-              }}
-            />
-            {cloudSyncStatus}
-          </span>
-        </div>
+      <div className="dn-page-head">
+        <h1>Library</h1>
+        {!editingNote && !activeQuickRef ? (
+          <div className="dn-page-actions">
+            <button
+              type="button"
+              className="dn-icon-button"
+              onClick={() => handleOpenCreateModal(currentFolderId)}
+              aria-label="Create new folder"
+              data-tour-target={!isCreateModalOpen ? 'library.folder.create' : undefined}
+            >
+              <Icon name="folder" size={22} />
+            </button>
+            <button
+              type="button"
+              className="dn-icon-button"
+              aria-expanded={libraryToolsOpen}
+              aria-controls="library-more-tools"
+              aria-label={libraryToolsOpen ? 'Hide tools' : 'More tools'}
+              onClick={() => setLibraryToolsOpen((v) => !v)}
+              data-tour-target={
+                !libraryToolsOpen &&
+                typeFilter === 'all' &&
+                !activeSavedViewId &&
+                !showArchived &&
+                !searchQuery.trim()
+                  ? 'library.filter'
+                  : undefined
+              }
+            >
+              <Icon name="sliders" size={20} />
+            </button>
+            <Button
+              themeMode={themeMode}
+              variant="primary"
+              onClick={handleOpenNewNote}
+              aria-label="Write a new note"
+              data-tour-target="create.note.save"
+            >
+              Write note
+            </Button>
+          </div>
+        ) : null}
       </div>
+
+      {/* Sync only earns space here when something still needs to happen. */}
+      {!isLoading && (!isOnline || !/^(Synchronized|Waiting)/.test(cloudSyncStatus)) && user ? (
+        <div style={{ marginBottom: spacing.md }}>
+          <Feedback
+            severity="warning"
+            message={
+              isOnline
+                ? cloudSyncStatus
+                : 'You’re offline. Changes will be sent when you reconnect.'
+            }
+          />
+        </div>
+      ) : null}
 
       {/* Conflict Notice if present */}
       {conflictMessage && (
@@ -2447,6 +2379,7 @@ export default function LibraryPage() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.md, flex: 1 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <Button
+              themeMode={themeMode}
               variant="subtle"
               onClick={() => setActiveQuickRef(null)}
               aria-label="Back to Library"
@@ -2455,6 +2388,7 @@ export default function LibraryPage() {
             </Button>
             <ContextualHelpLink articleId="help.notes-and-library" label="Writing Help" />
             <Button
+              themeMode={themeMode}
               variant="primary"
               onClick={() => {
                 const item = items.find((i) => i.id === activeQuickRef.id) ?? {
@@ -2506,6 +2440,7 @@ export default function LibraryPage() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.md, flex: 1 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <Button
+              themeMode={themeMode}
               variant="subtle"
               onClick={() => setEditingNote(null)}
               aria-label="Back to Library"
@@ -2541,23 +2476,16 @@ export default function LibraryPage() {
       ) : (
         <>
           {/* Accessible Breadcrumbs */}
-          <div style={{ marginBottom: spacing.md }}>
-            <BreadcrumbNav items={breadcrumbItems} onNavigateBack={handleNavigateUp} />
-          </div>
+          {currentFolderId ? (
+            <div style={{ marginBottom: spacing.md }}>
+              <BreadcrumbNav items={breadcrumbItems} onNavigateBack={handleNavigateUp} />
+            </div>
+          ) : null}
 
-          {/* Primary Library chrome: search + Add + optional tools */}
-          <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              gap: spacing.sm,
-              marginBottom: spacing.md,
-              minWidth: 0,
-            }}
-          >
+          <div className="dn-field-row" style={{ marginBottom: spacing.lg }}>
             <input
               type="search"
+              className="dn-input"
               placeholder="Search notes and folders..."
               value={searchQuery}
               onChange={(e) => {
@@ -2565,53 +2493,7 @@ export default function LibraryPage() {
                 setPage(1);
               }}
               aria-label="Search library"
-              className="daynori-break"
-              style={{
-                flex: '1 1 12rem',
-                minWidth: 0,
-                padding: '6px 12px',
-                borderRadius: radii.sm,
-                border: `1px solid ${palette.border.subtle}`,
-                backgroundColor: palette.surface,
-                color: palette.text.primary,
-                fontSize: typography.webScale.supporting,
-                minHeight: touchTargets.webMin,
-                boxSizing: 'border-box',
-              }}
             />
-            <Button
-              variant="primary"
-              onClick={handleOpenNewNote}
-              aria-label="Write a new note"
-              data-tour-target={!editingNote ? 'create.note.save' : undefined}
-            >
-              <Icon name="plus" /> Write note
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={() => handleOpenCreateModal(currentFolderId)}
-              aria-label="Create new folder"
-              data-tour-target={!isCreateModalOpen ? 'library.folder.create' : undefined}
-            >
-              New folder
-            </Button>
-            <Button
-              variant="subtle"
-              aria-expanded={libraryToolsOpen}
-              aria-controls="library-more-tools"
-              onClick={() => setLibraryToolsOpen((v) => !v)}
-              data-tour-target={
-                !libraryToolsOpen &&
-                  typeFilter === 'all' &&
-                  !activeSavedViewId &&
-                  !showArchived &&
-                  !searchQuery.trim()
-                  ? 'library.filter'
-                  : undefined
-              }
-            >
-              {libraryToolsOpen ? 'Hide tools' : 'More tools'}
-            </Button>
           </div>
 
           {(typeFilter !== 'all' || activeSavedViewId || showArchived || searchQuery.trim()) && (
@@ -2629,13 +2511,14 @@ export default function LibraryPage() {
                 className="daynori-break"
                 style={{ fontSize: 12, color: palette.text.secondary, fontWeight: 600 }}
               >
-                Active filters (view only ? does not move items)
+                Active filters (view only · does not move items)
                 {typeFilter !== 'all' ? ` · ${typeFilter}` : ''}
                 {searchQuery.trim() ? ' · search' : ''}
                 {activeSavedViewId ? ' · saved view' : ''}
                 {showArchived ? ' · archived' : ''}
               </span>
               <Button
+                themeMode={themeMode}
                 variant="subtle"
                 size="compact"
                 data-tour-target="library.filter"
@@ -2746,6 +2629,7 @@ export default function LibraryPage() {
 
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: spacing.xs }}>
                 <Button
+                  themeMode={themeMode}
                   variant="secondary"
                   size="compact"
                   onClick={() => handleOpenNewPresetNote('guide')}
@@ -2753,6 +2637,7 @@ export default function LibraryPage() {
                   New guide
                 </Button>
                 <Button
+                  themeMode={themeMode}
                   variant="secondary"
                   size="compact"
                   onClick={() => handleOpenNewPresetNote('cheatsheet')}
@@ -2760,6 +2645,7 @@ export default function LibraryPage() {
                   New cheatsheet
                 </Button>
                 <Button
+                  themeMode={themeMode}
                   variant="secondary"
                   size="compact"
                   onClick={() => setFileUploadOpen(true)}
@@ -2769,6 +2655,7 @@ export default function LibraryPage() {
                   Upload file
                 </Button>
                 <Button
+                  themeMode={themeMode}
                   variant="secondary"
                   size="compact"
                   onClick={() => setAudioRecorderOpen(true)}
@@ -2778,6 +2665,7 @@ export default function LibraryPage() {
                   Record audio
                 </Button>
                 <Button
+                  themeMode={themeMode}
                   variant="subtle"
                   size="compact"
                   onClick={() => setIsSaveViewDialogOpen(true)}
@@ -2915,7 +2803,7 @@ export default function LibraryPage() {
                   color: palette.text.primary,
                 }}
               >
-                {currentFolder ? 'Subfolders' : 'Workspace Folders'} ({currentSubfolders.length})
+                Folders
               </h2>
 
               <div
@@ -2984,97 +2872,53 @@ export default function LibraryPage() {
                             }}
                           >
                             {count} {count === 1 ? 'item' : 'items'}
-                            {f.archivedAt && ' ? Archived'}
+                            {f.archivedAt && ' · Archived'}
                           </div>
                         </div>
                       </button>
 
-                      {/* Folder Actions Menu */}
-                      <div style={{ display: 'flex', gap: 2, alignItems: 'center' }}>
-                        <button
-                          onClick={() => handleReorder(f.id, 'up')}
-                          disabled={index === 0}
-                          title="Move Up"
-                          aria-label={`Move ${f.name} up`}
-                          style={{
-                            padding: '4px 6px',
-                            background: 'none',
-                            border: 'none',
-                            cursor: index === 0 ? 'not-allowed' : 'pointer',
-                            opacity: index === 0 ? 0.3 : 1,
-                          }}
-                        >
-                          <Icon name="chevron-up" />
-                        </button>
-                        <button
-                          onClick={() => handleReorder(f.id, 'down')}
-                          disabled={index === currentSubfolders.length - 1}
-                          title="Move Down"
-                          aria-label={`Move ${f.name} down`}
-                          style={{
-                            padding: '4px 6px',
-                            background: 'none',
-                            border: 'none',
-                            cursor:
-                              index === currentSubfolders.length - 1 ? 'not-allowed' : 'pointer',
-                            opacity: index === currentSubfolders.length - 1 ? 0.3 : 1,
-                          }}
-                        >
-                          <Icon name="chevron-down" />
-                        </button>
-                        <button
-                          onClick={() => handleOpenRename(f)}
-                          title="Rename"
-                          aria-label={`Rename ${f.name}`}
-                          style={{
-                            padding: '4px 6px',
-                            background: 'none',
-                            border: 'none',
-                            cursor: 'pointer',
-                          }}
-                        >
-                          <Icon name="edit" />
-                        </button>
-                        <button
-                          onClick={() => handleOpenMove(f)}
-                          title="Move"
-                          aria-label={`Move ${f.name}`}
-                          style={{
-                            padding: '4px 6px',
-                            background: 'none',
-                            border: 'none',
-                            cursor: 'pointer',
-                          }}
-                        >
-                          <Icon name="arrow-right" />
-                        </button>
-                        <button
-                          onClick={() => handleToggleArchive(f)}
-                          title={f.archivedAt ? 'Unarchive' : 'Archive'}
-                          aria-label={`${f.archivedAt ? 'Unarchive' : 'Archive'} ${f.name}`}
-                          style={{
-                            padding: '4px 6px',
-                            background: 'none',
-                            border: 'none',
-                            cursor: 'pointer',
-                          }}
-                        >
-                          <Icon name="archive" />
-                        </button>
-                        <button
-                          onClick={() => handleOpenTrash(f)}
-                          title="Delete"
-                          aria-label={`Delete ${f.name}`}
-                          style={{
-                            padding: '4px 6px',
-                            background: 'none',
-                            border: 'none',
-                            cursor: 'pointer',
-                          }}
-                        >
-                          <Icon name="trash" />
-                        </button>
-                      </div>
+                      <details className="dn-menu">
+                        <summary aria-label={`Options for ${f.name}`} className="dn-icon-button">
+                          <Icon name="chevron-down" size={18} />
+                        </summary>
+                        <div className="dn-folder-menu">
+                          <button
+                            onClick={() => handleReorder(f.id, 'up')}
+                            disabled={index === 0}
+                            aria-label={`Move ${f.name} up`}
+                          >
+                            <Icon name="chevron-up" /> Move up
+                          </button>
+                          <button
+                            onClick={() => handleReorder(f.id, 'down')}
+                            disabled={index === currentSubfolders.length - 1}
+                            aria-label={`Move ${f.name} down`}
+                          >
+                            <Icon name="chevron-down" /> Move down
+                          </button>
+                          <button
+                            onClick={() => handleOpenRename(f)}
+                            aria-label={`Rename ${f.name}`}
+                          >
+                            <Icon name="edit" /> Rename
+                          </button>
+                          <button onClick={() => handleOpenMove(f)} aria-label={`Move ${f.name}`}>
+                            <Icon name="arrow-right" /> Move to…
+                          </button>
+                          <button
+                            onClick={() => handleToggleArchive(f)}
+                            aria-label={`${f.archivedAt ? 'Unarchive' : 'Archive'} ${f.name}`}
+                          >
+                            <Icon name="archive" /> {f.archivedAt ? 'Unarchive' : 'Archive'}
+                          </button>
+                          <button
+                            onClick={() => handleOpenTrash(f)}
+                            aria-label={`Delete ${f.name}`}
+                          >
+                            <Icon name="trash" /> Move to Trash
+                          </button>
+                        </div>
+                      </details>
                     </div>
                   );
                 })}
@@ -3093,12 +2937,12 @@ export default function LibraryPage() {
                 color: palette.text.primary,
               }}
             >
-              {currentFolder ? `${currentFolder.name} Items` : 'Inbox & Unfiled Items'} (
-              {totalItems})
+              {currentFolder ? currentFolder.name : 'Not in a folder'}
             </h2>
 
             {paginatedItems.length === 0 ? (
               <EmptyState
+                themeMode={themeMode}
                 id="library-empty-state"
                 title={folders.length === 0 ? 'Your library is empty' : 'No items found'}
                 description={
@@ -3112,44 +2956,24 @@ export default function LibraryPage() {
                 onAction={
                   searchQuery.trim() || typeFilter !== 'all'
                     ? () => {
-                      setTypeFilter('all');
-                      setSearchQuery('');
-                      setActiveSavedViewId(null);
-                      setShowArchived(false);
-                      setPage(1);
-                    }
+                        setTypeFilter('all');
+                        setSearchQuery('');
+                        setActiveSavedViewId(null);
+                        setShowArchived(false);
+                        setPage(1);
+                      }
                     : handleOpenNewNote
                 }
               />
             ) : (
-              <div
-                role="list"
-                style={{ display: 'flex', flexDirection: 'column', gap: spacing.xs }}
-              >
+              <div role="list" className="dn-surface">
                 {paginatedItems.map((item) => (
                   <div
                     key={item.id}
                     role="listitem"
                     data-tour-target={item.kind === 'note' ? 'library.note.practice' : undefined}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: `${spacing.sm} ${spacing.md}`,
-                      backgroundColor: palette.surface,
-                      border: `1px solid ${themeMode === 'dark' ? palette.border.subtle : 'rgba(23, 35, 58, 0.08)'}`,
-                      borderRadius: radii.card,
-                      boxShadow:
-                        themeMode === 'dark'
-                          ? '0 1px 3px rgba(0, 0, 0, 0.15)'
-                          : '0 1px 3px rgba(23, 35, 58, 0.02)',
-                      gap: spacing.sm,
-                      cursor:
-                        item.kind === 'note' || item.kind === 'knowledge' || item.kind === 'file'
-                          ? 'pointer'
-                          : 'default',
-                      transition: 'border-color 140ms ease, box-shadow 140ms ease',
-                    }}
+                    className="dn-row"
+                    style={{ cursor: 'pointer' }}
                     onClick={() => {
                       if (item.kind === 'knowledge') {
                         void handleOpenQuickReference(item);
@@ -3161,17 +2985,20 @@ export default function LibraryPage() {
                     <div
                       style={{ display: 'flex', alignItems: 'center', gap: spacing.sm, flex: 1 }}
                     >
-                      <ItemTypeBadge kind={item.kind} />
+                      <ItemTypeBadge themeMode={themeMode} kind={item.kind} />
                       <div>
-                        <div
-                          style={{
-                            fontSize: typography.webScale.supporting,
-                            fontWeight: '500',
-                            color: palette.text.primary,
+                        <button
+                          type="button"
+                          className="dn-link-title"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void (item.kind === 'knowledge'
+                              ? handleOpenQuickReference(item)
+                              : handleOpenItem(item));
                           }}
                         >
                           {item.title}
-                        </div>
+                        </button>
                         {item.metadata && (
                           <div
                             style={{
@@ -3185,68 +3012,33 @@ export default function LibraryPage() {
                       </div>
                     </div>
 
-                    {item.kind === 'knowledge' && (
-                      <div style={{ display: 'flex', gap: spacing.xs }}>
-                        <Button
-                          variant="primary"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void handleOpenQuickReference(item);
-                          }}
-                          aria-label={`Quick reference for ${item.title}`}
-                        >
-                          Quick Ref
-                        </Button>
-                        <Button
-                          variant="subtle"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void handleOpenItem(item);
-                          }}
-                          aria-label={`Edit ${item.title}`}
-                        >
-                          Edit
-                        </Button>
-                      </div>
-                    )}
-
-                    {item.kind === 'note' && (
-                      <div style={{ display: 'flex', gap: spacing.xs }}>
-                        <Button
-                          variant="subtle"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void handleOpenQuickReference(item);
-                          }}
-                          aria-label={`Quick reference for ${item.title}`}
-                        >
-                          Quick Ref
-                        </Button>
-                        <Button
-                          variant="subtle"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void handleOpenItem(item);
-                          }}
-                          aria-label={`Edit note ${item.title}`}
-                        >
-                          Edit Note
-                        </Button>
-                      </div>
-                    )}
-
-                    {item.kind === 'file' && (
+                    {item.kind === 'note' ? (
                       <Button
+                        themeMode={themeMode}
                         variant="subtle"
+                        size="compact"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void handleOpenQuickReference(item);
+                        }}
+                        aria-label={`Read ${item.title}`}
+                      >
+                        Read
+                      </Button>
+                    ) : item.kind === 'knowledge' ? (
+                      <Button
+                        themeMode={themeMode}
+                        variant="subtle"
+                        size="compact"
                         onClick={(e) => {
                           e.stopPropagation();
                           void handleOpenItem(item);
                         }}
-                        aria-label={`Preview file ${item.title}`}
+                        aria-label={`Edit ${item.title}`}
                       >
-                        Preview
+                        Edit
                       </Button>
-                    )}
+                    ) : null}
                   </div>
                 ))}
               </div>
@@ -3264,6 +3056,7 @@ export default function LibraryPage() {
                 }}
               >
                 <Button
+                  themeMode={themeMode}
                   variant="secondary"
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
                   disabled={page <= 1}
@@ -3280,6 +3073,7 @@ export default function LibraryPage() {
                   Page {page} of {totalPages}
                 </span>
                 <Button
+                  themeMode={themeMode}
                   variant="secondary"
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                   disabled={page >= totalPages}
@@ -3313,7 +3107,7 @@ export default function LibraryPage() {
           }}
         >
           <span style={{ fontSize: typography.webScale.supporting }}>{undoToast.message}</span>
-          <Button variant="primary" onClick={undoToast.onUndo}>
+          <Button themeMode={themeMode} variant="primary" onClick={undoToast.onUndo}>
             Undo
           </Button>
         </div>
@@ -3327,6 +3121,7 @@ export default function LibraryPage() {
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.md }}>
           <TextField
+            themeMode={themeMode}
             id="create-folder-name"
             label="Folder Name"
             value={createName}
@@ -3406,10 +3201,15 @@ export default function LibraryPage() {
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: spacing.xs }}>
-            <Button variant="subtle" onClick={() => setCreateModalOpen(false)}>
+            <Button
+              themeMode={themeMode}
+              variant="subtle"
+              onClick={() => setCreateModalOpen(false)}
+            >
               Cancel
             </Button>
             <Button
+              themeMode={themeMode}
               variant="primary"
               onClick={handleConfirmCreate}
               data-tour-target="library.folder.create"
@@ -3428,6 +3228,7 @@ export default function LibraryPage() {
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.md }}>
           <TextField
+            themeMode={themeMode}
             id="rename-folder-name"
             label="Folder Name"
             value={renameValue}
@@ -3436,10 +3237,14 @@ export default function LibraryPage() {
             autoFocus
           />
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: spacing.xs }}>
-            <Button variant="subtle" onClick={() => setRenameModalFolder(null)}>
+            <Button
+              themeMode={themeMode}
+              variant="subtle"
+              onClick={() => setRenameModalFolder(null)}
+            >
               Cancel
             </Button>
-            <Button variant="primary" onClick={handleConfirmRename}>
+            <Button themeMode={themeMode} variant="primary" onClick={handleConfirmRename}>
               Save Name
             </Button>
           </div>
@@ -3489,10 +3294,10 @@ export default function LibraryPage() {
           {moveError && <Feedback severity="danger" message={moveError} />}
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: spacing.xs }}>
-            <Button variant="subtle" onClick={() => setMoveModalFolder(null)}>
+            <Button themeMode={themeMode} variant="subtle" onClick={() => setMoveModalFolder(null)}>
               Cancel
             </Button>
-            <Button variant="primary" onClick={handleConfirmMove}>
+            <Button themeMode={themeMode} variant="primary" onClick={handleConfirmMove}>
               Confirm Move
             </Button>
           </div>
@@ -3539,10 +3344,14 @@ export default function LibraryPage() {
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: spacing.xs }}>
-            <Button variant="subtle" onClick={() => setTrashModalFolder(null)}>
+            <Button
+              themeMode={themeMode}
+              variant="subtle"
+              onClick={() => setTrashModalFolder(null)}
+            >
               Cancel
             </Button>
-            <Button variant="primary" onClick={handleConfirmTrash}>
+            <Button themeMode={themeMode} variant="primary" onClick={handleConfirmTrash}>
               Delete Folder
             </Button>
           </div>
@@ -3609,6 +3418,7 @@ export default function LibraryPage() {
           }}
         >
           <TextField
+            themeMode={themeMode}
             label="View Name"
             value={newViewName}
             onChange={(e) => setNewViewName(e.target.value)}
@@ -3616,10 +3426,15 @@ export default function LibraryPage() {
             autoFocus
           />
           <div style={{ display: 'flex', gap: spacing.sm, justifyContent: 'flex-end' }}>
-            <Button variant="subtle" onClick={() => setIsSaveViewDialogOpen(false)}>
+            <Button
+              themeMode={themeMode}
+              variant="subtle"
+              onClick={() => setIsSaveViewDialogOpen(false)}
+            >
               Cancel
             </Button>
             <Button
+              themeMode={themeMode}
               variant="primary"
               onClick={handleCreateSavedView}
               disabled={!newViewName.trim()}

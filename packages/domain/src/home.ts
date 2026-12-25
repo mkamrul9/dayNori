@@ -34,9 +34,9 @@ export const APPROVED_MODULE_SHORTCUT_IDS = [
 export type ModuleShortcutId = (typeof APPROVED_MODULE_SHORTCUT_IDS)[number];
 
 export const DEFAULT_WIDGET_LABELS: Record<HomeWidgetId, string> = {
-  tasks: 'Tasks Due Today',
-  routines: "Today's Routines",
-  upcoming_summary: 'Upcoming (Next 7 Days)',
+  tasks: 'On today',
+  routines: 'Routines',
+  upcoming_summary: 'Coming up',
   quick_capture: 'Quick Capture',
   journal_prompt: 'Daily Reflection',
   recent_items: 'Recent Items',

@@ -61,17 +61,13 @@ describe('Phase 111: Web/PWA Design Verification and Hierarchy Inspection', () =
   });
 
   describe('3. Code Inspection of the 5 Refined UI Areas', () => {
-    it('verifies Today view streamlines header actions and hides duplicate create button on mobile', () => {
+    it('verifies Today view leads with one capture box instead of duplicate create buttons', () => {
       const todayFile = path.join(repoRoot, 'apps/web/src/components/TodayView.tsx');
       const content = fs.readFileSync(todayFile, 'utf8');
 
-      // #today-create-btn is secondary and desktop-only to avoid mobile action duplication with AppHeader
-      expect(content).toContain('id="today-create-btn"');
-      expect(content).toContain('className="desktop-only"');
-
-      // #customize-today-btn is primary on Today view
+      expect(content).toContain('<NoriComposer');
+      expect(content).not.toContain('id="today-create-btn"');
       expect(content).toContain('id="customize-today-btn"');
-      expect(content).toMatch(/id="customize-today-btn"[\s\S]*?variant="primary"/);
     });
 
     it('verifies Mobile Menu Drawer in AppModals includes mobile theme toggle with touch target', () => {
@@ -80,8 +76,7 @@ describe('Phase 111: Web/PWA Design Verification and Hierarchy Inspection', () =
 
       expect(content).toContain('id="mobile-menu-theme-toggle"');
       expect(content).toContain('toggleTheme');
-      expect(content).toContain('Switch to Dark Theme');
-      expect(content).toContain('Switch to Light Theme');
+      expect(content).toMatch(/id="mobile-menu-theme-toggle"[\s\S]{0,300}theme/i);
     });
 
     it('verifies Create Dialog eliminates bulky feedback box and adds crisp dark borders on chips', () => {
@@ -92,7 +87,9 @@ describe('Phase 111: Web/PWA Design Verification and Hierarchy Inspection', () =
       expect(content).not.toContain('Choose an item below to open its editor');
 
       // Icon badges have dark mode boundary borders
-      expect(content).toMatch(/themeMode === 'dark'[\s\S]*?1px solid \$\{palette\.border\.subtle\}/);
+      expect(content).toMatch(
+        /themeMode === 'dark'[\s\S]*?1px solid \$\{palette\.border\.subtle\}/
+      );
 
       // All 5 core creation tour targets exist
       expect(content).toContain('id="create.type.task"');
@@ -129,8 +126,9 @@ describe('Phase 111: Web/PWA Design Verification and Hierarchy Inspection', () =
       const shellFile = path.join(repoRoot, 'apps/web/src/components/ShellContext.tsx');
       const content = fs.readFileSync(shellFile, 'utf8');
 
-      expect(content).toContain("window.localStorage.getItem('daynori_theme')");
-      expect(content).toContain("window.localStorage.setItem('daynori_theme', themePreference)");
+      expect(content).toContain('readThemePreference()');
+      expect(content).toContain('writeThemePreference(preference)');
+      expect(content).toContain('rememberThemeMode(themeMode)');
       expect(content).toContain('__daynoriShell');
     });
   });

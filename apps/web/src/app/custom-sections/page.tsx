@@ -605,10 +605,14 @@ export default function CustomSectionsPage() {
         </div>
 
         <div style={{ display: 'flex', gap: spacing.sm, alignItems: 'center' }}>
-          <Button variant="secondary" onClick={() => setIsStarterModalOpen(true)}>
+          <Button
+            themeMode={themeMode}
+            variant="secondary"
+            onClick={() => setIsStarterModalOpen(true)}
+          >
             + From Template / Starter
           </Button>
-          <Button variant="primary" onClick={() => setIsBuilderOpen(true)}>
+          <Button themeMode={themeMode} variant="primary" onClick={() => setIsBuilderOpen(true)}>
             + Create Section
           </Button>
         </div>
@@ -714,6 +718,7 @@ export default function CustomSectionsPage() {
 
                 <div style={{ display: 'flex', gap: spacing.xs }}>
                   <Button
+                    themeMode={themeMode}
                     size="compact"
                     variant="subtle"
                     onClick={handleSaveActiveAsTemplate}
@@ -722,6 +727,7 @@ export default function CustomSectionsPage() {
                     Save as Template
                   </Button>
                   <Button
+                    themeMode={themeMode}
                     size="compact"
                     variant="subtle"
                     onClick={handleInitiateSchemaEvolution}
@@ -729,10 +735,20 @@ export default function CustomSectionsPage() {
                   >
                     Evolve Schema
                   </Button>
-                  <Button size="compact" variant="subtle" onClick={handleToggleHideSection}>
+                  <Button
+                    themeMode={themeMode}
+                    size="compact"
+                    variant="subtle"
+                    onClick={handleToggleHideSection}
+                  >
                     {activeSection.status === 'archived' ? 'Restore' : 'Hide'}
                   </Button>
-                  <Button size="compact" variant="danger" onClick={handleDeleteSection}>
+                  <Button
+                    themeMode={themeMode}
+                    size="compact"
+                    variant="danger"
+                    onClick={handleDeleteSection}
+                  >
                     Remove
                   </Button>
                 </div>
@@ -898,6 +914,7 @@ export default function CustomSectionsPage() {
                     </div>
                   </div>
                   <Button
+                    themeMode={themeMode}
                     size="compact"
                     variant="primary"
                     onClick={() => handleCreateFromStarter(starter)}
@@ -946,6 +963,7 @@ export default function CustomSectionsPage() {
                         )}
                       </div>
                       <Button
+                        themeMode={themeMode}
                         size="compact"
                         variant="primary"
                         onClick={() => handleCreateFromPersonalTemplate(tmpl)}
@@ -959,7 +977,11 @@ export default function CustomSectionsPage() {
             )}
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: spacing.sm }}>
-              <Button variant="secondary" onClick={() => setIsStarterModalOpen(false)}>
+              <Button
+                themeMode={themeMode}
+                variant="secondary"
+                onClick={() => setIsStarterModalOpen(false)}
+              >
                 Close
               </Button>
             </div>

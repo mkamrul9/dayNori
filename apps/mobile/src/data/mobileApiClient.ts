@@ -7,7 +7,7 @@ export function createMobileApiClient(options?: Pick<ApiClientOptions, 'fetchFn'
   return createApiClient({
     baseUrl: getMobileRuntimeConfig().apiBaseUrl,
     defaultTimeoutMs: mobileApiTimeoutMs,
-    token: () => defaultAuthAdapter.getAccessToken(),
+    token: () => defaultAuthAdapter.getRequestToken(),
     ...options,
   });
 }

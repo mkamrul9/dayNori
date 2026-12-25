@@ -1,8 +1,9 @@
 import { Icon } from './Icon.js';
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, radii, spacing, touchTargets, type ThemeMode } from '@daynori/design-tokens';
 import { subscribeAndroidKeyboardInsets } from './androidInsets.js';
+import brandSymbol from '../assets/daynori-symbol.png';
 
 export type MobileTab = 'today' | 'plan' | 'library' | 'journal';
 
@@ -12,6 +13,8 @@ export interface MobileNavigationBarProps {
   themeMode?: ThemeMode;
   /** When set, only these primary tabs render (e.g. Journal hidden → three tabs). */
   visibleTabs?: readonly MobileTab[];
+  /** Adds the Nori button in the middle of the bar. */
+  onPressNori?: () => void;
   /** Extra bottom inset (gesture/nav bar). Keyboard height is tracked separately. */
   bottomInset?: number;
   testID?: string;
@@ -35,6 +38,7 @@ export const MobileNavigationBar: React.FC<MobileNavigationBarProps> = ({
   onSelectTab,
   themeMode = 'light',
   visibleTabs,
+  onPressNori,
   bottomInset = 0,
   testID = 'mobile-nav-bar',
 }) => {
@@ -66,52 +70,76 @@ export const MobileNavigationBar: React.FC<MobileNavigationBarProps> = ({
         },
       ]}
     >
-      {tabs.map((tab) => {
+      {tabs.map((tab, index) => {
         const isSelected = currentTab === tab.key;
-        return (
-          <Pressable
-            key={tab.key}
-            testID={`nav-tab-${tab.key}`}
-            accessibilityRole="tab"
-            accessibilityLabel={`${tab.label} tab`}
-            accessibilityState={{ selected: isSelected }}
-            onPress={() => onSelectTab(tab.key)}
-            style={({ pressed }) => [
-              styles.tabItem,
-              {
-                backgroundColor: pressed ? palette.surfaceRaised : 'transparent',
-              },
-            ]}
-          >
-            <View
-              style={[
-                styles.iconWrap,
-                {
-                  backgroundColor: isSelected ? palette.action.subtle : 'transparent',
-                },
-              ]}
+        const noriButton =
+          onPressNori && index === Math.ceil(tabs.length / 2) ? (
+            <Pressable
+              testID="nav-nori"
+              accessibilityRole="button"
+              accessibilityLabel="Tell Nori"
+              onPress={onPressNori}
+              style={[styles.nori, { backgroundColor: palette.action.subtle }]}
             >
-              <Icon
-                name={tab.icon}
-                color={isSelected ? palette.action.primary : palette.text.secondary}
+              <Image
+                source={brandSymbol}
+                accessible={false}
+                resizeMode="contain"
+                style={[
+                  styles.noriMark,
+                  themeMode === 'dark' ? { tintColor: palette.action.primary } : null,
+                ]}
               />
-            </View>
-            <Text
-              numberOfLines={1}
-              style={[
-                styles.tabLabel,
+            </Pressable>
+          ) : null;
+        return (
+          <React.Fragment key={tab.key}>
+            {noriButton}
+            <Pressable
+              testID={`nav-tab-${tab.key}`}
+              accessibilityRole="tab"
+              accessibilityLabel={`${tab.label} tab`}
+              accessibilityState={{ selected: isSelected }}
+              onPress={() => onSelectTab(tab.key)}
+              style={({ pressed }) => [
+                styles.tabItem,
                 {
-                  color: isSelected ? palette.action.primary : palette.text.secondary,
-                  fontWeight: isSelected ? '700' : '500',
+                  backgroundColor: pressed ? palette.surfaceRaised : 'transparent',
                 },
               ]}
             >
-              {tab.label}
-            </Text>
-            {isSelected && (
-              <View style={[styles.activeIndicator, { backgroundColor: palette.action.primary }]} />
-            )}
-          </Pressable>
+              <View
+                style={[
+                  styles.iconWrap,
+                  {
+                    backgroundColor: isSelected ? palette.action.subtle : 'transparent',
+                  },
+                ]}
+              >
+                <Icon
+                  name={tab.icon}
+                  color={isSelected ? palette.action.primary : palette.text.secondary}
+                />
+              </View>
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.tabLabel,
+                  {
+                    color: isSelected ? palette.action.primary : palette.text.secondary,
+                    fontWeight: isSelected ? '700' : '500',
+                  },
+                ]}
+              >
+                {tab.label}
+              </Text>
+              {isSelected && (
+                <View
+                  style={[styles.activeIndicator, { backgroundColor: palette.action.primary }]}
+                />
+              )}
+            </Pressable>
+          </React.Fragment>
         );
       })}
     </View>
@@ -138,6 +166,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
     position: 'relative',
   },
+  nori: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    marginHorizontal: spacing.xs,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  noriMark: { width: 28, height: 28 },
   iconWrap: {
     paddingHorizontal: 12,
     paddingVertical: 3,

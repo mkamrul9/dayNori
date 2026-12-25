@@ -1,0 +1,186 @@
+/**
+ * One-command local Daynori: synthetic sign-in + real API on the configured local
+ * PostgreSQL + the actual Next.js app. For development and visual checks only; the
+ * identity server here is a fixture, never evidence about a hosted provider.
+ *
+ *   node --env-file=.env scripts/dev-local-app.mjs [--production]
+ *
+ * Accounts are written to the ignored artifacts/local/dev-app/accounts.json.
+ */
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { generateKeyPair, exportJWK, SignJWT } from 'jose';
+import { buildServer } from '../apps/api/dist/server.js';
+import { createApiClient } from '../packages/api-client/dist/index.js';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const local = path.join(root, 'artifacts/local/dev-app');
+const authPort = Number(process.env.DAYNORI_DEV_AUTH_PORT || 54399);
+const apiPort = Number(process.env.DAYNORI_DEV_API_PORT || 3101);
+const webPort = Number(process.env.DAYNORI_DEV_WEB_PORT || 3110);
+const authUrl = `http://127.0.0.1:${authPort}`;
+const issuer = `${authUrl}/auth/v1`;
+
+if (
+  process.env.NODE_ENV === 'production' ||
+  !/^(127\.0\.0\.1|localhost)$/.test(process.env.DB_HOST ?? '')
+) {
+  throw new Error('dev-local-app only runs against a loopback development database.');
+}
+fs.mkdirSync(local, { recursive: true });
+
+const kid = 'dev-local-app';
+const pair = await generateKeyPair('RS256');
+const publicKey = { ...(await exportJWK(pair.publicKey)), kid, alg: 'RS256', use: 'sig' };
+const sessions = new Map();
+const accounts = ['primary', 'second'].map((label) => ({
+  id: crypto.randomUUID(),
+  email: `dev-${label}-${Date.now()}@example.test`,
+  password: crypto.randomBytes(18).toString('hex'),
+}));
+
+async function issueSession(account) {
+  const access_token = await new SignJWT({
+    role: 'authenticated',
+    email: account.email,
+    aal: 'aal1',
+    session_id: crypto.randomUUID(),
+  })
+    .setProtectedHeader({ alg: 'RS256', kid })
+    .setSubject(account.id)
+    .setIssuer(issuer)
+    .setAudience('authenticated')
+    .setIssuedAt()
+    .setExpirationTime('8h')
+    .sign(pair.privateKey);
+  const refresh_token = crypto.randomBytes(32).toString('hex');
+  const value = {
+    access_token,
+    refresh_token,
+    token_type: 'bearer',
+    expires_in: 28800,
+    user: {
+      id: account.id,
+      email: account.email,
+      user_metadata: { display_name: 'Local tester' },
+    },
+  };
+  sessions.set(access_token, { account, value });
+  sessions.set(refresh_token, { account, value });
+  return value;
+}
+
+const auth = http.createServer(async (req, res) => {
+  const reply = (status, body) => {
+    res.writeHead(status, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(body));
+  };
+  let raw = '';
+  for await (const chunk of req) {
+    raw += chunk;
+    if (raw.length > 8192) return reply(413, {});
+  }
+  let input;
+  try {
+    input = raw ? JSON.parse(raw) : {};
+  } catch {
+    return reply(400, { error: 'invalid json' });
+  }
+  const url = new URL(req.url, issuer);
+  if (url.pathname.endsWith('/jwks.json')) return reply(200, { keys: [publicKey] });
+  if (url.pathname.endsWith('/token')) {
+    const account =
+      url.searchParams.get('grant_type') === 'refresh_token'
+        ? sessions.get(input.refresh_token)?.account
+        : accounts.find((a) => a.email === input.email && a.password === input.password);
+    if (!account) return reply(400, { error_description: 'Invalid synthetic account' });
+    return reply(200, await issueSession(account));
+  }
+  const token = req.headers.authorization?.replace(/^Bearer /i, '');
+  if (url.pathname.endsWith('/user') && sessions.has(token)) {
+    return reply(200, sessions.get(token).value.user);
+  }
+  if (url.pathname.endsWith('/logout')) {
+    sessions.delete(token);
+    return reply(200, {});
+  }
+  return reply(401, { error: 'unauthorized' });
+});
+await new Promise((resolve, reject) => {
+  auth.once('error', reject);
+  auth.listen(authPort, '127.0.0.1', resolve);
+});
+
+const api = buildServer({
+  enableExpenses: true,
+  jwtConfig: { issuer, audience: 'authenticated', localJwks: { keys: [publicKey] } },
+  rateLimitOptions: { maxRequests: 10000, windowMs: 60_000 },
+});
+await api.listen({ host: '127.0.0.1', port: apiPort });
+
+for (const account of accounts) {
+  const issued = await issueSession(account);
+  const client = createApiClient({
+    baseUrl: `http://127.0.0.1:${apiPort}`,
+    token: issued.access_token,
+  });
+  const provision = await client.provisionPersonalWorkspace({
+    displayName: 'Local tester',
+    timeZone: 'Asia/Dhaka',
+  });
+  account.workspaceId = provision.data.workspace.id;
+  const prefs = await client.getUserPreferences();
+  await client.updateUserPreferences({
+    expectedRevision: prefs.data.revision,
+    preferences: {
+      onboarding: {
+        version: 1,
+        step: 'completed',
+        completed: false,
+        skipped: true,
+        skippedAt: new Date().toISOString(),
+        selectedInterests: [],
+        createdSampleItemIds: [],
+      },
+    },
+  });
+}
+fs.writeFileSync(path.join(local, 'accounts.json'), JSON.stringify({ accounts, webPort, apiPort }));
+
+const next = spawn(
+  process.execPath,
+  [
+    path.join(root, 'apps/web/node_modules/next/dist/bin/next'),
+    process.argv.includes('--production') ? 'start' : 'dev',
+    '-p',
+    String(webPort),
+  ],
+  {
+    cwd: path.join(root, 'apps/web'),
+    env: {
+      ...process.env,
+      SUPABASE_AUTH_URL: authUrl,
+      DAYNORI_API_URL: `http://127.0.0.1:${apiPort}`,
+      NEXT_PUBLIC_API_URL: `http://127.0.0.1:${apiPort}`,
+      SUPABASE_JWKS_URL: `${issuer}/.well-known/jwks.json`,
+      SUPABASE_JWT_ISSUER: issuer,
+    },
+    stdio: 'inherit',
+    windowsHide: true,
+  }
+);
+console.log(`Local Daynori starting on http://localhost:${webPort}`);
+
+async function close() {
+  next.kill();
+  auth.close();
+  await api.close();
+  process.exit(0);
+}
+process.on('SIGINT', close);
+process.on('SIGTERM', close);
+next.on('exit', () => void close());

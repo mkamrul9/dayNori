@@ -25,8 +25,8 @@ import {
 
 describe('UI Mobile Primitives', () => {
   it('provides light and dark mobile themes with correct token values', () => {
-    expect(lightMobileTheme.colors.background).toBe('#F7F7FF');
-    expect(darkMobileTheme.colors.background).toBe('#0E1024');
+    expect(lightMobileTheme.colors.background).toBe('#F7F9FC');
+    expect(darkMobileTheme.colors.background).toBe('#0E141D');
     expect(lightMobileTheme.spacing.base).toBe(16);
     expect(lightMobileTheme.touchTargets.mobileMin).toBe(48);
     // Semantic danger action tokens for mobile buttons (F03 fix)
@@ -309,7 +309,8 @@ describe('Phase 71 Android inset / keyboard helpers', () => {
   it('exports androidStatusBarTopPad for edge-to-edge header clearance', async () => {
     const { androidStatusBarTopPad } = await import('./androidInsets.js');
     expect(typeof androidStatusBarTopPad()).toBe('number');
-    expect(androidStatusBarTopPad()).toBeGreaterThanOrEqual(0);
+    // 48dp, not 48 times the pixel ratio, which once left a blank strip above the header.
+    expect(androidStatusBarTopPad()).toBeLessThanOrEqual(48);
     // Explicit measured inset wins; zero/omitted falls back to StatusBar + 48dp density floor.
     expect(androidStatusBarTopPad(48)).toBe(48);
     expect(androidStatusBarTopPad(0)).toBe(androidStatusBarTopPad());

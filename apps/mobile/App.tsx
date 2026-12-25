@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AppState,
   BackHandler,
+  Dimensions,
   Linking,
   PixelRatio,
   Platform,
@@ -11,9 +12,10 @@ import {
   Text,
   View,
 } from 'react-native';
-import { colors, type ThemeMode } from '@daynori/design-tokens';
+import { colors } from '@daynori/design-tokens';
 import {
   androidStatusBarTopPad,
+  IconInk,
   MobileHeader,
   MobileNavigationBar,
   MobileSyncDiagnosticsSheet,
@@ -37,8 +39,10 @@ import { createMobileApiClient } from './src/data/mobileApiClient.js';
 import { saveQuickCapture } from './src/data/quickCapture.js';
 import type { SyncEngine, ConflictRecord, FileRecord } from '@daynori/sync';
 import {
+  NoriConversation,
   exportRecoveryData,
   getRedactedSyncDiagnostics,
+  type CaptureAnswerKind,
   type RedactedSyncDiagnostics,
   type RecoveryExport,
 } from '@daynori/sync';
@@ -61,6 +65,7 @@ import { JournalView } from './src/views/JournalView';
 import { SettingsView } from './src/views/SettingsView';
 import { HelpCatalogView } from './src/views/HelpCatalogView';
 import { SupportFeedbackView } from './src/views/SupportFeedbackView';
+import { useThemeMode } from './src/settings/useThemeMode';
 import { SettingsHubView } from './src/views/SettingsHubView';
 import {
   SETTINGS_NESTED_MODALS,
@@ -80,6 +85,8 @@ import { VaultHarnessView } from './src/vault/VaultHarnessView';
 import { DriveConnectionsSheet } from './src/views/DriveConnectionsSheet';
 import { RoomsSheet } from './src/views/RoomsSheet';
 import { AssistantSheet } from './src/views/AssistantSheet';
+import { WelcomeView } from './src/views/WelcomeView';
+import { NoriSheet } from './src/views/NoriSheet';
 import { NoriCompanionLauncher } from './src/views/NoriCompanionLauncher';
 import { BillingSheet } from './src/views/BillingSheet';
 import {
@@ -109,10 +116,21 @@ import {
   type NotificationCapabilityState,
 } from './src/notifications/adapter.js';
 import { defaultScheduleCoordinator } from './src/notifications/coordinator.js';
+import {
+  clearWidget,
+  getSystemBars,
+  onLaunchAction,
+  type LaunchAction,
+} from './src/native/deviceFeatures.js';
+import { ringOnThisPhone, syncPhoneAlarms } from './src/notifications/alarms.js';
 import { isCorePreview, mobileOperatorUserIds } from './src/config/runtime.js';
 
+function deviceTimezone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+}
+
 export default function App() {
-  const [themeMode, setThemeMode] = useState<ThemeMode>('light');
+  const { themeMode, toggleTheme } = useThemeMode();
   const [textScale, setTextScale] = useState<number>(() => {
     try {
       return Math.min(2, Math.max(1, PixelRatio.getFontScale()));
@@ -189,6 +207,17 @@ export default function App() {
   /** null = Settings hub; set when a focused group screen is open (Phase 71). */
   const [settingsGroup, setSettingsGroup] = useState<MobileSettingsGroupId | null>(null);
   const [refreshTrigger, setRefreshTrigger] = useState<number>(0);
+  const [systemBars, setSystemBars] = useState(getSystemBars);
+  useEffect(() => {
+    // Rotation and split screen change the bars, and they are unknown until the first layout.
+    const read = () => setSystemBars(getSystemBars());
+    const firstLayout = setTimeout(read, 0);
+    const subscription = Dimensions.addEventListener('change', read);
+    return () => {
+      clearTimeout(firstLayout);
+      subscription.remove();
+    };
+  }, []);
   const [notificationCapability, setNotificationCapability] =
     useState<NotificationCapabilityState | null>(null);
   const [notificationPrivacyMode, setNotificationPrivacyMode] =
@@ -220,6 +249,7 @@ export default function App() {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(
     defaultAuthAdapter.isAuthenticated()
   );
+  const [isSessionChecked, setIsSessionChecked] = useState(false);
   const [accountNamespaceKey, setAccountNamespaceKey] = useState('');
   const [pendingProtectedDest, setPendingProtectedDest] = useState<string | null>(null);
 
@@ -419,6 +449,74 @@ export default function App() {
     };
   }, [syncEngine]);
 
+  // Read through a ref so a message sent after an account switch uses the new account only.
+  const noriSession = useRef({ syncEngine, apiClient, workspaceId: userNamespace?.workspaceId });
+  noriSession.current = { syncEngine, apiClient, workspaceId: userNamespace?.workspaceId };
+  const [nori] = useState(
+    () =>
+      new NoriConversation({
+        timezone: deviceTimezone,
+        workspace: async () => {
+          const { syncEngine: engine, apiClient: client, workspaceId } = noriSession.current;
+          if (!engine || !client || !workspaceId) throw new Error('Sign in to save this.');
+          return {
+            engine,
+            expenses: client,
+            query: client,
+            reminders: client,
+            onAlarmsChanged: () =>
+              ringOnThisPhone(
+                client,
+                workspaceId,
+                (id) => engine.getItemTitle(id)
+              ),
+            workspaceId,
+            flush: () => engine.syncNow(),
+          };
+        },
+      })
+  );
+  useEffect(() => {
+    if (!syncEngine) return undefined;
+    let pending: ReturnType<typeof setTimeout> | null = null;
+    // One sync or one Nori message can write many records; redraw once they settle.
+    let wasInterrupted = false;
+    const unsubscribe = syncEngine.onEvent((event) => {
+      if (event.type === 'error') wasInterrupted = true;
+      if (event.type === 'sync_completed' && wasInterrupted) {
+        // Only after a failure: setting an alarm syncs too, so doing it every time would loop.
+        wasInterrupted = false;
+        void nori.refreshAlarms();
+      }
+      const changed =
+        event.type === 'local_mutation_committed' ||
+        (event.type === 'sync_completed' && event.changesCount > 0);
+      if (!changed) return;
+      if (pending) clearTimeout(pending);
+      pending = setTimeout(() => setRefreshTrigger((count) => count + 1), 300);
+    });
+    return () => {
+      if (pending) clearTimeout(pending);
+      unsubscribe();
+    };
+  }, [syncEngine, nori]);
+  // The widget can start the app before sign-in is restored, so its request waits here.
+  const [launchAction, setLaunchAction] = useState<LaunchAction | null>(null);
+  useEffect(() => onLaunchAction(setLaunchAction), []);
+  useEffect(() => {
+    if (!launchAction || !isAuthenticated || !syncEngine || !apiClient) return;
+    setActiveModal('nori');
+    if (launchAction === 'write') setLaunchAction(null);
+  }, [launchAction, isAuthenticated, syncEngine, apiClient]);
+  useEffect(() => {
+    if (!isAuthenticated) clearWidget();
+  }, [isAuthenticated]);
+  // A conversation belongs to one account and workspace.
+  useEffect(
+    () => () => nori.reset(),
+    [nori, userNamespace?.userId, userNamespace?.workspaceId]
+  );
+
   const loadDiagnostics = async () => {
     if (!syncEngine || !userNamespace) return;
     const gen = sessionGenRef.current;
@@ -589,14 +687,12 @@ export default function App() {
         void registerDeviceAsync(client);
         setupPushTokenRotationListener(client);
 
-        void client
-          .listReminderInstances(currentUser.workspaceId)
-          .then((res) => {
-            if (res?.data) {
-              void defaultScheduleCoordinator.reconcileInstances(client, res.data);
-            }
-          })
-          .catch(() => {});
+        // Offline is fine here: alarms already on the phone keep ringing.
+        void syncPhoneAlarms(
+          client,
+          currentUser.workspaceId,
+          (id) => engine.getItemTitle(id)
+        ).catch(() => {});
       } catch (err) {
         if (generation === storageGenerationRef.current) {
           const raw = err instanceof Error ? err.message : String(err);
@@ -702,14 +798,12 @@ export default function App() {
     const appStateSubscription = AppState.addEventListener('change', (nextState) => {
       // Reconcile reminders and local alerts upon resume
       if (nextState === 'active' && apiClient && userNamespace?.workspaceId) {
-        void apiClient
-          .listReminderInstances(userNamespace.workspaceId)
-          .then((res) => {
-            if (res?.data) {
-              void defaultScheduleCoordinator.reconcileInstances(apiClient, res.data);
-            }
-          })
-          .catch(() => {});
+        void syncPhoneAlarms(
+          apiClient,
+          userNamespace.workspaceId,
+          async (id) => (await syncEngine?.getItemTitle(id)) ?? null
+        ).catch(() => {});
+        void nori.refreshAlarms();
       }
     });
     return () => {
@@ -802,11 +896,14 @@ export default function App() {
     };
 
     // Restore persistent session from OS-backed secure storage
-    void defaultAuthAdapter.restoreSession().then((restored) => {
-      if (restored) {
-        setIsAuthenticated(true);
-      }
-    });
+    void defaultAuthAdapter
+      .restoreSession()
+      .then((restored) => {
+        if (restored) {
+          setIsAuthenticated(true);
+        }
+      })
+      .finally(() => setIsSessionChecked(true));
 
     // Cold-start link
     Linking.getInitialURL().then((url) => {
@@ -902,25 +999,68 @@ export default function App() {
       case 'today':
         return {
           title: 'Today',
-          subtitle: `${new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'short', day: 'numeric' }).format(new Date())} • Overview`,
+          subtitle: `${new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'short', day: 'numeric' }).format(new Date())}`,
         };
       case 'plan':
-        return { title: 'Plan', subtitle: 'Tasks, Routines, and Calendar' };
+        return { title: 'Plan', subtitle: undefined };
       case 'library':
-        return { title: 'Library', subtitle: 'Workspace folders and files' };
+        return { title: 'Library', subtitle: undefined };
       case 'journal':
-        return { title: 'Journal', subtitle: 'Private thoughts and reflection' };
+        return { title: 'Journal', subtitle: undefined };
+    }
+  };
+
+  const openNoriRecord = (kind: CaptureAnswerKind, id: string) => {
+    setActiveModal('none');
+    switch (kind) {
+      case 'task':
+        setCurrentTab('plan');
+        setPlanSubView('tasks');
+        setTargetTaskId(id);
+        break;
+      case 'event':
+        setCurrentTab('plan');
+        setPlanSubView('calendar');
+        break;
+      case 'routine':
+        setCurrentTab('plan');
+        setPlanSubView('routines');
+        break;
+      case 'expense':
+        setActiveModal('expenses');
+        break;
+      case 'journal':
+        setCurrentTab('journal');
+        setTargetJournalEntryId(id);
+        break;
+      case 'folder':
+        setCurrentTab('library');
+        setTargetFolderId(id);
+        break;
+      default:
+        setCurrentTab('library');
+        setTargetLibraryItemId(id);
     }
   };
 
   const headerInfo = getHeaderInfo();
+  // The organizer only appears over a real, opened account; it never shows sample records.
+  const isSpaceReady = Boolean(
+    isAuthenticated && repository && syncEngine && userNamespace?.workspaceId
+  );
 
-  // Single inset policy: androidStatusBarTopPad (density-portable 48dp floor when
-  // StatusBar under-reports on edge-to-edge). Optional measuredTopInset reserved for
-  // a future linked safe-area provider — current Dev Client APK does not ship it.
-  const topPad = Platform.OS === 'android' ? androidStatusBarTopPad() : 0;
+  const topPad = Platform.OS === 'android' ? androidStatusBarTopPad(systemBars?.top) : 0;
+  const overlay = [
+    StyleSheet.absoluteFill,
+    {
+      backgroundColor: palette.background,
+      paddingTop: topPad,
+      paddingBottom: systemBars?.bottom ?? 0,
+    },
+  ];
 
   return (
+    <IconInk.Provider value={palette.text.primary}>
     <View style={[styles.container, { backgroundColor: palette.background }]}>
       <StatusBar
         barStyle={themeMode === 'light' ? 'dark-content' : 'light-content'}
@@ -934,6 +1074,7 @@ export default function App() {
         }}
       >
         {/* Main Top Header */}
+        {isSpaceReady && (
         <MobileHeader
           title={headerInfo.title}
           subtitle={headerInfo.subtitle}
@@ -941,9 +1082,6 @@ export default function App() {
           onOpenSearch={() => {
             setActiveModal('search');
             setTourPendingEvidence({ type: 'target_activated', targetId: 'shell.search' });
-          }}
-          onOpenAssistant={() => {
-            setActiveModal('assistant');
           }}
           onOpenCreate={() => {
             setActiveModal('create');
@@ -955,12 +1093,9 @@ export default function App() {
               });
             }
           }}
-          onOpenAllFeatures={() => {
-            setActiveModal('all-features');
-            setTourPendingEvidence({ type: 'target_activated', targetId: 'shell.all-features' });
-          }}
           onOpenSettings={openSettingsHub}
         />
+        )}
 
         {/* Main Content Area */}
         {isCorePreview && (
@@ -972,13 +1107,21 @@ export default function App() {
             The server may take a minute to wake up. Use sample content.
           </Text>
         )}
-        {storageMessage && (
+        {isSpaceReady && storageMessage && (
           <Text accessibilityRole="alert" style={{ color: palette.status.danger, padding: 16 }}>
             {storageMessage}
           </Text>
         )}
         <View style={styles.contentArea}>
-          {currentTab === 'today' && (
+          {!isSpaceReady && (
+            <WelcomeView
+              themeMode={themeMode}
+              state={isAuthenticated ? 'preparing' : isSessionChecked ? 'signed_out' : 'checking'}
+              message={storageMessage}
+              onOpenAccount={() => setActiveModal('account')}
+            />
+          )}
+          {isSpaceReady && currentTab === 'today' && (
             <TodayView
               themeMode={themeMode}
               onNavigateToPlan={() => setCurrentTab('plan')}
@@ -987,6 +1130,7 @@ export default function App() {
                 setCurrentTab('library');
               }}
               onOpenCreate={() => setActiveModal('create')}
+              onOpenNori={setLaunchAction}
               onTriggerOnboarding={() => setActiveModal('onboarding')}
               repository={repository ?? undefined}
               syncEngine={syncEngine ?? undefined}
@@ -998,11 +1142,12 @@ export default function App() {
             />
           )}
 
-          {currentTab === 'plan' && (
+          {isSpaceReady && currentTab === 'plan' && (
             <PlanView
               onCaptureTourEvidence={captureTourEvidence}
               onGetPracticeCreationId={getPracticeCreationId}
               themeMode={themeMode}
+              userTimezone={deviceTimezone()}
               initialSubView={planSubView}
               onSubViewChange={setPlanSubView}
               repository={repository ?? undefined}
@@ -1015,7 +1160,7 @@ export default function App() {
             />
           )}
 
-          {currentTab === 'library' && (
+          {isSpaceReady && currentTab === 'library' && (
             <LibraryView
               onCaptureTourEvidence={captureTourEvidence}
               onGetPracticeCreationId={getPracticeCreationId}
@@ -1039,7 +1184,7 @@ export default function App() {
             />
           )}
 
-          {currentTab === 'journal' && (
+          {isSpaceReady && currentTab === 'journal' && (
             <JournalView
               onCaptureTourEvidence={captureTourEvidence}
               onGetPracticeCreationId={getPracticeCreationId}
@@ -1064,15 +1209,37 @@ export default function App() {
         </View>
 
         {/* Bottom Organizer Navigation Bar */}
+        {isSpaceReady && (
         <MobileNavigationBar
           currentTab={currentTab}
+          bottomInset={systemBars?.bottom}
           onSelectTab={(tab) => {
             setCurrentTab(tab);
             setTourPendingEvidence({ type: 'target_activated', targetId: `shell.nav.${tab}` });
           }}
           themeMode={themeMode}
           visibleTabs={visiblePrimaryTabs}
+          onPressNori={() =>
+            setActiveModal(isAuthenticated && syncEngine && apiClient ? 'nori' : 'account')
+          }
         />
+        )}
+
+        {activeModal === 'nori' ? (
+          <View
+            style={[overlay, { zIndex: 102 }]}
+          >
+            <NoriSheet
+              conversation={nori}
+              themeMode={themeMode}
+              timezone={deviceTimezone()}
+              onClose={() => setActiveModal('none')}
+              onOpenRecord={openNoriRecord}
+              startListening={launchAction === 'talk'}
+              onListeningStarted={() => setLaunchAction(null)}
+            />
+          </View>
+        ) : null}
 
         {/* Phase 96 Nori companion launcher — floating corner launcher */}
         {isOperator && apiClient && userNamespace?.workspaceId && activeModal === 'none' ? (
@@ -1165,13 +1332,7 @@ export default function App() {
         )}
         {activeModal === 'settings' && (
           <View
-            style={[
-              StyleSheet.absoluteFill,
-              {
-                backgroundColor: palette.background,
-                zIndex: 100,
-              },
-            ]}
+            style={[overlay, { zIndex: 100 }]}
           >
             {settingsGroup === null ? (
               <SettingsHubView
@@ -1187,7 +1348,7 @@ export default function App() {
                 themeMode={themeMode}
                 group={settingsGroup}
                 onBackToHub={() => setSettingsGroup(null)}
-                onToggleTheme={() => setThemeMode((m) => (m === 'light' ? 'dark' : 'light'))}
+                onToggleTheme={toggleTheme}
                 textScale={textScale}
                 onChangeTextScale={setTextScale}
                 isAuthenticated={isAuthenticated}
@@ -1268,7 +1429,13 @@ export default function App() {
                   const cap = await getNotificationCapabilityAsync();
                   setNotificationCapability(cap);
                 }}
-                onOpenAllFeatures={() => setActiveModal('all-features')}
+                onOpenAllFeatures={() => {
+                  setActiveModal('all-features');
+                  setTourPendingEvidence({
+                    type: 'target_activated',
+                    targetId: 'shell.all-features',
+                  });
+                }}
                 onOpenGallery={isOperator ? () => setActiveModal('gallery') : undefined}
                 onOpenOnboarding={() => setActiveModal('onboarding-replay')}
                 onOpenHelpCatalog={() => setActiveModal('help-catalog')}
@@ -1323,7 +1490,7 @@ export default function App() {
 
         {activeModal === 'all-features' ? (
           <View
-            style={[StyleSheet.absoluteFill, { backgroundColor: palette.background, zIndex: 101 }]}
+            style={[overlay, { zIndex: 101 }]}
           >
             <AllFeaturesSheet
               themeMode={themeMode}
@@ -1374,7 +1541,7 @@ export default function App() {
         {/* Phase 57 provisional billing — operator-gated */}
         {activeModal === 'billing' && isOperator && apiClient && userNamespace?.workspaceId ? (
           <View
-            style={[StyleSheet.absoluteFill, { backgroundColor: palette.background, zIndex: 102 }]}
+            style={[overlay, { zIndex: 102 }]}
           >
             <BillingSheet
               themeMode={themeMode}
@@ -1385,10 +1552,10 @@ export default function App() {
           </View>
         ) : null}
 
-        {/* Assistant Entry Point — Truthfully gated under DEF-V2-008 */}
-        {activeModal === 'assistant' ? (
+        {/* Provider-backed assistant preview: operators only, gated under DEF-V2-008 */}
+        {activeModal === 'assistant' && isOperator ? (
           <View
-            style={[StyleSheet.absoluteFill, { backgroundColor: palette.background, zIndex: 102 }]}
+            style={[overlay, { zIndex: 102 }]}
           >
             <AssistantSheet
               themeMode={themeMode}
@@ -1409,7 +1576,7 @@ export default function App() {
         {/* Phase 51 provisional shared rooms — operator-gated */}
         {activeModal === 'rooms' && isOperator && apiClient && userNamespace?.workspaceId ? (
           <View
-            style={[StyleSheet.absoluteFill, { backgroundColor: palette.background, zIndex: 102 }]}
+            style={[overlay, { zIndex: 102 }]}
           >
             <RoomsSheet
               themeMode={themeMode}
@@ -1427,7 +1594,7 @@ export default function App() {
         apiClient &&
         userNamespace?.workspaceId ? (
           <View
-            style={[StyleSheet.absoluteFill, { backgroundColor: palette.background, zIndex: 102 }]}
+            style={[overlay, { zIndex: 102 }]}
           >
             <DriveConnectionsSheet
               themeMode={themeMode}
@@ -1447,10 +1614,7 @@ export default function App() {
           __DEV__ &&
           activeModal === 'vault-harness' && (
             <View
-              style={[
-                StyleSheet.absoluteFill,
-                { backgroundColor: palette.background, zIndex: 102 },
-              ]}
+              style={[overlay, { zIndex: 102 }]}
             >
               <VaultHarnessView
                 themeMode={themeMode}
@@ -1465,11 +1629,11 @@ export default function App() {
         {/* Component Gallery Modal — operator-gated (Phase 66) */}
         {activeModal === 'gallery' && isOperator && (
           <View
-            style={[StyleSheet.absoluteFill, { backgroundColor: palette.background, zIndex: 101 }]}
+            style={[overlay, { zIndex: 101 }]}
           >
             <ComponentGalleryView
               themeMode={themeMode}
-              onToggleTheme={() => setThemeMode((m) => (m === 'light' ? 'dark' : 'light'))}
+              onToggleTheme={toggleTheme}
               onClose={returnToSettingsFromNested}
             />
           </View>
@@ -1478,7 +1642,7 @@ export default function App() {
         {/* Expenses Modal (Phase 40 Opt-In) */}
         {activeModal === 'expenses' && (
           <View
-            style={[StyleSheet.absoluteFill, { backgroundColor: palette.background, zIndex: 102 }]}
+            style={[overlay, { zIndex: 102 }]}
           >
             <ExpensesView
               themeMode={themeMode}
@@ -1493,7 +1657,7 @@ export default function App() {
         {/* Custom Sections Modal (Phase 43) */}
         {activeModal === 'custom-sections' && (
           <View
-            style={[StyleSheet.absoluteFill, { backgroundColor: palette.background, zIndex: 103 }]}
+            style={[overlay, { zIndex: 103 }]}
           >
             <CustomSectionsView
               themeMode={themeMode}
@@ -1506,10 +1670,7 @@ export default function App() {
 
         {activeModal === 'help-catalog' ? (
           <View
-            style={[
-              StyleSheet.absoluteFillObject,
-              { backgroundColor: palette.background, zIndex: 120 },
-            ]}
+            style={[overlay, { zIndex: 120 }]}
             testID="help-catalog-sheet"
           >
             <HelpCatalogView
@@ -1563,10 +1724,7 @@ export default function App() {
 
         {activeModal === 'support-feedback' ? (
           <View
-            style={[
-              StyleSheet.absoluteFillObject,
-              { backgroundColor: palette.background, zIndex: 120 },
-            ]}
+            style={[overlay, { zIndex: 120 }]}
             testID="support-feedback-container"
           >
             <SupportFeedbackView
@@ -1874,6 +2032,7 @@ export default function App() {
         />
       </View>
     </View>
+    </IconInk.Provider>
   );
 }
 

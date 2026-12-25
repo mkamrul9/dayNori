@@ -4,6 +4,7 @@ import TestRenderer, { act, type ReactTestRenderer } from './test-render.js';
 import App from '../App.js';
 import { MobileAuthAdapter, defaultAuthAdapter } from './auth/authAdapter.js';
 import { TodayView } from './views/TodayView.js';
+import { WelcomeView } from './views/WelcomeView.js';
 import { PlanView } from './views/PlanView.js';
 import { LibraryView, SAMPLE_MOBILE_FOLDERS, SAMPLE_MOBILE_ITEMS } from './views/LibraryView.js';
 import { JournalView } from './views/JournalView.js';
@@ -104,69 +105,56 @@ describe('Android Navigation Shell & Contracts (Phase 06)', () => {
   });
 
   describe('Mounted Destinations & Interaction Tests', () => {
-    it('mounts TodayView, renders tasks/routines, and handles interactive empty state toggle', () => {
-      let navigatedToPlan = false;
-      let navigatedToJournal = false;
-      let openedCreate = false;
-
+    it('mounts TodayView with Nori first, a plain empty state, and no developer controls', () => {
+      const opened: string[] = [];
       let renderer: ReactTestRenderer;
       act(() => {
         renderer = TestRenderer.create(
           React.createElement(TodayView, {
             themeMode: 'light',
-            onNavigateToPlan: () => {
-              navigatedToPlan = true;
-            },
-            onNavigateToJournal: () => {
-              navigatedToJournal = true;
-            },
-            onOpenCreate: () => {
-              openedCreate = true;
+            initialTasks: [],
+            onNavigateToPlan: () => opened.push('plan'),
+            onNavigateToJournal: () => opened.push('journal'),
+            onOpenCreate: () => opened.push('create'),
+            onOpenNori: (mode) => opened.push(`nori ${mode}`),
+          })
+        );
+      });
+      const root = renderer!.root;
+      const press = (testID: string) =>
+        act(() => {
+          root.findByProps({ testID }).props.onPress();
+        });
+
+      expect(root.findByProps({ testID: 'today-empty-state' })).toBeDefined();
+      expect(root.findAllByProps({ testID: 'state-btn-empty' })).toHaveLength(0);
+
+      press('today-tell-nori');
+      press('today-talk-to-nori');
+      act(() => {
+        root.findByProps({ accessibilityLabel: 'Write reflection in Journal' }).props.onPress();
+      });
+      expect(opened).toEqual(['nori write', 'nori talk', 'journal']);
+    });
+
+    it('offers sign-in to a signed-out person instead of sample records', () => {
+      let opened = 0;
+      let renderer: ReactTestRenderer;
+      act(() => {
+        renderer = TestRenderer.create(
+          React.createElement(WelcomeView, {
+            themeMode: 'light',
+            state: 'signed_out',
+            onOpenAccount: () => {
+              opened += 1;
             },
           })
         );
       });
-
-      const root = renderer!.root;
-      expect(root).toBeDefined();
-
-      // Find interactive toggle button for empty state and trigger press
-      const toggleBtn = root.findByProps({ testID: 'state-btn-empty' });
-      expect(toggleBtn).toBeDefined();
-
       act(() => {
-        toggleBtn.props.onPress();
+        renderer!.root.findByProps({ testID: 'welcome-sign-in' }).props.onPress();
       });
-
-      // Verify empty state is now mounted
-      const emptyState = renderer!.root.findByProps({ testID: 'today-empty-state' });
-      expect(emptyState).toBeDefined();
-
-      // Trigger create callback from empty state
-      act(() => {
-        renderer!.root.findByProps({ accessibilityLabel: 'Create task' }).props.onPress();
-      });
-      expect(openedCreate).toBe(true);
-
-      // Switch back to normal state to access navigation buttons
-      act(() => {
-        renderer!.root.findByProps({ testID: 'state-btn-normal' }).props.onPress();
-      });
-
-      // Trigger navigation callbacks through mounted tree props
-      act(() => {
-        renderer!.root
-          .findByProps({ accessibilityLabel: 'View full schedule in Plan' })
-          .props.onPress();
-      });
-      expect(navigatedToPlan).toBe(true);
-
-      act(() => {
-        renderer!.root
-          .findByProps({ accessibilityLabel: 'Write reflection in Journal' })
-          .props.onPress();
-      });
-      expect(navigatedToJournal).toBe(true);
+      expect(opened).toBe(1);
     });
 
     it('mounts PlanView and interactively switches between Tasks, Routines, and Calendar sub-views', () => {
@@ -476,23 +464,24 @@ describe('Android Navigation Shell & Contracts (Phase 06)', () => {
       const enqueuedMutations: Array<{ command: string; payload: Record<string, unknown> }> = [];
       const listeners: Array<() => void> = [];
 
+      const diagnostics = {
+        workspaceId: 'ws-mob-test',
+        userId: 'user-mob-test',
+        deviceId: 'dev-1',
+        isLeader: true,
+        networkStatus: 'online' as const,
+        cloudSyncStatus: 'synced' as string,
+        queueLength: 0,
+        inFlightCount: 0,
+        failedCount: 0,
+        lastSyncedAt: null,
+        lastSyncSequence: 0,
+        accessEpoch: null,
+        consecutiveFailures: 0,
+        activeConflictsCount: 0,
+      };
       const mockSyncEngine = {
-        getDiagnostics: () => ({
-          workspaceId: 'ws-mob-test',
-          userId: 'user-mob-test',
-          deviceId: 'dev-1',
-          isLeader: true,
-          networkStatus: 'online' as const,
-          cloudSyncStatus: 'synced' as const,
-          queueLength: 0,
-          inFlightCount: 0,
-          failedCount: 0,
-          lastSyncedAt: null,
-          lastSyncSequence: 0,
-          accessEpoch: null,
-          consecutiveFailures: 0,
-          activeConflictsCount: 0,
-        }),
+        getDiagnostics: () => diagnostics,
         onEvent: (cb: () => void) => {
           listeners.push(cb);
           return () => {};
@@ -516,9 +505,7 @@ describe('Android Navigation Shell & Contracts (Phase 06)', () => {
         );
       });
 
-      // Verify status bar renders device/sync summary (LibraryView may still use legacy copy)
-      const statusBar = renderer.root.findByProps({ accessibilityRole: 'summary' });
-      expect(String(statusBar.props.accessibilityLabel)).toMatch(/Status:/);
+      expect(renderer.root.findAllByProps({ testID: 'library-status-notice' })).toHaveLength(0);
 
       // Click move down button for first folder (Software)
       const moveDownBtn = renderer.root.findByProps({ accessibilityLabel: 'Move Software down' });
@@ -529,6 +516,11 @@ describe('Android Navigation Shell & Contracts (Phase 06)', () => {
       // Verify reorderFolder was enqueued to sync engine
       expect(enqueuedMutations.length).toBeGreaterThan(0);
       expect(enqueuedMutations[0]?.command).toBe('reorderFolder');
+
+      diagnostics.cloudSyncStatus = 'error';
+      await act(async () => listeners.forEach((notify) => notify()));
+      const notice = renderer.root.findAllByProps({ testID: 'library-status-notice' })[0];
+      expect(notice?.props.children).toBe('Not synced yet. Changes are saved on this phone.');
     });
 
     it('mounts JournalView with protection gate when unauthenticated and unlocks on login', () => {
@@ -674,14 +666,6 @@ describe('Android Navigation Shell & Contracts (Phase 06)', () => {
         prevDayBtn.props.onPress();
       });
 
-      const nextDayBtn = renderer!.root.findByProps({
-        accessibilityLabel: 'Next day',
-      });
-      expect(nextDayBtn).toBeDefined();
-      act(() => {
-        nextDayBtn.props.onPress();
-      });
-
       const todayBtn = renderer!.root.findByProps({
         accessibilityLabel: 'Jump to today',
       });
@@ -689,6 +673,19 @@ describe('Android Navigation Shell & Contracts (Phase 06)', () => {
       act(() => {
         todayBtn.props.onPress();
       });
+
+      const isAway = () =>
+        renderer!.root.findAllByProps({ accessibilityLabel: 'Jump to today' }).length > 0;
+      expect(isAway()).toBe(false);
+
+      const nextDayBtn = renderer!.root.findByProps({
+        accessibilityLabel: 'Next day',
+      });
+      expect(nextDayBtn).toBeDefined();
+      act(() => {
+        nextDayBtn.props.onPress();
+      });
+      expect(isAway()).toBe(true);
 
       // Toggle privacy snippets
       const snippetToggle = renderer!.root.findByProps({

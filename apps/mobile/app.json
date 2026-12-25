@@ -11,10 +11,10 @@
     "splash": {
       "image": "./assets/brand/splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#F7F7FF",
+      "backgroundColor": "#F7F9FC",
       "dark": {
         "image": "./assets/brand/splash-inverse.png",
-        "backgroundColor": "#0E1024"
+        "backgroundColor": "#0E141D"
       }
     },
     "ios": {
@@ -51,7 +51,7 @@
       [
         "expo-notifications",
         {
-          "color": "#623DE8",
+          "color": "#1D5BD0",
           "icon": "./assets/brand/notification-icon.png",
           "sounds": [],
           "mode": "production"
@@ -76,7 +76,7 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/brand/adaptive-foreground.png",
         "monochromeImage": "./assets/brand/adaptive-monochrome.png",
-        "backgroundColor": "#623DE8"
+        "backgroundColor": "#1D5BD0"
       },
       "package": "com.daynori.app",
       "versionCode": 1,

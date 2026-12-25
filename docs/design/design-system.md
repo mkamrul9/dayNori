@@ -1,10 +1,10 @@
 # Design system direction
 
-Status: the Warm notebook direction below is historical. The owner replaced it on 2026-11-18 and requested a more expressive violet-and-coral revision in [ADR 0131](../decisions/0131-cool-slate-indigo-visual-refresh.md). Current values live in `packages/design-tokens/src/index.ts`; the Phase 67 prototypes remain useful historical evidence.
+Status: the Warm notebook direction below is historical, and so is the violet-and-coral palette of [ADR 0131](../decisions/0131-cool-slate-indigo-visual-refresh.md). The owner asked for new colours and a calmer interface on 2026-12-25 ([ADR 0132](../decisions/0132-nori-capture-alarms-voice-widget-and-daylight-identity.md)). Current values live in `packages/design-tokens/src/index.ts`; the Phase 67 prototypes remain useful historical evidence.
 
-## Current direction (Phase 131, revised)
+## Current direction: Daylight (Phase 132)
 
-Light: cool lilac background `#F7F7FF`, white surfaces, ink text `#1C2142`, violet action `#623DE8`, and coral `#B93865` as a secondary action accent. Dark: midnight background `#0E1024`, violet-tinted surfaces, light text `#F7F5FF`, lavender action `#B8A3FF`, and soft coral `#FF9DBB`. The brand mark uses brighter decorative coral `#FF799D`. Use subtle ambient color behind content and a violet-to-coral gradient only on prominent actions and selected navigation. Respect reduced motion and keep focus/contrast requirements intact. The old palette values below document the superseded decision and must not be used for new UI.
+Light: near-white background `#F7F9FC`, white surfaces, ink text `#16202E`, sky-blue action `#1D5BD0`. Dark: night background `#0E141D`, slate surfaces, light text `#F2F6FB`, light-blue action `#8DB8FF`, and sun yellow `#FFD166`. The mark uses sun yellow `#FFB81C`; it is decoration only, and `#8F5B00` replaces it where the accent carries text. Green means done, red means danger. Each screen has one main action, plain sentence-case headings, and no decorative gradients. Respect reduced motion and keep focus/contrast requirements intact. The old palette values below document superseded decisions and must not be used for new UI.
 
 ## Visual character
 

@@ -50,7 +50,7 @@ describe('Phase 70 — mobile/PWA layout and Settings groups', () => {
     );
     expect(header).not.toMatch(/overflowX:\s*['"]auto['"]/);
     expect(header).toContain('global-create-btn');
-    expect(header).toContain('global-settings-btn');
+    expect(header).toContain('global-search-btn');
     expect(header).toContain('Create');
   });
 

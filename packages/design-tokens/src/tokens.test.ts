@@ -14,17 +14,17 @@ import {
 
 describe('Design Tokens & Contrast Verification', () => {
   it('defines light theme color values with valid hex strings', () => {
-    expect(colors.light.background).toBe('#F7F7FF');
-    expect(colors.light.action.primary).toBe('#623DE8');
-    expect(colors.light.text.primary).toBe('#1C2142');
-    expect(colors.light.accent.warm).toBe('#B93865');
+    expect(colors.light.background).toBe('#F7F9FC');
+    expect(colors.light.action.primary).toBe('#1D5BD0');
+    expect(colors.light.text.primary).toBe('#16202E');
+    expect(colors.light.accent.warm).toBe('#8F5B00');
   });
 
   it('defines dark theme color values with valid hex strings', () => {
-    expect(colors.dark.background).toBe('#0E1024');
-    expect(colors.dark.action.primary).toBe('#B8A3FF');
-    expect(colors.dark.text.primary).toBe('#F7F5FF');
-    expect(colors.dark.accent.warm).toBe('#FF9DBB');
+    expect(colors.dark.background).toBe('#0E141D');
+    expect(colors.dark.action.primary).toBe('#8DB8FF');
+    expect(colors.dark.text.primary).toBe('#F2F6FB');
+    expect(colors.dark.accent.warm).toBe('#FFD166');
   });
 
   it('provides shared layout spacing, radii, and touch target scales', () => {
@@ -37,7 +37,7 @@ describe('Design Tokens & Contrast Verification', () => {
   });
 
   it('keeps muted text ≥4.5:1 on the current light background', () => {
-    expect(colors.light.text.muted).toBe('#626B87');
+    expect(colors.light.text.muted).toBe('#5A687B');
     expect(
       getContrastRatio(colors.light.text.muted, colors.light.background)
     ).toBeGreaterThanOrEqual(4.5);

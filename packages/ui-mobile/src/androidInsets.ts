@@ -2,26 +2,25 @@
  * Lightweight Android inset / keyboard adapter (no extra native module required).
  *
  * Inset unit contract:
- * - Values are React Native layout pixels (density-scaled), suitable for View padding.
+ * - Values are density-independent (dp), the unit React Native uses for View padding.
  * - Do not mix adb physical tap coordinates into this helper; on standard AVDs,
  *   uiautomator bounds already match RN layout space for `input tap`.
  *
  * Top clearance policy:
  * 1. Prefer an explicitly measured top inset when a platform provider supplies one
  *    (e.g. react-native-safe-area-context once linked into the Dev Client APK).
- * 2. Otherwise use max(StatusBar.currentHeight, ceil(48dp × PixelRatio)).
- *    Edge-to-edge Android 15+ often under-reports StatusBar.currentHeight while the
- *    system statusBars window still intercepts taps; 48dp is the Material status-bar
- *    touch target, density-portable across AVDs/devices (not a hard-coded 128/160px
- *    single-AVD floor).
+ * 2. Otherwise use max(StatusBar.currentHeight, 48dp). Edge-to-edge Android 15+ often
+ *    under-reports StatusBar.currentHeight. View padding is already in dp, so this is never
+ *    multiplied by the pixel ratio.
  */
 import {
   Keyboard,
-  PixelRatio,
   Platform,
   StatusBar,
   type EmitterSubscription,
 } from 'react-native';
+
+const FALLBACK_STATUS_BAR_DP = 48;
 
 export interface AndroidInsetsSnapshot {
   statusBarHeight: number;
@@ -53,10 +52,7 @@ export function androidStatusBarTopPad(measuredTopInset?: number): number {
     return Math.ceil(measuredTopInset);
   }
   const reported = Math.max(0, StatusBar.currentHeight ?? 0);
-  const density =
-    typeof PixelRatio?.get === 'function' ? Math.min(3.5, Math.max(1, PixelRatio.get())) : 1;
-  const materialStatusBarPx = Math.ceil(48 * density);
-  return Math.max(reported, materialStatusBarPx);
+  return Math.max(reported, FALLBACK_STATUS_BAR_DP);
 }
 
 /**
@@ -91,4 +87,19 @@ export function keyboardAvoidingBehavior(): 'padding' | 'height' | undefined {
   if (Platform.OS === 'ios') return 'padding';
   if (Platform.OS === 'android') return 'padding';
   return undefined;
+}
+
+/**
+ * Space a sheet still has to leave for the keyboard. Some Android versions shrink a modal's
+ * window when the keyboard opens and some lay it over the window, so only the part of the
+ * keyboard that the window has not already given up is added.
+ */
+export function remainingKeyboardPadding(
+  keyboardHeight: number,
+  restingHeight: number,
+  currentHeight: number
+): number {
+  if (keyboardHeight <= 0) return 0;
+  const givenUp = Math.max(0, restingHeight - currentHeight);
+  return Math.max(0, keyboardHeight - givenUp);
 }

@@ -9,6 +9,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { colors, radii, spacing, touchTargets, type ThemeMode } from '@daynori/design-tokens';
+import { IconInk } from './Icon.js';
 
 export interface MobileButtonProps extends Omit<PressableProps, 'style'> {
   title?: string;
@@ -103,7 +104,7 @@ export const MobileButton: React.FC<MobileButtonProps> = ({
       {loading ? (
         <ActivityIndicator size="small" color={fg} accessibilityLabel="Loading" />
       ) : (
-        renderChildren()
+        <IconInk.Provider value={fg}>{renderChildren()}</IconInk.Provider>
       )}
     </Pressable>
   );

@@ -32,6 +32,26 @@ function buildReleaseContext(): FeatureReleaseContext {
   };
 }
 
+let operatorProbe: { session: string; answer: Promise<boolean> } | null = null;
+
+/**
+ * Every navigation surface needs this answer, so one request per signed-in session serves
+ * them all. It only decides which links show; the server checks each operator request itself.
+ */
+function probeOperator(session: string): Promise<boolean> {
+  if (operatorProbe?.session === session) return operatorProbe.answer;
+  const answer = fetch('/api/v1/operator/session', {
+    headers: { 'Cache-Control': 'no-cache' },
+  }).then((res) => res.ok);
+  const probe = { session, answer };
+  operatorProbe = probe;
+  answer.catch(() => {
+    // An unreachable server is not an answer; ask again next time.
+    if (operatorProbe === probe) operatorProbe = null;
+  });
+  return answer;
+}
+
 export function useFeatureNavigation() {
   const {
     isAuthenticated,
@@ -74,11 +94,9 @@ export function useFeatureNavigation() {
         return;
       }
       try {
-        const res = await fetch('/api/v1/operator/session', {
-          headers: { 'Cache-Control': 'no-cache' },
-        });
+        const allowed = await probeOperator(`${user?.id}:${csrfToken}`);
         if (!cancelled) {
-          setIsOperator(res.ok);
+          setIsOperator(allowed);
           setOperatorKnown(true);
         }
       } catch {

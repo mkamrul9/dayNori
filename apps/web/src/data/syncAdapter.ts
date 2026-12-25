@@ -2,6 +2,7 @@ import {
   SyncEngine,
   ApiClientSyncTransport,
   BroadcastChannelTabCoordinator,
+  SingleProcessCoordinator,
   type AccountNamespace,
   type LocalRepositoryPort,
   type SyncEngineOptions,
@@ -14,6 +15,11 @@ export interface WebSyncAdapterOptions {
   namespace: AccountNamespace;
   deviceId?: string;
   pollIntervalMs?: number;
+  /**
+   * Set when the repository lives in this tab's memory. Tab leadership must stay off then:
+   * another tab elected as leader could never see, or send, this tab's pending changes.
+   */
+  sessionOnly?: boolean;
 }
 
 let activeWebSyncEngine: SyncEngine | null = null;
@@ -54,9 +60,11 @@ export function createWebSyncEngine(options: WebSyncAdapterOptions): SyncEngine 
       : `web_node_${Math.random().toString(36).slice(2, 10)}`);
 
   const transport = new ApiClientSyncTransport(options.apiClient);
-  const coordination = new BroadcastChannelTabCoordinator({
-    channelName: `daynori_sync_${options.namespace.userId}_${options.namespace.workspaceId}`,
-  });
+  const coordination = options.sessionOnly
+    ? new SingleProcessCoordinator()
+    : new BroadcastChannelTabCoordinator({
+        channelName: `daynori_sync_${options.namespace.userId}_${options.namespace.workspaceId}`,
+      });
 
   const engineOptions: SyncEngineOptions = {
     repository: options.repository,

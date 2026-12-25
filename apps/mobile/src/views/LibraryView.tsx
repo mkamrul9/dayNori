@@ -268,6 +268,14 @@ export const SAMPLE_MOBILE_ITEMS: MobileLibraryRecord[] = [
 
 const MOBILE_ITEMS_PER_PAGE = 8;
 
+/** Tasks, events, routines and journal entries have their own screens. */
+const LIBRARY_KINDS = new Set<string>(['note', 'knowledge', 'file']);
+
+function describeUpdated(updatedAt: string): string {
+  const day = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
+  return `Updated ${day.format(new Date(updatedAt))}`;
+}
+
 export const LibraryView: React.FC<LibraryViewProps> = ({
   themeMode,
   initialFilter = 'all',
@@ -299,8 +307,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [page, setPage] = useState(1);
 
   // File & Storage States
+  const [isStorageKnown, setIsStorageKnown] = useState(false);
   const [storageUsage, setStorageUsage] = useState({
-    storedBytes: 15 * 1024 * 1024,
+    storedBytes: 0,
     reservedBytes: 0,
     maxBytes: 50 * 1024 * 1024,
   });
@@ -378,10 +387,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             archivedAt: item.isArchived ? new Date().toISOString() : null,
             trashedAt: item.deletedAt,
           });
-        } else {
+        } else if (LIBRARY_KINDS.has(item.kind)) {
           loadedItems.push({
             id: item.id,
-            title: item.name || item.title || 'Item',
+            title: item.name || item.title || 'Untitled',
             kind: item.kind as MobileLibraryRecord['kind'],
             purpose: item.purpose ?? undefined,
             folderId: item.folderId,
@@ -390,7 +399,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             isPinned: item.isPinned,
             isArchived: item.isArchived,
             tags: item.tags,
-            metadata: `${item.kind.toUpperCase()} • rev ${item.serverRevision}`,
+            metadata: item.updatedAt ? describeUpdated(item.updatedAt) : undefined,
             archivedAt: item.isArchived ? new Date().toISOString() : null,
             trashedAt: item.deletedAt,
           });
@@ -587,6 +596,29 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       isCancelled = true;
     };
   }, [apiClient, workspaceId]);
+
+  useEffect(() => {
+    if (!apiClient || !workspaceId || activeFilter !== 'files') return;
+    let isCancelled = false;
+    apiClient
+      .getWorkspaceStorageQuota(workspaceId)
+      .then(({ data }) => {
+        if (isCancelled) return;
+        setStorageUsage({
+          storedBytes: data.storedBytes,
+          reservedBytes: data.reservedBytes,
+          maxBytes: data.maxStorageBytes,
+        });
+        setIsStorageKnown(true);
+      })
+      .catch((err: unknown) => {
+        // Without an answer the bar stays hidden; a guessed amount would mislead.
+        console.warn('Could not read storage use.', err);
+      });
+    return () => {
+      isCancelled = true;
+    };
+  }, [apiClient, workspaceId, activeFilter]);
 
   // Undo Toast State
   const [undoToast, setUndoToast] = useState<{
@@ -1001,15 +1033,6 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     setCurrentFolderId(null);
     setPage(1);
     setFeedbackMessage('Loaded Software and Government Jobs sample journeys.');
-    setTimeout(() => setFeedbackMessage(null), 3000);
-  };
-
-  const handleClearJourneys = () => {
-    setFolders([]);
-    setItems([]);
-    setCurrentFolderId(null);
-    setPage(1);
-    setFeedbackMessage('Cleared library. Workspace is now empty.');
     setTimeout(() => setFeedbackMessage(null), 3000);
   };
 
@@ -1839,104 +1862,67 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     );
   }
 
+  const statusNotice = !['Saved locally', 'Saving locally...'].includes(localStatus)
+    ? localStatus
+    : isOffline
+      ? 'Offline. Changes are saved on this phone.'
+      : syncStatus === 'Sync error'
+        ? 'Not synced yet. Changes are saved on this phone.'
+        : null;
+
   return (
     <ScrollView
       testID={testID}
       contentContainerStyle={styles.scrollContent}
       keyboardShouldPersistTaps="handled"
     >
-      {/* Offline and Sync Status Indicator */}
-      <View
-        accessibilityRole="summary"
-        accessibilityLabel={`Status: ${localStatus}, ${isOffline ? 'Offline' : syncStatus}`}
-        style={[
-          styles.statusBar,
-          { backgroundColor: palette.surfaceRaised, borderColor: palette.border.subtle },
-        ]}
-      >
-        <Text style={[styles.statusText, { color: palette.text.secondary }]}>
-          <Icon name="save" /> {localStatus} • <Icon name="cloud" />{' '}
-          {isOffline ? 'Offline' : syncStatus}
-        </Text>
-        <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Create new note"
-            onPress={handleOpenNewNote}
-            style={[styles.sampleJourneysBtn, { backgroundColor: palette.action.primary }]}
-          >
-            <Text style={[styles.sampleJourneysText, { color: palette.action.label }]}>+ Note</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Create new guide"
-            onPress={() => handleOpenNewPreset('guide')}
-            style={[
-              styles.sampleJourneysBtn,
-              {
-                backgroundColor: palette.action.subtle,
-                borderWidth: 1,
-                borderColor: palette.action.primary,
-              },
-            ]}
-          >
-            <Text style={[styles.sampleJourneysText, { color: palette.action.primary }]}>
-              + Guide
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Create new cheatsheet"
-            onPress={() => handleOpenNewPreset('cheatsheet')}
-            style={[
-              styles.sampleJourneysBtn,
-              {
-                backgroundColor: palette.action.subtle,
-                borderWidth: 1,
-                borderColor: palette.action.primary,
-              },
-            ]}
-          >
-            <Text style={[styles.sampleJourneysText, { color: palette.action.primary }]}>
-              + Cheatsheet
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
+      <View style={styles.primaryActions}>
+        <MobileButton
+          themeMode={themeMode}
+          accessibilityLabel="Create new note"
+          onPress={handleOpenNewNote}
+        >
+          Write note
+        </MobileButton>
+        {activeFilter === 'knowledge' && (
+          <>
+            <MobileButton
+              variant="subtle"
+              themeMode={themeMode}
+              accessibilityLabel="Create new guide"
+              onPress={() => handleOpenNewPreset('guide')}
+            >
+              Guide
+            </MobileButton>
+            <MobileButton
+              variant="subtle"
+              themeMode={themeMode}
+              accessibilityLabel="Create new cheatsheet"
+              onPress={() => handleOpenNewPreset('cheatsheet')}
+            >
+              Cheat sheet
+            </MobileButton>
+          </>
+        )}
+        {!workspaceId && (
+          <MobileButton
+            variant="subtle"
+            themeMode={themeMode}
             accessibilityLabel="Load sample journeys"
             onPress={handleLoadSampleJourneys}
-            style={styles.sampleJourneysBtn}
           >
-            <Text style={[styles.sampleJourneysText, { color: palette.action.primary }]}>
-              Demo Journeys
-            </Text>
-          </Pressable>
-          {onOpenContextualHelp ? (
-            <Pressable
-              testID="library-contextual-help"
-              accessibilityRole="button"
-              accessibilityLabel="Contextual Help"
-              onPress={() => onOpenContextualHelp('help.notes-and-library')}
-              style={styles.sampleJourneysBtn}
-            >
-              <Text style={[styles.sampleJourneysText, { color: palette.action.primary }]}>
-                Help
-              </Text>
-            </Pressable>
-          ) : null}
-          {folders.length > 0 && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Clear sample journeys"
-              onPress={handleClearJourneys}
-              style={styles.sampleJourneysBtn}
-            >
-              <Text style={[styles.sampleJourneysText, { color: palette.status.warning }]}>
-                Clear
-              </Text>
-            </Pressable>
-          )}
-        </View>
+            Samples
+          </MobileButton>
+        )}
+        {statusNotice && (
+          <Text
+            testID="library-status-notice"
+            accessibilityRole="alert"
+            style={[styles.statusNotice, { color: palette.text.secondary }]}
+          >
+            {statusNotice}
+          </Text>
+        )}
       </View>
 
       {/* Temporary Feedback Message */}
@@ -1966,7 +1952,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       >
         {(
           [
-            { key: 'all', label: 'All Items' },
+            { key: 'all', label: 'All' },
             { key: 'notes', label: 'Notes' },
             { key: 'knowledge', label: 'Knowledge' },
             { key: 'files', label: 'Files' },
@@ -2073,32 +2059,33 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         </ScrollView>
       )}
 
-      {/* Storage Usage Bar */}
-      <View style={{ marginBottom: spacing.sm, paddingHorizontal: spacing.sm }}>
-        <MobileStorageUsageBar
-          storedBytes={storageUsage.storedBytes}
-          reservedBytes={storageUsage.reservedBytes}
-          maxBytes={storageUsage.maxBytes}
-          themeMode={themeMode}
-        />
-      </View>
+      {activeFilter === 'files' && isStorageKnown && (
+        <View style={{ marginBottom: spacing.sm }}>
+          <MobileStorageUsageBar
+            storedBytes={storageUsage.storedBytes}
+            reservedBytes={storageUsage.reservedBytes}
+            maxBytes={storageUsage.maxBytes}
+            themeMode={themeMode}
+          />
+        </View>
+      )}
 
       {/* Subfolders Section */}
       <View style={{ marginBottom: spacing.md }}>
         <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: palette.text.primary }]}>
-            {currentFolder ? 'Subfolders' : 'Workspace Folders'} ({subfolders.length})
-          </Text>
+          <Text style={[styles.sectionTitle, { color: palette.text.primary }]}>Folders</Text>
           <View style={{ flexDirection: 'row', gap: spacing.xs }}>
             <MobileButton
+              themeMode={themeMode}
               variant="secondary"
               accessibilityLabel="Upload file"
               disabled={isCorePreview}
               onPress={() => setFileUploadSheetOpen(true)}
             >
-              + Upload
+              Upload
             </MobileButton>
             <MobileButton
+              themeMode={themeMode}
               variant="secondary"
               accessibilityLabel="Create new folder"
               onPress={() => {
@@ -2109,7 +2096,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 setCreateFolderSheetOpen(true);
               }}
             >
-              + Folder
+              New folder
             </MobileButton>
           </View>
         </View>
@@ -2218,22 +2205,14 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
       {/* Items Section */}
       <View style={{ marginBottom: spacing.xl }}>
-        <Text style={[styles.sectionTitle, { color: palette.text.primary }]}>
-          {currentFolder ? `${currentFolder.name} Items` : 'Items & Notes'} ({totalItems})
-        </Text>
+        <Text style={[styles.sectionTitle, { color: palette.text.primary }]}>Notes and files</Text>
 
         {paginatedItems.length === 0 ? (
           <MobileEmptyState
-            title="No items found"
-            description={
-              subfolders.length === 0
-                ? 'Your library is empty. Create a folder or load demo journeys.'
-                : 'No items in this folder matching your active filters.'
-            }
-            actionLabel={folders.length === 0 ? 'Load Demo Journeys' : 'New Folder'}
-            onAction={
-              folders.length === 0 ? handleLoadSampleJourneys : () => setCreateFolderSheetOpen(true)
-            }
+            title={activeFilter === 'files' ? 'No files yet' : 'No notes yet'}
+            description="Write a note here, or tell Nori something to remember."
+            actionLabel="Write note"
+            onAction={handleOpenNewNote}
             themeMode={themeMode}
           />
         ) : (
@@ -2299,6 +2278,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         {totalPages > 1 && (
           <View style={styles.paginationBar}>
             <MobileButton
+              themeMode={themeMode}
               variant="secondary"
               accessibilityLabel="Previous page"
               disabled={page <= 1}
@@ -2310,6 +2290,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               {page} / {totalPages}
             </Text>
             <MobileButton
+              themeMode={themeMode}
               variant="secondary"
               accessibilityLabel="Next page"
               disabled={page >= totalPages}
@@ -2655,6 +2636,14 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 };
 
 const styles = StyleSheet.create({
+  primaryActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  statusNotice: { flexShrink: 1, fontSize: 13 },
   scrollContent: {
     padding: spacing.md,
     paddingBottom: 80,

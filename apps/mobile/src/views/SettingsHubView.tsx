@@ -49,7 +49,7 @@ export function SettingsHubView({
         </MobileButton>
       </View>
       <Text style={[styles.subtitle, { color: palette.text.secondary }]}>
-        Choose a group. Appearance, privacy, and workspace controls open on focused screens.
+        Make Daynori yours.
       </Text>
 
       <MobileCard

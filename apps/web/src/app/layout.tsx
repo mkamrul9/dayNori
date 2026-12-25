@@ -1,11 +1,15 @@
 import type { Metadata, Viewport } from 'next';
 import React from 'react';
+import { cookies } from 'next/headers';
 import { connection } from 'next/server';
 import './globals.css';
+import './shell.css';
+import './nori.css';
 import { AuthProvider } from '../components/AuthContext';
 import { ShellProvider } from '../components/ShellContext';
 import { TourProvider } from '../tours/TourContext';
 import { AppShell } from '../components/AppShell';
+import { THEME_MODE_COOKIE, parseThemeMode } from '../components/themePreference';
 
 export const metadata: Metadata = {
   title: 'Daynori — Your day, gathered',
@@ -21,7 +25,7 @@ export const metadata: Metadata = {
   },
 };
 
-export const viewport: Viewport = { themeColor: '#623DE8' };
+export const viewport: Viewport = { themeColor: '#1D5BD0' };
 
 /**
  * Opt the tree into dynamic rendering so middleware CSP nonces can be applied to scripts.
@@ -29,11 +33,12 @@ export const viewport: Viewport = { themeColor: '#623DE8' };
  */
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   await connection();
+  const themeMode = parseThemeMode((await cookies()).get(THEME_MODE_COOKIE)?.value);
   return (
-    <html lang="en">
+    <html lang="en" data-theme={themeMode} style={{ colorScheme: themeMode }}>
       <body>
         <AuthProvider>
-          <ShellProvider>
+          <ShellProvider initialThemeMode={themeMode}>
             <TourProvider>
               <AppShell>{children}</AppShell>
             </TourProvider>

@@ -2625,11 +2625,14 @@ export class SyncService {
               cmd.operationId
             );
             resultRevision = event.revision;
-            const changeRes = await client.query<{ seq: number }>(
+            const changeRes = await client.query<{ seq: string }>(
               `SELECT seq FROM app.changes WHERE workspace_id = $1 AND entity_id = $2 AND revision = $3;`,
               [cmd.workspaceId, cmd.entityId, resultRevision]
             );
-            appliedSeq = changeRes.rows[0]?.seq ?? null;
+            // Postgres returns bigint as text; the response contract requires a number.
+            appliedSeq = changeRes.rows[0]
+              ? safeBigIntToNumber(changeRes.rows[0].seq, 'change.seq')
+              : null;
             resultPayload = { event };
             break;
           }
@@ -2687,11 +2690,14 @@ export class SyncService {
               cmd.operationId
             );
             resultRevision = event.revision;
-            const changeRes = await client.query<{ seq: number }>(
+            const changeRes = await client.query<{ seq: string }>(
               `SELECT seq FROM app.changes WHERE workspace_id = $1 AND entity_id = $2 AND revision = $3;`,
               [cmd.workspaceId, cmd.entityId, resultRevision]
             );
-            appliedSeq = changeRes.rows[0]?.seq ?? null;
+            // Postgres returns bigint as text; the response contract requires a number.
+            appliedSeq = changeRes.rows[0]
+              ? safeBigIntToNumber(changeRes.rows[0].seq, 'change.seq')
+              : null;
             resultPayload = { event };
             break;
           }

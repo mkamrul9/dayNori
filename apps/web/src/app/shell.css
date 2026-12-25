@@ -1,0 +1,519 @@
+/* Application shell: header, sidebar, bottom bar and the controls they share. */
+
+.daynori-app-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--daynori-header-height);
+  padding: env(safe-area-inset-top, 0px) max(8px, env(safe-area-inset-right, 0px)) 0
+    max(8px, env(safe-area-inset-left, 0px));
+  background: var(--dn-background);
+}
+.dn-brand {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  flex: none;
+}
+.dn-brand img {
+  display: block;
+}
+.daynori-header-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-inline-start: auto;
+}
+.dn-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  background: none;
+  color: var(--dn-text);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.dn-icon-button:hover {
+  background: var(--dn-surface-raised);
+}
+.dn-primary-button {
+  align-items: center;
+  min-height: 44px;
+  margin: 0 8px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--dn-action);
+  color: var(--dn-action-label);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.dn-primary-button:hover {
+  background: var(--dn-action-hover);
+}
+
+.dn-bottom-nav {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 100;
+  align-items: stretch;
+  min-height: var(--daynori-bottom-nav-height);
+  padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
+    env(safe-area-inset-left, 0px);
+  background: var(--dn-surface);
+  border-top: 1px solid var(--dn-border);
+}
+.dn-tab {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--dn-text-secondary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+}
+.dn-tab[aria-current='page'] {
+  color: var(--dn-action);
+  font-weight: 650;
+}
+.dn-tab-nori img {
+  box-sizing: content-box;
+  padding: 7px;
+  border-radius: 50%;
+  background: var(--dn-action-subtle);
+}
+
+.dn-sidebar {
+  position: sticky;
+  top: var(--daynori-header-height);
+  flex-direction: column;
+  justify-content: space-between;
+  align-self: flex-start;
+  flex-shrink: 0;
+  height: calc(100dvh - var(--daynori-header-height));
+  padding: 8px 12px 16px;
+  overflow-y: auto;
+}
+.dn-side-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  color: var(--dn-text-secondary);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.dn-side-link:hover {
+  background: var(--dn-surface-raised);
+}
+.dn-side-link[aria-current='page'] {
+  background: var(--dn-action-subtle);
+  color: var(--dn-action-subtle-text);
+  font-weight: 650;
+}
+
+@media (min-width: 768px) {
+  .daynori-app-header {
+    padding-inline: 24px 16px;
+  }
+  .dn-search-button {
+    width: min(280px, 26vw);
+    justify-content: flex-start;
+    margin-inline-end: 8px;
+    padding: 0 8px 0 14px;
+    background: var(--dn-surface);
+    border: 1px solid var(--dn-border);
+    color: var(--dn-text-secondary);
+  }
+  .dn-search-button kbd {
+    margin-inline-start: auto;
+    padding: 1px 8px;
+    border-radius: 8px;
+    background: var(--dn-surface-raised);
+    font: inherit;
+    font-size: 12px;
+  }
+}
+
+/* Page building blocks: a heading, then flat sections whose rows share one surface. */
+.dn-page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.dn-page-head h1 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.dn-page-head p {
+  margin: 2px 0 0;
+  color: var(--dn-text-secondary);
+}
+.dn-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.dn-sections[data-density='compact'] {
+  gap: 18px;
+}
+.dn-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 4px 8px;
+  color: var(--dn-text-secondary);
+  font-size: 14px;
+}
+.dn-section-head h2 {
+  margin: 0;
+  color: var(--dn-text);
+  font-size: 18px;
+  font-weight: 650;
+}
+.dn-section-head a {
+  padding: 10px 0;
+  margin: -10px 0;
+  color: var(--dn-action);
+  font-weight: 600;
+  text-decoration: none;
+}
+.dn-empty {
+  margin: 0 4px;
+  color: var(--dn-text-secondary);
+}
+.dn-surface {
+  overflow: hidden;
+  border: 1px solid var(--dn-border);
+  border-radius: 16px;
+  background: var(--dn-surface);
+}
+.dn-surface > [role='listitem']:last-child {
+  border-bottom: 0 !important;
+}
+.dn-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dn-surface:not(.dn-row) > * + *,
+.dn-list > li + li {
+  border-top: 1px solid var(--dn-border);
+}
+.dn-surface > [role='listitem'] {
+  border-top: 0;
+}
+.dn-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 6px 16px;
+  color: var(--dn-text);
+  text-decoration: none;
+}
+.dn-row:has(> .dn-check) {
+  gap: 0;
+  padding-inline-start: 0;
+}
+.dn-row-button {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: var(--dn-danger);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.dn-row-title {
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+  font-weight: 500;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+.dn-row[data-done='true'] .dn-row-title {
+  color: var(--dn-text-secondary);
+  text-decoration: line-through;
+}
+.dn-row-meta {
+  flex: none;
+  max-width: 45%;
+  color: var(--dn-text-secondary);
+  font-size: 14px;
+  text-align: end;
+}
+.dn-row-meta[data-tone='danger'] {
+  color: var(--dn-danger);
+}
+.dn-check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  min-height: 52px;
+  margin: -6px 0;
+  cursor: pointer;
+}
+.dn-check input {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  border: 2px solid var(--dn-border-strong);
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+.dn-check input:checked {
+  border-color: var(--dn-action);
+  background: var(--dn-action);
+}
+.dn-check input:checked::after {
+  content: '';
+  width: 6px;
+  height: 11px;
+  margin-top: -3px;
+  border: solid var(--dn-action-label);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.dn-page {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 24px 16px;
+}
+.dn-page-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+/* Views of one page. Scrolls sideways on narrow screens instead of wrapping into a block. */
+.dn-tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.dn-tabs::-webkit-scrollbar {
+  display: none;
+}
+.dn-tabs > button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--dn-text-secondary);
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.dn-tabs [aria-selected='true'],
+.dn-tabs [aria-pressed='true'] {
+  background: var(--dn-action-subtle);
+  color: var(--dn-action);
+  font-weight: 600;
+}
+.dn-tab-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 16px 0 12px;
+}
+.dn-tab-bar .dn-tabs {
+  flex: 1;
+  min-width: 0;
+}
+.dn-field-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dn-input,
+.dn-filters select {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--dn-border-strong);
+  border-radius: 14px;
+  background: var(--dn-surface);
+  color: var(--dn-text);
+  font: inherit;
+}
+.dn-input {
+  flex: 1;
+}
+.dn-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 16px;
+}
+.dn-filters label {
+  display: grid;
+  gap: 4px;
+  color: var(--dn-text-secondary);
+  font-size: 14px;
+}
+.dn-date-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 16px;
+}
+.dn-date-bar .dn-input {
+  flex: 0 1 180px;
+}
+.dn-date-bar h2 {
+  flex: 1;
+  margin: 0;
+  color: var(--dn-text);
+  font-size: 18px;
+  font-weight: 650;
+}
+.dn-text-button {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: var(--dn-action);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.dn-check-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.dn-filters .dn-check-group label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.dn-offline-access {
+  margin-top: 32px;
+  color: var(--dn-text-secondary);
+  font-size: 14px;
+}
+.dn-offline-access p {
+  margin: 0 0 8px;
+}
+
+.dn-link-title {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dn-text);
+  font: inherit;
+  font-weight: 500;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.dn-menu {
+  position: relative;
+}
+.dn-menu summary {
+  list-style: none;
+}
+.dn-menu summary::-webkit-details-marker {
+  display: none;
+}
+.dn-folder-menu {
+  position: absolute;
+  z-index: 20;
+  inset-inline-end: 0;
+  display: grid;
+  min-width: 190px;
+  padding: 6px;
+  border: 1px solid var(--dn-border);
+  border-radius: 14px;
+  background: var(--dn-surface);
+  box-shadow: 0 8px 24px rgb(20 16 50 / 0.16);
+}
+.dn-folder-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--dn-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.dn-folder-menu button:hover:not(:disabled) {
+  background: var(--dn-surface-raised);
+}
+.dn-folder-menu button:disabled {
+  color: var(--dn-text-muted);
+}
+.dn-menu-list {
+  display: grid;
+}
+.dn-menu-list button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 52px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--dn-text);
+  font: inherit;
+  font-size: 17px;
+  text-align: start;
+  cursor: pointer;
+}
+.dn-menu-list button:hover {
+  background: var(--dn-surface-raised);
+}

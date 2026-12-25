@@ -17,19 +17,17 @@ const outputs = [];
 const svg = (viewBox, content) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" fill="none">${content}</svg>\n`;
 const mark = (bodyColor, accentColor = bodyColor) =>
-  `<path d="${symbol.body}" fill="${bodyColor}" fill-rule="evenodd"/>` +
-  `<path d="${symbol.path}" fill="none" stroke="${accentColor}" stroke-width="7" stroke-linecap="round"/>` +
-  `<circle cx="${symbol.sun.cx}" cy="${symbol.sun.cy}" r="${symbol.sun.r}" fill="${accentColor}"/>`;
+  `<path d="${symbol.day}" fill="${bodyColor}"/><path d="${symbol.sun}" fill="${accentColor}"/>`;
 const lettering = (color) =>
-  `<g fill="${color}"><path fill-rule="evenodd" d="${wordmark.d}"/><circle cx="${wordmark.dot.cx}" cy="${wordmark.dot.cy}" r="${wordmark.dot.r}"/></g>` +
-  `<path d="${wordmark.strokes}" fill="none" stroke="${color}" stroke-width="6.4" stroke-linecap="round" stroke-linejoin="round"/>`;
+  `<circle cx="${wordmark.dot.cx}" cy="${wordmark.dot.cy}" r="${wordmark.dot.r}" fill="${color}"/>` +
+  `<path d="${wordmark.strokes}" fill="none" stroke="${color}" stroke-width="${wordmark.strokeWidth}" stroke-linecap="round" stroke-linejoin="round"/>`;
 const lockup = (symbolColor, accentColor, textColor) =>
   `<g transform="translate(0 -1)">${mark(symbolColor, accentColor)}</g>` +
-  `<g transform="translate(108 17) scale(1.03)">${lettering(textColor)}</g>`;
+  `<g transform="translate(102 19)">${lettering(textColor)}</g>`;
 const tile = (rounded = false) =>
   svg(
     '0 0 1024 1024',
-    `<rect width="1024" height="1024" rx="${rounded ? 224 : 0}" fill="${colors.violet}"/><g transform="translate(112 120) scale(8)">${mark(colors.white, colors.coralLight)}</g>`
+    `<rect width="1024" height="1024" rx="${rounded ? 224 : 0}" fill="${colors.sky}"/><g transform="translate(112 120) scale(8)">${mark(colors.white, colors.sunLight)}</g>`
   );
 const foreground = svg(
   '0 0 1024 1024',
@@ -48,8 +46,8 @@ async function png(relativePath, source, size) {
 }
 
 for (const [name, symbolColor, accentColor, textColor] of [
-  ['logo', colors.violet, colors.coral, colors.ink],
-  ['logo-inverse', colors.light, colors.coralLight, colors.light],
+  ['logo', colors.sky, colors.sun, colors.ink],
+  ['logo-inverse', colors.light, colors.sunLight, colors.light],
   ['logo-monochrome', '#000000', '#000000', '#000000'],
 ]) {
   const source = svg('0 0 332 96', lockup(symbolColor, accentColor, textColor));
@@ -60,12 +58,12 @@ for (const [name, symbolColor, accentColor, textColor] of [
   );
   if (name !== 'logo-monochrome') await write(`apps/web/public/brand/daynori-${name}.svg`, source);
 }
-const symbolSvg = svg(symbol.viewBox, mark(colors.violet, colors.coral));
+const symbolSvg = svg(symbol.viewBox, mark(colors.sky, colors.sun));
 await write('assets/brand/daynori-symbol.svg', symbolSvg);
 await write('apps/web/public/brand/daynori-symbol.svg', symbolSvg);
 await write(
   'apps/web/public/brand/daynori-symbol-inverse.svg',
-  svg(symbol.viewBox, mark(colors.light, colors.coralLight))
+  svg(symbol.viewBox, mark(colors.light, colors.sunLight))
 );
 await write('assets/brand/daynori-symbol-inverse.svg', svg(symbol.viewBox, mark(colors.white)));
 await write('assets/brand/daynori-app-icon.svg', tile());
@@ -125,18 +123,18 @@ const preview = svg(
   <g font-family="Segoe UI, sans-serif" fill="${colors.ink}">
     <text x="80" y="78" font-size="16" letter-spacing="4">DAYNORI / VISUAL IDENTITY</text>
     <text x="1360" y="78" font-size="14" text-anchor="end">01</text>
-    <g transform="translate(335 197) scale(2.3)">${lockup(colors.violet, colors.coral, colors.ink)}</g>
+    <g transform="translate(335 197) scale(2.3)">${lockup(colors.sky, colors.sun, colors.ink)}</g>
     <text x="720" y="484" font-size="24" text-anchor="middle" fill="#4F5877">Your day, gathered.</text>
     <path d="M80 555H1360" stroke="#DDE0F1"/>
-    <text x="80" y="605" font-size="13" letter-spacing="2">THE DAY PATH</text>
-    <g transform="translate(105 652) scale(1.8)">${mark(colors.violet, colors.coral)}</g>
-    <rect x="438" y="637" width="228" height="228" rx="50" fill="${colors.violet}"/>
-    <g transform="translate(466.5 665.5) scale(1.78125)">${mark(colors.white, colors.coralLight)}</g>
+    <text x="80" y="605" font-size="13" letter-spacing="2">BAR AND SUN</text>
+    <g transform="translate(105 652) scale(1.8)">${mark(colors.sky, colors.sun)}</g>
+    <rect x="438" y="637" width="228" height="228" rx="50" fill="${colors.sky}"/>
+    <g transform="translate(466.5 665.5) scale(1.78125)">${mark(colors.white, colors.sunLight)}</g>
     <text x="438" y="605" font-size="13" letter-spacing="2">APP ICON</text>
     <rect x="746" y="637" width="614" height="228" rx="20" fill="${colors.ink}"/>
-    <g transform="translate(806 679) scale(1.48)">${lockup(colors.light, colors.coralLight, colors.light)}</g>
+    <g transform="translate(806 679) scale(1.48)">${lockup(colors.light, colors.sunLight, colors.light)}</g>
     <text x="746" y="605" font-size="13" letter-spacing="2">REVERSED</text>
-    <text x="80" y="922" font-size="14" fill="#4F5877">Custom vector geometry. A rising path for every day.</text>
+    <text x="80" y="922" font-size="14" fill="#4F5877">Custom vector geometry. Two shapes that make a D.</text>
   </g>`
 );
 await write('assets/brand/preview.svg', preview);

@@ -60,15 +60,14 @@ describe('Phase 114: Ask Nori Web and Mobile Interface Verification', () => {
       expect(content).toContain('askAbortRef.current?.abort()');
     });
 
-    it('verifies Desktop Header and Sidebar surface Ask Nori with truthful gated presentation', () => {
+    it('verifies Nori is one tap away on desktop and phones', () => {
       const headerFile = path.join(repoRoot, 'apps/web/src/components/AppHeader.tsx');
       const headerContent = fs.readFileSync(headerFile, 'utf8');
-      expect(headerContent).toContain('Ask Nori assistant (coming later)');
+      expect(headerContent).toContain('Tell Nori');
 
-      const sidebarFile = path.join(repoRoot, 'apps/web/src/components/AppSidebar.tsx');
-      const sidebarContent = fs.readFileSync(sidebarFile, 'utf8');
-      expect(sidebarContent).toContain('Ask Nori');
-      expect(sidebarContent).toContain('Soon');
+      const bottomNavFile = path.join(repoRoot, 'apps/web/src/components/AppBottomNav.tsx');
+      const bottomNavContent = fs.readFileSync(bottomNavFile, 'utf8');
+      expect(bottomNavContent).toContain('aria-label="Tell Nori"');
     });
   });
 

@@ -3,7 +3,6 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { colors, radii, spacing, touchTargets, type ThemeMode } from '@daynori/design-tokens';
 import {
   Icon,
-  IconText,
   MobileCard,
   MobileListRow,
   MobileModalSheet,
@@ -14,6 +13,7 @@ import {
 } from '@daynori/ui-mobile';
 import type { PlanSubView } from '../navigation/types';
 import type { TourEvidenceEvent } from '@daynori/domain';
+import { describeAgendaDay, describeCalendarTime, groupCalendarByDay } from './dayAgenda.js';
 import type {
   LocalRepositoryPort,
   SyncEngine,
@@ -680,6 +680,8 @@ export const PlanView: React.FC<PlanViewProps> = ({
     }
   };
 
+  const agendaToday = getCalendarDateInTimezone(new Date(), userTimezone);
+
   // Build unified calendar projection read model
   const calendarReadModel = useMemo(() => {
     const y = calendarMonthDate.getFullYear();
@@ -748,6 +750,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
     personalEvents,
     journalEntries,
   ]);
+  const agendaDays = groupCalendarByDay(calendarReadModel.items, agendaToday, userTimezone);
 
   const getTodayOccurrenceForRoutine = useCallback(
     (routine: RoutineRecord): RoutineOccurrenceRecord | null => {
@@ -889,7 +892,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
       completedAt: null,
       completedBy: null,
       history: updatedHistory,
-      serverRevision: existing.serverRevision + 1,
+      serverRevision: existing.serverRevision,
       updatedAt: nowIso,
     };
     const ok = await persistOccurrenceChange(occ, 'reopenOccurrence');
@@ -1050,7 +1053,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
       parentId: null,
       subtaskOrder: 0,
       tags: [],
-      serverRevision: 1,
+      serverRevision: 0,
       createdAt: nowIso,
       updatedAt: nowIso,
       deletedAt: null,
@@ -1093,7 +1096,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
             ...task.completionHistory,
             { completedAt: task.completedAt || nowIso, reopenedAt: nowIso },
           ],
-      serverRevision: task.serverRevision + 1,
+      serverRevision: task.serverRevision,
       updatedAt: nowIso,
     };
 
@@ -1163,7 +1166,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
       completedAt: previousCompletedAt,
       reopenedAt: previousReopenedAt,
       completionHistory: previousHistory,
-      serverRevision: task.serverRevision + 1,
+      serverRevision: task.serverRevision,
       updatedAt: nowIso,
     };
 
@@ -1323,7 +1326,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
       priority: editPriority,
       status: editStatus,
       deadline,
-      serverRevision: editingTask.serverRevision + 1,
+      serverRevision: editingTask.serverRevision,
       updatedAt: nowIso,
     };
 
@@ -1365,7 +1368,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
       parentId: editingTask.id,
       subtaskOrder: tasks.filter((t) => t.parentId === editingTask.id).length + 1,
       tags: [],
-      serverRevision: 1,
+      serverRevision: 0,
       createdAt: nowIso,
       updatedAt: nowIso,
       deletedAt: null,
@@ -1388,7 +1391,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
     const trashed: TaskRecord = {
       ...editingTask,
       deletedAt: nowIso,
-      serverRevision: editingTask.serverRevision + 1,
+      serverRevision: editingTask.serverRevision,
       updatedAt: nowIso,
     };
 
@@ -1657,7 +1660,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
                       >
                         {isCompleted && (
                           <Text style={styles.checkmarkText}>
-                            <Icon name="check" />
+                            <Icon name="check" size={16} color={palette.action.label} />
                           </Text>
                         )}
                       </Pressable>
@@ -1683,27 +1686,29 @@ export const PlanView: React.FC<PlanViewProps> = ({
 
                         {/* Metadata row: Priority badge + Overdue text / date */}
                         <View style={styles.metaRow}>
-                          <Text
-                            style={[
-                              styles.priorityBadge,
-                              {
-                                backgroundColor:
-                                  task.priority === 'urgent'
-                                    ? '#fee2e2'
-                                    : task.priority === 'high'
-                                      ? '#fef3c7'
-                                      : palette.action.subtle,
-                                color:
-                                  task.priority === 'urgent'
-                                    ? '#991b1b'
-                                    : task.priority === 'high'
-                                      ? '#92400e'
-                                      : palette.text.primary,
-                              },
-                            ]}
-                          >
-                            {task.priority.toUpperCase()}
-                          </Text>
+                          {task.priority !== 'normal' && (
+                            <Text
+                              style={[
+                                styles.priorityBadge,
+                                {
+                                  backgroundColor:
+                                    task.priority === 'urgent'
+                                      ? palette.status.dangerBg
+                                      : task.priority === 'high'
+                                        ? palette.status.warningBg
+                                        : palette.action.subtle,
+                                  color:
+                                    task.priority === 'urgent'
+                                      ? palette.status.danger
+                                      : task.priority === 'high'
+                                        ? palette.status.warning
+                                        : palette.text.primary,
+                                },
+                              ]}
+                            >
+                              {task.priority === 'urgent' ? 'Urgent' : task.priority === 'high' ? 'High' : 'Low'}
+                            </Text>
+                          )}
 
                           {/* Overdue explanation with explicit text and dates, not color alone */}
                           {task.deadline.type !== 'none' && (
@@ -1713,7 +1718,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
                                 {
                                   color:
                                     deadlineExp.isOverdue && !isCompleted
-                                      ? '#b91c1c'
+                                      ? palette.status.danger
                                       : palette.text.secondary,
                                   fontWeight: deadlineExp.isOverdue && !isCompleted ? '700' : '500',
                                 },
@@ -1765,7 +1770,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
                             >
                               {st.status === 'completed' && (
                                 <Text style={styles.checkmarkText}>
-                                  <Icon name="check" />
+                                  <Icon name="check" size={16} color={palette.action.label} />
                                 </Text>
                               )}
                             </Pressable>
@@ -1954,7 +1959,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
               style={[styles.addEventBtn, { backgroundColor: palette.action.primary }]}
             >
               <Text style={[styles.addEventBtnText, { color: palette.action.label }]}>
-                + Add Event
+                Add event
               </Text>
             </Pressable>
           </View>
@@ -1981,7 +1986,10 @@ export const PlanView: React.FC<PlanViewProps> = ({
                   { color: filterIncludeTasks ? palette.action.label : palette.text.secondary },
                 ]}
               >
-                <Icon name="timer" /> Tasks <IconText text={filterIncludeTasks ? 'check' : ''} />
+                {filterIncludeTasks && (
+                  <Icon name="check" size={16} color={palette.action.label} />
+                )}{' '}
+                Tasks
               </Text>
             </Pressable>
 
@@ -2005,8 +2013,10 @@ export const PlanView: React.FC<PlanViewProps> = ({
                   { color: filterIncludeRoutines ? palette.action.label : palette.text.secondary },
                 ]}
               >
-                <Icon name="refresh" /> Routines{' '}
-                <IconText text={filterIncludeRoutines ? 'check' : ''} />
+                {filterIncludeRoutines && (
+                  <Icon name="check" size={16} color={palette.action.label} />
+                )}{' '}
+                Routines
               </Text>
             </Pressable>
 
@@ -2030,74 +2040,95 @@ export const PlanView: React.FC<PlanViewProps> = ({
                   { color: filterIncludeEvents ? palette.action.label : palette.text.secondary },
                 ]}
               >
-                <Icon name="calendar" /> Events{' '}
-                <IconText text={filterIncludeEvents ? 'check' : ''} />
+                {filterIncludeEvents && (
+                  <Icon name="check" size={16} color={palette.action.label} />
+                )}{' '}
+                Events
               </Text>
             </Pressable>
           </View>
 
           {/* Agenda Mode */}
           {calendarViewMode === 'agenda' && (
-            <MobileCard themeMode={themeMode}>
-              {calendarReadModel.items.length === 0 ? (
-                <View style={styles.emptyTasksContainer}>
-                  <Text style={[styles.emptyTasksText, { color: palette.text.secondary }]}>
-                    No upcoming deadlines or calendar events found.
-                  </Text>
-                </View>
+            <View style={{ gap: spacing.md }}>
+              {agendaDays.length === 0 ? (
+                <MobileCard themeMode={themeMode}>
+                  <View style={styles.emptyTasksContainer}>
+                    <Text style={[styles.emptyTasksText, { color: palette.text.secondary }]}>
+                      Nothing coming up.
+                    </Text>
+                  </View>
+                </MobileCard>
               ) : (
-                calendarReadModel.items.map((item) => {
-                  let timeLabel = '';
-                  let badgeLabel = '';
-                  let badgeBg: string = palette.action.subtle;
-                  let badgeColor: string = palette.text.primary;
-
-                  if (item.sourceType === 'calendar_event') {
-                    badgeLabel = 'Event';
-                    timeLabel = item.allDay
-                      ? `All-day (${item.startDate})`
-                      : item.startAt && item.endAt
-                        ? `${getCalendarDateTimeParts(new Date(item.startAt), userTimezone).time} – ${getCalendarDateTimeParts(new Date(item.endAt), userTimezone).time}`
-                        : item.startDate;
-                  } else if (item.sourceType === 'task_deadline') {
-                    badgeLabel = item.isOverdue ? 'Overdue Task' : 'Task';
-                    badgeBg = item.isOverdue ? '#fee2e2' : '#fef3c7';
-                    badgeColor = item.isOverdue ? '#991b1b' : '#92400e';
-                    timeLabel = item.deadlineTime
-                      ? getCalendarDateTimeParts(new Date(item.deadlineTime), userTimezone).time
-                      : item.deadlineDate;
-                  } else {
-                    badgeLabel = item.status === 'done' ? 'Routine Done' : 'Routine';
-                    timeLabel = item.scheduledDate;
-                  }
-
-                  return (
-                    <Pressable
-                      key={item.id}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Open ${badgeLabel}: ${getItemTitle(item)}`}
-                      testID={`plan-calendar-item-${item.id}`}
-                      onPress={() => handleOpenCalendarItem(item)}
-                      style={styles.calendarItemRow}
+                agendaDays.map((day) => (
+                  <View key={day.date} style={{ gap: spacing.xs }}>
+                    <Text
+                      accessibilityRole="header"
+                      style={[styles.sectionTitle, { color: palette.text.primary }]}
                     >
-                      <View style={{ flex: 1 }}>
-                        <Text style={[styles.taskTitle, { color: palette.text.primary }]}>
-                          {getItemTitle(item)}
-                        </Text>
-                        <Text style={[styles.calendarItemTime, { color: palette.text.secondary }]}>
-                          {timeLabel}
-                        </Text>
-                      </View>
-                      <View style={[styles.calendarItemTypeBadge, { backgroundColor: badgeBg }]}>
-                        <Text style={[styles.calendarItemTypeBadgeText, { color: badgeColor }]}>
-                          {badgeLabel}
-                        </Text>
-                      </View>
-                    </Pressable>
-                  );
-                })
+                      {describeAgendaDay(day.date, agendaToday)}
+                    </Text>
+                    <MobileCard themeMode={themeMode}>
+                      {day.items.map((item) => {
+                        const isOverdue = item.sourceType === 'task_deadline' && item.isOverdue;
+                        const badgeLabel =
+                          item.sourceType === 'calendar_event'
+                            ? 'Event'
+                            : item.sourceType === 'task_deadline'
+                              ? isOverdue
+                                ? 'Overdue'
+                                : 'Task'
+                              : item.status === 'done'
+                                ? 'Routine done'
+                                : 'Routine';
+                        return (
+                          <Pressable
+                            key={item.id}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Open ${badgeLabel}: ${getItemTitle(item)}`}
+                            testID={`plan-calendar-item-${item.id}`}
+                            onPress={() => handleOpenCalendarItem(item)}
+                            style={styles.calendarItemRow}
+                          >
+                            <View style={{ flex: 1 }}>
+                              <Text style={[styles.taskTitle, { color: palette.text.primary }]}>
+                                {getItemTitle(item)}
+                              </Text>
+                              <Text
+                                style={[styles.calendarItemTime, { color: palette.text.secondary }]}
+                              >
+                                {describeCalendarTime(item, userTimezone)}
+                              </Text>
+                            </View>
+                            <View
+                              style={[
+                                styles.calendarItemTypeBadge,
+                                {
+                                  backgroundColor: isOverdue
+                                    ? palette.status.dangerBg
+                                    : palette.action.subtle,
+                                },
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.calendarItemTypeBadgeText,
+                                  {
+                                    color: isOverdue ? palette.status.danger : palette.text.primary,
+                                  },
+                                ]}
+                              >
+                                {badgeLabel}
+                              </Text>
+                            </View>
+                          </Pressable>
+                        );
+                      })}
+                    </MobileCard>
+                  </View>
+                ))
               )}
-            </MobileCard>
+            </View>
           )}
 
           {/* Day Mode */}
@@ -2118,7 +2149,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
                   </Text>
                 </Pressable>
                 <Text style={[styles.monthTitleText, { color: palette.text.primary }]}>
-                  {calendarSelectedDate}
+                  {describeAgendaDay(calendarSelectedDate, agendaToday)}
                 </Text>
                 <Pressable
                   accessibilityRole="button"
@@ -2199,18 +2230,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
                               <Text
                                 style={[styles.calendarItemTime, { color: palette.text.secondary }]}
                               >
-                                {item.sourceType === 'calendar_event'
-                                  ? item.allDay
-                                    ? 'All-day'
-                                    : item.startAt && item.endAt
-                                      ? `${getCalendarDateTimeParts(new Date(item.startAt), userTimezone).time} – ${getCalendarDateTimeParts(new Date(item.endAt), userTimezone).time}`
-                                      : 'Scheduled'
-                                  : item.sourceType === 'task_deadline' && item.deadlineTime
-                                    ? getCalendarDateTimeParts(
-                                        new Date(item.deadlineTime),
-                                        userTimezone
-                                      ).time
-                                    : 'Scheduled'}
+                                {describeCalendarTime(item, userTimezone)}
                               </Text>
                             </View>
                             <View
@@ -2453,11 +2473,6 @@ export const PlanView: React.FC<PlanViewProps> = ({
             </View>
           )}
 
-          <View style={styles.calendarNote}>
-            <Text style={[styles.calendarNoteText, { color: palette.text.muted }]}>
-              Calendar appointments remain independent of task records and do not mutate task state.
-            </Text>
-          </View>
         </View>
       )}
 
@@ -2858,10 +2873,10 @@ export const PlanView: React.FC<PlanViewProps> = ({
                 >
                   {eventSheetAllDay ? (
                     <>
-                      <Icon name="check" /> {'All-Day Event'}
+                      <Icon name="check" color={palette.action.label} /> {'All day'}
                     </>
                   ) : (
-                    <Icon name="Timed Event" />
+                    'Set times'
                   )}
                 </Text>
               </Pressable>
@@ -3181,14 +3196,6 @@ const styles = StyleSheet.create({
   },
   sheetActionsRow: {
     marginTop: spacing.sm,
-  },
-  calendarNote: {
-    marginTop: spacing.md,
-    padding: spacing.sm,
-  },
-  calendarNoteText: {
-    fontSize: 12,
-    lineHeight: 17,
   },
   calendarControlsRow: {
     flexDirection: 'row',

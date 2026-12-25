@@ -176,9 +176,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <MobileCard themeMode={themeMode}>
           <View style={styles.settingRow}>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.settingLabel, { color: palette.text.primary }]}>Theme Mode</Text>
+              <Text style={[styles.settingLabel, { color: palette.text.primary }]}>Theme</Text>
               <Text style={[styles.settingDescription, { color: palette.text.secondary }]}>
-                Current: {themeMode === 'light' ? 'Warm Paper (Light)' : 'Dark Ink (Dark)'}
+                {themeMode === 'light' ? 'Light' : 'Dark'}. Follows your phone until you change it.
               </Text>
             </View>
             <MobileButton
@@ -643,7 +643,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 { color: palette.text.secondary, marginTop: 2, lineHeight: 18 },
               ]}
             >
-              Standard best-effort delivery. Daynori does not request restricted exact-alarm permissions (SCHEDULE_EXACT_ALARM), complying with Google Play organizer policies.
+              {notificationCapability?.isExactAlarmPermitted
+                ? 'Alarms ring at the exact minute.'
+                : 'Alarms may ring a few minutes late. Allow “Alarms & reminders” for Daynori in phone settings to make them exact.'}
             </Text>
           </View>
 

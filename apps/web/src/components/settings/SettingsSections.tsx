@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { OfflineAccess } from '../OfflineAccess';
 import { colors, radii, spacing, touchTargets, typography } from '@daynori/design-tokens';
 import {
   Button,
@@ -897,6 +898,7 @@ export function PrivacySettingsSection() {
             <Icon name="save" /> Export Recovery Drafts
           </Button>
         </div>
+        <OfflineAccess />
       </Card>
 
       <Card themeMode={themeMode} id="workspace-portability">

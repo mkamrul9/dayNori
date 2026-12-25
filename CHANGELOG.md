@@ -1,5 +1,21 @@
 # Changelog
 
+## Phase 132 — Nori alarms, voice, widget, and Daylight identity — 2026-12-25
+
+- **Tell Nori anything.** One message, typed or spoken, is split into tasks, events, routines, expenses, notes and journal entries and filed at once, with Undo and a way to change the type. It runs on the device and works offline. A missing amount is asked for, not guessed.
+- **Alarms from the same sentence.** "Tomorrow I have a meeting at 10 am, set alarm notification at 9.30 am" files the event and sets the alarm. Common typing slips in dates and alarm words are understood. Nori says plainly when an alarm is not set, may be late, or cannot be heard because notifications are off.
+- **Voice** on Android (system speech screen) and in browsers that support speech recognition.
+- **Android home-screen widget** to type or talk to Nori. It shows how many things are left today and the next alarm time, never titles.
+- **New colours and logo.** Sky blue and sun yellow replace violet and coral across web, Android, icons, splash and offline pages. PWA cache is now v13.
+- **Simpler screens.** Today, Plan, Calendar, Library, Journal, Settings and navigation have fewer boxes and one main action each. Android's developer "State Preview" switcher and sample records are gone; signed-out people see a welcome screen.
+- Fixed: Android Today listed undated and future tasks as due today, showed times in UTC, and left out calendar events.
+- Fixed: repeating reminders stopped after 14 days, reminders on date-only tasks returned a server error, and the chosen notification detail level was ignored.
+- Fixed: partial edits no longer overwrite other fields during sync, dark mode follows the saved choice, and each page asks once, not three times, whether the person is an operator.
+- Fixed: starting the Android app without internet erased the saved sign-in. It now reopens your saved data, renews lapsed sign-ins by itself, and retries unset alarms when the connection returns.
+- Fixed: Android Plan used UTC, so due times were wrong and events created there were saved at the wrong hour. Its calendar now lists items by day and time.
+- Fixed: Android Library showed an invented storage figure and listed tasks as notes; dark mode ignored the phone's setting and hid icons; Settings drew under the status bar.
+- ADR 0132 records the decisions, including the exact-alarm permission. This is not a publication or deployment.
+
 ## Phase 131 — Day Path identity and core interface refresh — 2026-11-18
 
 - Owner-directed replacement of the warm paper and green palette with shared cool lilac, ink, violet, lavender, and coral semantic colors for web and mobile.

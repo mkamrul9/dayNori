@@ -36,7 +36,7 @@ A calm, offline-first personal organizer for notes, routines, tasks, journals, c
 
 ## <img src="assets/brand/icons/sparkle.svg" width="22" height="22" align="absmiddle" alt="" /> Product Showcase
 
-The Today screenshots show the current violet and coral Day Path palette from a local production build. The Plan, Calendar, Library, Journal, and Android screenshots below are historical previews. [Phase 131](docs/phase-reports/phase-131.md) records the current light and dark visual evidence and its limits.
+The Today screenshots show the earlier violet and coral palette. The current Daylight colours and logo are described in [the design system](docs/design/design-system.md). The Plan, Calendar, Library, Journal, and Android screenshots below are historical previews. [Phase 131](docs/phase-reports/phase-131.md) records the current light and dark visual evidence and its limits.
 
 ### Desktop & Responsive Web Application
 

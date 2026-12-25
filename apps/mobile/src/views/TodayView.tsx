@@ -14,7 +14,6 @@ import {
   Icon,
   MobileButton,
   MobileCard,
-  MobileEmptyState,
   MobileFeedback,
   MobileListRow,
   MobileModalSheet,
@@ -28,7 +27,6 @@ import {
   calculatePlannedInstant,
   computeDeterministicOccurrenceId,
   isRoutineScheduledOnDate,
-  isTaskOverdue,
   type RoutineFrequency,
   type Weekday,
   type RoutineOccurrenceStatus,
@@ -59,6 +57,7 @@ import type {
 } from '@daynori/sync';
 import type { DaynoriApiClient } from '@daynori/api-client';
 import { ApiClientError } from '@daynori/api-client';
+import { buildDayAgenda, describeAgendaDay, type AgendaItem } from './dayAgenda.js';
 
 const MOBILE_MODULE_SHORTCUT_ICONS: Record<ModuleShortcutId, string> = {
   today: 'sun',
@@ -117,6 +116,8 @@ export interface TodayViewProps {
   initialTasks?: MobileTaskItem[];
   initialFolders?: Array<{ id: string; name: string }>;
   repository?: LocalRepositoryPort;
+  /** Opens Nori, to type or straight to the microphone. */
+  onOpenNori?: (mode: 'write' | 'talk') => void;
   syncEngine?: SyncEngine;
   apiClient?: DaynoriApiClient;
   workspaceId?: string | null;
@@ -210,6 +211,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
   onNavigateToLibrary,
   onOpenCreate,
   onTriggerOnboarding,
+  onOpenNori,
   testID = 'today-view',
   todayDate: todayDateProp = DEFAULT_TODAY,
   initialRoutines = DEFAULT_ROUTINES,
@@ -247,8 +249,6 @@ export const TodayView: React.FC<TodayViewProps> = ({
     return addCalendarDays(todayDate, -1);
   }, [todayDate]);
 
-  // Production vs Interactive demo states
-  const [demoState, setDemoState] = useState<'normal' | 'empty' | 'loading' | 'error'>('normal');
   const [isLoading, setIsLoading] = useState<boolean>(isProduction);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -260,6 +260,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const [occurrences, setOccurrences] = useState<MobileOccurrenceItem[]>(
     isProduction ? [] : initialOccurrences
   );
+  const [todayEvents, setTodayEvents] = useState<AgendaItem[]>([]);
+  const [upcoming, setUpcoming] = useState<AgendaItem[]>([]);
   const [recentItems, setRecentItems] = useState<RecentItemEntry[]>([]);
   const [workspaceFolders, setWorkspaceFolders] =
     useState<Array<{ id: string; name: string }>>(initialFolders);
@@ -288,6 +290,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
       setTasks([]);
       setRoutines([]);
       setOccurrences([]);
+      setTodayEvents([]);
+      setUpcoming([]);
       setRecentItems([]);
       setWorkspaceFolders([]);
       setHomeLayout(getDefaultHomeLayout());
@@ -320,8 +324,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const loadProductionData = useCallback(async () => {
     if (!repository || !workspaceId) return;
 
+    // The spinner is for the first load of an account; later refreshes keep the page still.
     const currentScope = { workspaceId, userId: userId ?? null };
-    setIsLoading(true);
     setErrorMessage(null);
 
     try {
@@ -545,30 +549,27 @@ export const TodayView: React.FC<TodayViewProps> = ({
       // 4. Load tasks
       const allTasks = await repository.listTasks(workspaceId);
       rawTasksRef.current = allTasks;
-      const refDate = new Date();
-
-      const activeTasks = allTasks.filter((t) => t.deletedAt === null);
-      const todayTasks = activeTasks
-        .map((t) => {
-          const isOver = isTaskOverdue(
-            { status: t.status, deadline: t.deadline },
-            refDate,
-            viewingTimezone
-          );
-          return {
-            id: t.id,
-            title: t.title,
-            due:
-              t.deadline?.type === 'timed'
-                ? `Due ${t.deadline.timestamp.slice(11, 16)}`
-                : isOver
-                  ? 'Overdue'
-                  : 'Today',
-            completed: t.status === 'completed',
-            isOverdue: isOver && t.status !== 'completed',
-          };
-        })
-        .filter((t) => t.isOverdue || t.due.includes('Due') || t.due === 'Today');
+      const agenda = buildDayAgenda({
+        tasks: allTasks,
+        events: await repository.listCalendarEvents(workspaceId),
+        now: new Date(),
+        timezone: viewingTimezone,
+      });
+      const todayTasks: MobileTaskItem[] = [
+        ...agenda.dueToday.map((task) => ({
+          id: task.id,
+          title: task.title,
+          due: task.time ?? '',
+          completed: task.completed,
+        })),
+        ...agenda.overdue.map((task) => ({
+          id: task.id,
+          title: task.title,
+          due: 'Overdue',
+          completed: false,
+          isOverdue: true,
+        })),
+      ];
 
       // 5. Load recent items
       try {
@@ -658,6 +659,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
         }))
       );
       setTasks(todayTasks);
+      setTodayEvents(agenda.events);
+      setUpcoming(agenda.upcoming);
       setIsLoading(false);
     } catch (err: unknown) {
       setErrorMessage(err instanceof Error ? err.message : String(err));
@@ -697,12 +700,14 @@ export const TodayView: React.FC<TodayViewProps> = ({
   useEffect(() => {
     if (!syncEngine || !isProduction) return;
     const unsub = syncEngine.onEvent((event) => {
-      if (event.type === 'sync_completed' && event.changesCount > 0) {
+      const savedHere =
+        event.type === 'local_mutation_committed' && event.workspaceId === workspaceId;
+      if (savedHere || (event.type === 'sync_completed' && event.changesCount > 0)) {
         void loadProductionData();
       }
     });
     return unsub;
-  }, [syncEngine, isProduction, loadProductionData]);
+  }, [syncEngine, isProduction, loadProductionData, workspaceId]);
 
   useEffect(() => {
     return () => {
@@ -1339,68 +1344,35 @@ export const TodayView: React.FC<TodayViewProps> = ({
       contentContainerStyle={styles.scrollContent}
       keyboardShouldPersistTaps="handled"
     >
-      {/* Date & Restrained Greeting */}
-      <View style={styles.greetingHeader}>
+      {onOpenNori && (
         <View
-          style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
+          style={[
+            styles.noriBar,
+            { backgroundColor: palette.surface, borderColor: palette.border.strong },
+          ]}
         >
-          <Text style={[styles.greetingDate, { color: palette.text.secondary }]}>
-            {todayDate} · {viewingTimezone}
-          </Text>
           <Pressable
-            testID="mobile-customize-today-btn"
+            testID="today-tell-nori"
             accessibilityRole="button"
-            accessibilityLabel="Customize Today screen"
-            onPress={() => setIsCustomizing(true)}
-            style={{ padding: spacing.xs }}
+            accessibilityLabel="Tell Nori anything"
+            onPress={() => onOpenNori('write')}
+            style={styles.noriWrite}
           >
-            <Text style={{ fontSize: 13, fontWeight: '700', color: palette.action.primary }}>
-              <Icon name="settings" /> Customize
+            <Text style={{ fontSize: 16, color: palette.text.secondary }}>
+              What’s on your mind?
             </Text>
           </Pressable>
+          <Pressable
+            testID="today-talk-to-nori"
+            accessibilityRole="button"
+            accessibilityLabel="Talk to Nori"
+            onPress={() => onOpenNori('talk')}
+            style={[styles.noriTalk, { backgroundColor: palette.action.primary }]}
+          >
+            <Icon name="microphone" size={20} color={palette.action.label} />
+          </Pressable>
         </View>
-        <Text
-          accessibilityRole="header"
-          style={[styles.greetingTitle, { color: palette.text.primary }]}
-        >
-          Today
-        </Text>
-      </View>
-
-      {/* State switchers for verification & demonstration */}
-      <View style={styles.stateSelector}>
-        <Text style={[styles.stateSelectorLabel, { color: palette.text.secondary }]}>
-          State Preview:
-        </Text>
-        <View style={styles.stateButtonGroup}>
-          {(['normal', 'empty', 'loading', 'error'] as const).map((s) => (
-            <Pressable
-              key={s}
-              testID={`state-btn-${s}`}
-              accessibilityRole="button"
-              accessibilityLabel={`Show ${s} state`}
-              accessibilityState={{ selected: demoState === s }}
-              onPress={() => setDemoState(s)}
-              style={[
-                styles.stateButton,
-                {
-                  backgroundColor: demoState === s ? palette.action.primary : palette.surfaceRaised,
-                  borderColor: palette.border.subtle,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.stateButtonText,
-                  { color: demoState === s ? palette.action.label : palette.text.primary },
-                ]}
-              >
-                {s.charAt(0).toUpperCase() + s.slice(1)}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-      </View>
+      )}
 
       {/* Production Loading State */}
       {isProduction && isLoading && (
@@ -1499,108 +1471,45 @@ export const TodayView: React.FC<TodayViewProps> = ({
         </ScrollView>
       )}
 
-      {/* Loading State */}
-      {demoState === 'loading' && (
-        <View testID="today-loading-state" style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={palette.action.primary} />
-          <Text style={[styles.loadingText, { color: palette.text.secondary }]}>
-            Loading today&apos;s agenda...
-          </Text>
-        </View>
-      )}
-
-      {/* Error State */}
-      {demoState === 'error' && (
-        <View testID="today-error-state" style={styles.errorContainer}>
-          <MobileFeedback
-            severity="danger"
-            message="Failed to synchronize today's items with workspace storage."
-            themeMode={themeMode}
-          />
-          <View style={{ marginTop: spacing.sm }}>
-            <MobileButton
-              variant="secondary"
-              themeMode={themeMode}
-              onPress={() => setDemoState('normal')}
-              accessibilityLabel="Retry connection"
-            >
-              Retry Connection
-            </MobileButton>
-          </View>
-        </View>
-      )}
-
-      {/* Empty State */}
-      {demoState === 'empty' && (
-        <MobileEmptyState
-          testID="today-empty-state"
-          title="All caught up for today"
-          description="You have no remaining tasks or routines scheduled for today. Take time to reflect or plan ahead."
-          actionLabel="Create task"
-          onAction={onOpenCreate}
-          themeMode={themeMode}
-        />
-      )}
-
       {/* Normal State: Render Customizable Cards */}
-      {demoState === 'normal' && (!isProduction || (!isLoading && !errorMessage)) && (
+      {(!isProduction || (!isLoading && !errorMessage)) && (
         <>
           {visibleWidgets.map((widget) => {
             const cardTitle = widget.customLabel || DEFAULT_WIDGET_LABELS[widget.id];
 
             // 1. Routines Card
             if (widget.id === 'routines') {
+              const todaysRoutines = routines.filter((routine) => getTodayOccurrence(routine.id));
+              if (todaysRoutines.length === 0) return null;
               return (
                 <View key={widget.id} style={styles.section} testID="today-routines-section">
                   <View style={styles.sectionHeaderRow}>
                     <Text style={[styles.sectionTitle, { color: palette.text.primary }]}>
-                      {cardTitle} ({progress.completedCount}/{routines.length} completed)
+                      {cardTitle}
                     </Text>
-                  </View>
-
-                  <View
-                    style={[
-                      styles.gentleProgressBanner,
-                      {
-                        backgroundColor: palette.surfaceRaised,
-                        borderColor: palette.border.subtle,
-                      },
-                    ]}
-                  >
-                    <Text style={[styles.gentleProgressText, { color: palette.text.primary }]}>
-                      {progress.message}
+                    <Text style={[styles.sectionSubtitle, { color: palette.text.secondary }]}>
+                      {progress.completedCount} of {todaysRoutines.length} done
                     </Text>
                   </View>
 
                   <MobileCard themeMode={themeMode}>
-                    {routines.length === 0 ? (
-                      <Text
-                        style={{ color: palette.text.secondary, fontSize: 13, padding: spacing.sm }}
-                      >
-                        No routines scheduled for today.
-                      </Text>
-                    ) : (
-                      routines.map((routine) => {
-                        const occ = getTodayOccurrence(routine.id);
-                        return (
-                          <MobileRoutineRow
-                            key={routine.id}
-                            routine={routine}
-                            occurrence={occ}
-                            viewingDate={todayDate}
-                            themeMode={themeMode}
-                            onComplete={handleCompleteRoutine}
-                            onSkip={handleSkipRoutine}
-                            onReopen={handleReopenRoutine}
-                            onViewHistory={(id) => {
-                              const r = routines.find((item) => item.id === id);
-                              if (r) void handleOpenHistory(r);
-                            }}
-                            testID={`mobile-routine-row-${routine.id}`}
-                          />
-                        );
-                      })
-                    )}
+                    {todaysRoutines.map((routine) => (
+                      <MobileRoutineRow
+                        key={routine.id}
+                        routine={routine}
+                        occurrence={getTodayOccurrence(routine.id)}
+                        viewingDate={todayDate}
+                        themeMode={themeMode}
+                        onComplete={handleCompleteRoutine}
+                        onSkip={handleSkipRoutine}
+                        onReopen={handleReopenRoutine}
+                        onViewHistory={(id) => {
+                          const r = routines.find((item) => item.id === id);
+                          if (r) void handleOpenHistory(r);
+                        }}
+                        testID={`mobile-routine-row-${routine.id}`}
+                      />
+                    ))}
                   </MobileCard>
                 </View>
               );
@@ -1612,34 +1521,51 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 <View key={widget.id} style={styles.section} testID="today-tasks-section">
                   <View style={styles.sectionHeaderRow}>
                     <Text style={[styles.sectionTitle, { color: palette.text.primary }]}>
-                      {cardTitle} ({dueTodayTasks.filter((t) => !t.completed).length})
-                    </Text>
-                    <Text style={[styles.sectionSubtitle, { color: palette.text.secondary }]}>
-                      One-off tasks
+                      {cardTitle}
                     </Text>
                   </View>
 
-                  <MobileCard themeMode={themeMode}>
-                    {dueTodayTasks.length === 0 ? (
-                      <Text
-                        style={{ color: palette.text.secondary, fontSize: 13, padding: spacing.sm }}
-                      >
-                        No tasks due today.
-                      </Text>
-                    ) : (
-                      dueTodayTasks.map((task) => (
+                  {todayEvents.length + dueTodayTasks.length === 0 ? (
+                    <Text
+                      testID="today-empty-state"
+                      style={[styles.emptyText, { color: palette.text.secondary }]}
+                    >
+                      Nothing planned yet. Tell Nori what’s coming up.
+                    </Text>
+                  ) : (
+                    <MobileCard themeMode={themeMode}>
+                      {todayEvents.map((event) => (
+                        <MobileListRow
+                          key={event.id}
+                          variant="divided"
+                          title={event.title}
+                          metadata={event.time ?? undefined}
+                          leading={<Icon name="calendar" size={20} color={palette.action.primary} />}
+                          themeMode={themeMode}
+                          onPress={onNavigateToPlan}
+                          accessibilityLabel={`${event.title}, ${event.time ?? ''}, event`}
+                        />
+                      ))}
+                      {dueTodayTasks.map((task) => (
                         <MobileListRow
                           key={task.id}
+                          variant="divided"
                           title={task.title}
-                          metadata={task.due}
-                          selected={task.completed}
+                          metadata={task.due || undefined}
+                          leading={
+                            <Icon
+                              name={task.completed ? 'check-circle' : 'circle'}
+                              size={20}
+                              color={palette.action.primary}
+                            />
+                          }
                           themeMode={themeMode}
                           onPress={() => toggleTask(task.id)}
                           accessibilityLabel={`${task.title}, ${task.completed ? 'completed' : 'not completed'}`}
                         />
-                      ))
-                    )}
-                  </MobileCard>
+                      ))}
+                    </MobileCard>
+                  )}
 
                   {/* Overdue collapsible group */}
                   {overdueTasks.length > 0 && (
@@ -1683,25 +1609,46 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
             // 3. Upcoming Summary Card
             if (widget.id === 'upcoming_summary') {
+              if (upcoming.length === 0) return null;
               return (
                 <View key={widget.id} style={styles.section} testID="today-upcoming-section">
-                  <Text style={[styles.sectionTitle, { color: palette.text.primary }]}>
-                    {cardTitle}
-                  </Text>
-                  <MobileCard themeMode={themeMode}>
-                    <Text style={[styles.cardBody, { color: palette.text.secondary }]}>
-                      Upcoming priorities and routine schedule for the next seven days.
+                  <View style={styles.sectionHeaderRow}>
+                    <Text style={[styles.sectionTitle, { color: palette.text.primary }]}>
+                      {cardTitle}
                     </Text>
-                    <View style={styles.cardAction}>
-                      <MobileButton
-                        variant="subtle"
-                        themeMode={themeMode}
-                        onPress={onNavigateToPlan}
-                        accessibilityLabel="View full schedule in Plan"
-                      >
-                        View Full Schedule in Plan <Icon name="arrow-right" />
-                      </MobileButton>
-                    </View>
+                    <MobileButton
+                      variant="subtle"
+                      themeMode={themeMode}
+                      onPress={onNavigateToPlan}
+                      accessibilityLabel="View full schedule in Plan"
+                    >
+                      See all
+                    </MobileButton>
+                  </View>
+                  <MobileCard themeMode={themeMode}>
+                    {upcoming.slice(0, 5).map((item) => {
+                      const when = [describeAgendaDay(item.date, todayDate), item.time]
+                        .filter(Boolean)
+                        .join(', ');
+                      return (
+                        <MobileListRow
+                          key={item.id}
+                          variant="divided"
+                          title={item.title}
+                          metadata={when}
+                          leading={
+                            <Icon
+                              name={item.kind === 'event' ? 'calendar' : 'circle'}
+                              size={20}
+                              color={palette.action.primary}
+                            />
+                          }
+                          themeMode={themeMode}
+                          onPress={onNavigateToPlan}
+                          accessibilityLabel={`${item.title}, ${when}`}
+                        />
+                      );
+                    })}
                   </MobileCard>
                 </View>
               );
@@ -1789,27 +1736,16 @@ export const TodayView: React.FC<TodayViewProps> = ({
             if (widget.id === 'journal_prompt') {
               return (
                 <View key={widget.id} style={styles.section} testID="today-journal-section">
-                  <Text style={[styles.sectionTitle, { color: palette.text.primary }]}>
-                    {cardTitle}
-                  </Text>
-                  <MobileCard themeMode={themeMode}>
-                    <Text style={[styles.cardPrompt, { color: palette.text.primary }]}>
-                      What is one thing that brought clarity today?
-                    </Text>
-                    <Text style={[styles.cardBody, { color: palette.text.secondary }]}>
-                      Private reflection entries are protected.
-                    </Text>
-                    <View style={styles.cardAction}>
-                      <MobileButton
-                        variant="secondary"
-                        themeMode={themeMode}
-                        onPress={onNavigateToJournal}
-                        accessibilityLabel="Write reflection in Journal"
-                      >
-                        <Icon name="edit" /> Write in Journal
-                      </MobileButton>
-                    </View>
-                  </MobileCard>
+                  <MobileListRow
+                    title={widget.customLabel || 'Write in your journal'}
+                    leading={<Icon name="book" size={20} color={palette.action.primary} />}
+                    trailing={
+                      <Icon name="chevron-right" size={18} color={palette.text.secondary} />
+                    }
+                    themeMode={themeMode}
+                    onPress={onNavigateToJournal}
+                    accessibilityLabel="Write reflection in Journal"
+                  />
                 </View>
               );
             }
@@ -1924,6 +1860,17 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
             return null;
           })}
+          <View style={styles.customize}>
+            <MobileButton
+              testID="mobile-customize-today-btn"
+              variant="subtle"
+              themeMode={themeMode}
+              onPress={() => setIsCustomizing(true)}
+              accessibilityLabel="Customize Today screen"
+            >
+              Customize this page
+            </MobileButton>
+          </View>
         </>
       )}
 
@@ -2469,44 +2416,33 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     paddingBottom: spacing.xxl,
   },
-  greetingHeader: {
-    marginBottom: spacing.md,
-  },
-  greetingDate: {
-    fontSize: 13,
-    fontWeight: '500',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  greetingTitle: {
-    fontSize: 24,
-    fontWeight: '800',
-    marginTop: 2,
-  },
-  stateSelector: {
-    marginBottom: spacing.md,
-  },
-  stateSelectorLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    marginBottom: spacing.xs,
-  },
-  stateButtonGroup: {
+  noriBar: {
     flexDirection: 'row',
-    gap: spacing.xs,
-  },
-  stateButton: {
-    flex: 1,
-    minHeight: 36,
-    borderRadius: radii.sm,
+    alignItems: 'center',
     borderWidth: 1,
+    borderRadius: 29,
+    marginBottom: spacing.lg,
+  },
+  noriWrite: {
+    flex: 1,
+    minHeight: 56,
+    justifyContent: 'center',
+    paddingLeft: 20,
+  },
+  noriTalk: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 4,
+    marginRight: 4,
   },
-  stateButtonText: {
-    fontSize: 12,
-    fontWeight: '600',
+  emptyText: {
+    fontSize: 15,
+    lineHeight: 22,
+  },
+  customize: {
+    alignItems: 'center',
   },
   loadingContainer: {
     padding: spacing.xl,
@@ -2536,16 +2472,6 @@ const styles = StyleSheet.create({
   },
   sectionSubtitle: {
     fontSize: 12,
-  },
-  gentleProgressBanner: {
-    padding: spacing.sm,
-    borderRadius: radii.sm,
-    borderWidth: 1,
-    marginBottom: spacing.sm,
-  },
-  gentleProgressText: {
-    fontSize: 13,
-    fontWeight: '500',
   },
   cardBody: {
     fontSize: 13,

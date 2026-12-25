@@ -1,3 +1,4 @@
+import { isExactAlarmGranted } from '../native/deviceFeatures.js';
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import type { DaynoriApiClient } from '@daynori/api-client';
@@ -169,7 +170,7 @@ export async function getNotificationCapabilityAsync(): Promise<NotificationCapa
       canDeliverPush,
       hasPushToken,
       pushTokenType: hasPushToken ? storedTokenType || 'expo_push' : 'none',
-      isExactAlarmPermitted: false, // Invariant: ordinary best-effort reminders on both platforms
+      isExactAlarmPermitted: isExactAlarmGranted(),
       platform,
       details,
     };

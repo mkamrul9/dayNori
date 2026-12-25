@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-18",
+  "updatedAt": "2026-12-25",
   "activePhase": null,
   "nextPhase": null,
-  "schedulingDecision": "Owner selected Phase 131 visual refresh on 2026-11-18; its bounded local design acceptance is complete. Phase 130 and public release remain blocked pending a new candidate, authenticated staging evidence, scale, and external operations gates.",
+  "schedulingDecision": "Owner selected Phase 132 (Nori alarms, voice, widget, and new colours) on 2026-12-25; its bounded local acceptance is complete. Phase 130 and public release remain blocked pending a new candidate, authenticated staging evidence, scale, and external operations gates.",
   "note": "Phase 37 release gate, Phase 38 private beta, and phases 39-45 remain recorded as blocked / provisional pending external infrastructure, independent external security audit, physical hardware, and release gates. Phases 61–62 blocked on Mac/device/TestFlight/store evidence. Phase 63 not started. Phase 102 assembled canonical owner publication review record (docs/release/v2-authorized-publication-record.md) and machine-readable register (artifacts/phase102/publication-review-record.json), separated bounded beta from full V2, recorded web readiness independently from Android, executed 7 publication rehearsals in tests/e2e/phase102-v2-publication-rehearsal.test.ts, and reconciled 11 gates; release signing credentials (OWNER-SIGNING-KEYS), owner release authorization (OWNER-RELEASE-AUTH), live human research (DEF-V2-013), physical TalkBack (DEF-V2-011), and external audits (DEF-V2-004, DEF-V2-008) remain open.",
   "phases": [
     {
@@ -771,6 +771,12 @@
       "status": "complete",
       "report": "docs/phase-reports/phase-131.md",
       "reason": "Day Path violet/coral identity and core web/mobile tokens, assets, navigation, cards, and motion delivered. Final full build and typecheck passed; 94 focused visual/accessibility/gating tests passed. Forty-two synthetic desktop/phone light/dark captures showed no overflow or theme mismatch, and reduced motion and Menu focus checks passed. This completes Phase 131's bounded visual acceptance only. Full test suite, new release candidate, authenticated staging, capacity, and standing publication gates remain open."
+    },
+    {
+      "id": "132",
+      "status": "complete",
+      "report": "docs/phase-reports/phase-132.md",
+      "reason": "Nori files typed or spoken messages, sets alarms from the same sentence, and rings on web and Android; Android gains a home-screen widget, and both apps use the Daylight identity with a simpler Today. Complete for the local implementation only. A language model, web push keys, a new release candidate, staging evidence, paid capacity, Play review of exact alarms, and owner launch authorization remain open."
     }
   ]
 }

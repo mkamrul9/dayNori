@@ -1,11 +1,11 @@
-import {
-  StyleSheet,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { colors, radii, touchTargets, type ThemeMode } from '@daynori/design-tokens';
 import { Icon } from '@daynori/ui-mobile';
-import type { NoriCompanionPosition, NoriCompanionPreferences, NoriCompanionState } from '@daynori/contracts';
+import type {
+  NoriCompanionPosition,
+  NoriCompanionPreferences,
+  NoriCompanionState,
+} from '@daynori/contracts';
 import {
   calculateNoriSafeCoordinates,
   getNoriStateAccessibilityLabel,

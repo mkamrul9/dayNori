@@ -42,4 +42,6 @@ export * from './feedback/index.js';
 export * from './organizerProposals.js';
 export * from './audioTranscription.js';
 export * from './noriCompanion.js';
+export * from './smartCapture.js';
+export { alarmLeadMinutes, type CaptureAlarm } from './captureAlarm.js';
 

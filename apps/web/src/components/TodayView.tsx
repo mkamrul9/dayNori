@@ -5,7 +5,7 @@ import { Icon } from '@daynori/ui-web';
 import React, { useState, useEffect, useRef, useId, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { useTourOptional } from '../tours/TourContext';
-import { colors, radii, spacing, touchTargets, typography } from '@daynori/design-tokens';
+import { colors, radii, spacing, typography } from '@daynori/design-tokens';
 import {
   Button,
   Card,
@@ -19,13 +19,22 @@ import {
 } from '@daynori/ui-web';
 import { useShell } from './ShellContext';
 import { useAuth } from './AuthContext';
-import { IndexedDbLocalRepository } from '../data/indexedDbRepository';
-import { createWebSyncEngine } from '../data/syncAdapter';
+import { useNori } from '../nori/NoriContext';
+import { NoriComposer } from '../nori/NoriComposer';
+import type { IndexedDbLocalRepository } from '../data/indexedDbRepository';
+import {
+  createWorkspaceEngine,
+  onWorkspaceChange,
+  openLocalWorkspace,
+  startWorkspaceEngine,
+  type LocalWorkspaceStore,
+} from '../data/localWorkspace';
 import {
   type SyncEngine,
   type RoutineRecord,
   type RoutineOccurrenceRecord,
   type TaskRecord,
+  type CalendarEventRecord,
   type ItemHeaderRecord,
   type CloudSyncStatus,
 } from '@daynori/sync';
@@ -105,18 +114,137 @@ function getRecentItemHref(item: RecentItemEntry): string {
   }
 }
 
-function toSyncBadgeStatus(status: CloudSyncStatus): SyncStatusKind {
+function toSyncBadgeStatus(status: CloudSyncStatus, persistent: boolean): SyncStatusKind {
   if (status === 'synced') return 'synced';
-  if (status === 'saved_locally') return 'device';
+  if (status === 'saved_locally') return persistent ? 'device' : 'waiting';
   if (status === 'error' || status === 'conflict' || status === 'needs_attention') return 'error';
   return 'waiting';
+}
+
+interface AgendaEntry {
+  key: string;
+  title: string;
+  href: string;
+  icon: string;
+  date: string;
+  lastDate: string;
+  time: string | null;
+  /** Orders entries within a day; empty for whole-day entries, which lead it. */
+  sortKey: string;
+}
+
+function formatClock(instant: Date, timezone: string): string {
+  return new Intl.DateTimeFormat(undefined, {
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: timezone,
+  }).format(instant);
+}
+
+function formatAgendaDay(date: string, today: string): string {
+  if (date === addCalendarDays(today, 1)) return 'Tomorrow';
+  return new Intl.DateTimeFormat(undefined, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  }).format(new Date(`${date}T00:00:00Z`));
+}
+
+function toAgendaEvent(event: CalendarEventRecord, timezone: string): AgendaEntry {
+  const start = !event.allDay && event.startAt ? new Date(event.startAt) : null;
+  const date = start ? getCalendarDateInTimezone(start, timezone) : (event.startDate ?? '');
+  const lastDate =
+    start && event.endAt
+      ? // An event ending exactly at midnight belongs to the day before.
+        getCalendarDateInTimezone(new Date(Date.parse(event.endAt) - 1), timezone)
+      : (event.endDate ?? date);
+  return {
+    key: `event-${event.id}`,
+    title: event.title,
+    href: '/plan/calendar',
+    icon: 'calendar',
+    date,
+    lastDate: lastDate < date ? date : lastDate,
+    time: start ? formatClock(start, timezone) : 'All day',
+    sortKey: start ? start.toISOString() : '',
+  };
+}
+
+function byAgendaTime(a: AgendaEntry, b: AgendaEntry): number {
+  return a.date.localeCompare(b.date) || a.sortKey.localeCompare(b.sortKey);
+}
+
+function AgendaList({ entries, today }: { entries: AgendaEntry[]; today?: string }) {
+  return (
+    <ul className="dn-list">
+      {entries.map((entry) => (
+        <li key={entry.key}>
+          <Link href={entry.href} className="dn-row">
+            <Icon name={entry.icon} size={20} color="var(--dn-action)" />
+            <span className="dn-row-title">{entry.title}</span>
+            <span className="dn-row-meta">
+              {[today ? formatAgendaDay(entry.date, today) : null, entry.time]
+                .filter(Boolean)
+                .join(', ')}
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function TaskCheckRow({
+  task,
+  timezone,
+  overdue = false,
+  onToggle,
+}: {
+  task: TaskRecord;
+  timezone: string;
+  overdue?: boolean;
+  onToggle: (id: string) => void;
+}) {
+  const done = task.status === 'completed';
+  const meta = overdue
+    ? 'Overdue'
+    : task.deadline.type === 'timed'
+      ? formatClock(new Date(task.deadline.timestamp), timezone)
+      : task.priority === 'urgent'
+        ? 'Urgent'
+        : task.priority === 'high'
+          ? 'High priority'
+          : null;
+  return (
+    <li className="dn-row" data-done={done}>
+      <label className="dn-check">
+        <input
+          type="checkbox"
+          id={`check-${task.id}`}
+          checked={done}
+          onChange={() => onToggle(task.id)}
+          aria-label={`Mark "${task.title}" as ${done ? 'incomplete' : 'complete'}`}
+        />
+      </label>
+      <Link href={`/plan?taskId=${task.id}`} className="dn-row-title">
+        {task.title}
+      </Link>
+      {meta ? (
+        <span className="dn-row-meta" data-tone={overdue ? 'danger' : undefined}>
+          {meta}
+        </span>
+      ) : null}
+    </li>
+  );
 }
 
 export const TodayView: React.FC = () => {
   const tour = useTourOptional();
   const liveRegionId = useId();
-  const { themeMode, themePreference, setTheme, activeModal, openModal } = useShell();
+  const { themeMode, themePreference, setTheme, activeModal } = useShell();
   const palette = colors[themeMode];
+  const nori = useNori();
   const { workspaceId, user, csrfToken, preferences: authPreferences } = useAuth();
 
   // Viewing timezone from account preferences with device timezone fallback
@@ -156,6 +284,7 @@ export const TodayView: React.FC = () => {
   const [routines, setRoutines] = useState<RoutineRecord[]>([]);
   const [occurrences, setOccurrences] = useState<RoutineOccurrenceRecord[]>([]);
   const [tasks, setTasks] = useState<TaskRecord[]>([]);
+  const [events, setEvents] = useState<CalendarEventRecord[]>([]);
   const [recentItems, setRecentItems] = useState<RecentItemEntry[]>([]);
   const [workspaceFolders, setWorkspaceFolders] = useState<Array<{ id: string; name: string }>>([]);
 
@@ -196,6 +325,7 @@ export const TodayView: React.FC = () => {
 
   // Storage and Sync references
   const localRepoRef = useRef<IndexedDbLocalRepository | null>(null);
+  const storeRef = useRef<LocalWorkspaceStore | null>(null);
   const syncEngineRef = useRef<SyncEngine | null>(null);
 
   // Scope tracker to clear stale visible data on account changes and ignore late results
@@ -210,6 +340,7 @@ export const TodayView: React.FC = () => {
     setRoutines([]);
     setOccurrences([]);
     setTasks([]);
+    setEvents([]);
     setRecentItems([]);
     setWorkspaceFolders([]);
     setHomeLayout(getDefaultHomeLayout());
@@ -277,26 +408,18 @@ export const TodayView: React.FC = () => {
     const currentScope = { workspaceId, userId: user?.id || null };
 
     try {
+      const namespace = { userId: user?.id || 'anonymous', workspaceId };
       if (!localRepoRef.current) {
-        const repo = new IndexedDbLocalRepository();
-        await repo.initialize({
-          userId: user?.id || 'anonymous',
-          workspaceId,
-        });
-        localRepoRef.current = repo;
+        const opened = await openLocalWorkspace(namespace);
+        storeRef.current = opened;
+        localRepoRef.current = opened.repository;
       }
 
       const client = createWebApiClient({ csrfToken });
 
-      if (!syncEngineRef.current) {
-        const engine = createWebSyncEngine({
-          repository: localRepoRef.current,
-          apiClient: client,
-          namespace: {
-            userId: user?.id || 'anonymous',
-            workspaceId,
-          },
-        });
+      const store = storeRef.current;
+      if (!syncEngineRef.current && store) {
+        const engine = createWorkspaceEngine(store, namespace, client);
         syncEngineRef.current = engine;
 
         // Subscribe to synchronization updates so arriving records appear without manual reload
@@ -307,19 +430,19 @@ export const TodayView: React.FC = () => {
           )
             return;
           if (event.type === 'state_changed') {
-            setSyncStatus(toSyncBadgeStatus(event.status));
+            setSyncStatus(toSyncBadgeStatus(event.status, store.persistent));
           }
           if (event.type === 'sync_completed' && event.changesCount > 0) {
             void loadData();
           }
         });
 
-        await engine.start();
+        await startWorkspaceEngine(engine, store);
         if (
           activeScopeRef.current.workspaceId === currentScope.workspaceId &&
           activeScopeRef.current.userId === currentScope.userId
         ) {
-          setSyncStatus(toSyncBadgeStatus(engine.getOverallCloudStatus()));
+          setSyncStatus(toSyncBadgeStatus(engine.getOverallCloudStatus(), store.persistent));
         }
       }
 
@@ -491,6 +614,7 @@ export const TodayView: React.FC = () => {
 
       // 4. Load tasks
       const allTasks = await repo.listTasks(workspaceId);
+      const allEvents = await repo.listCalendarEvents(workspaceId);
 
       // 5. Load recent items across canonical types (with privacy redaction)
       try {
@@ -551,6 +675,7 @@ export const TodayView: React.FC = () => {
       setRoutines(loadedRoutines);
       setOccurrences(updatedOccurrences);
       setTasks(allTasks);
+      setEvents(allEvents.filter((event) => !event.isArchived));
       setIsLoading(false);
     } catch (err: unknown) {
       setErrorMessage(err instanceof Error ? err.message : String(err));
@@ -610,9 +735,12 @@ export const TodayView: React.FC = () => {
       if (localRepoRef.current) {
         void localRepoRef.current.close();
         localRepoRef.current = null;
+        storeRef.current = null;
       }
     };
   }, [loadData]);
+
+  useEffect(() => onWorkspaceChange(() => void loadData()), [loadData]);
 
   // Refresh Today layout and shortcut presentation when onboarding or replay finishes
   const prevModalRef = useRef(activeModal);
@@ -644,35 +772,45 @@ export const TodayView: React.FC = () => {
     );
   }, [tasks, viewingTimezone]);
 
-  // Upcoming 7-day summary metrics
-  const upcomingSummary = useMemo(() => {
-    const in7Days = addCalendarDays(todayDate, 7);
-    const upcomingTaskCount = tasks.filter((t) => {
-      if (t.deletedAt !== null || t.status === 'completed' || !t.deadline) return false;
-      const refDate = new Date();
-      if (isTaskDueToday({ deadline: t.deadline }, refDate, viewingTimezone)) return false;
-      if (isTaskOverdue({ status: t.status, deadline: t.deadline }, refDate, viewingTimezone))
-        return false;
-      let dStr: string | null = null;
-      if (t.deadline.type === 'date') {
-        dStr = t.deadline.date;
-      } else if (t.deadline.type === 'timed') {
-        dStr = getCalendarDateInTimezone(new Date(t.deadline.timestamp), viewingTimezone);
-      }
-      if (!dStr) return false;
-      return dStr > todayDate && dStr <= in7Days;
-    }).length;
+  const todayEvents = useMemo(
+    () =>
+      events
+        .map((event) => toAgendaEvent(event, viewingTimezone))
+        .filter((event) => event.date <= todayDate && event.lastDate >= todayDate)
+        .sort(byAgendaTime),
+    [events, todayDate, viewingTimezone]
+  );
 
-    const upcomingRoutineCount = occurrences.filter(
-      (o) => o.scheduledDate > todayDate && o.scheduledDate <= in7Days && o.status !== 'cancelled'
-    ).length;
-
-    return {
-      upcomingTaskCount,
-      upcomingRoutineCount,
-      totalUpcoming: upcomingTaskCount + upcomingRoutineCount,
-    };
-  }, [tasks, occurrences, todayDate, viewingTimezone]);
+  // What is coming in the next seven days, after today.
+  const upcoming = useMemo<AgendaEntry[]>(() => {
+    const lastDay = addCalendarDays(todayDate, 7);
+    const entries: AgendaEntry[] = events
+      .map((event) => toAgendaEvent(event, viewingTimezone))
+      .filter((event) => event.date > todayDate);
+    for (const task of tasks) {
+      if (task.deletedAt !== null || task.status === 'completed' || task.status === 'cancelled')
+        continue;
+      if (task.deadline.type === 'none') continue;
+      const timed = task.deadline.type === 'timed' ? new Date(task.deadline.timestamp) : null;
+      const date = timed
+        ? getCalendarDateInTimezone(timed, viewingTimezone)
+        : task.deadline.type === 'date'
+          ? task.deadline.date
+          : '';
+      if (date <= todayDate) continue;
+      entries.push({
+        key: `task-${task.id}`,
+        title: task.title,
+        href: `/plan?taskId=${task.id}`,
+        icon: 'check-circle',
+        date,
+        lastDate: date,
+        time: timed ? formatClock(timed, viewingTimezone) : null,
+        sortKey: timed ? timed.toISOString() : '',
+      });
+    }
+    return entries.filter((entry) => entry.date <= lastDay).sort(byAgendaTime);
+  }, [events, tasks, todayDate, viewingTimezone]);
 
   // Today's paired routine items
   const todayRoutineItems = useMemo(() => {
@@ -1414,10 +1552,12 @@ export const TodayView: React.FC = () => {
 
   const visibleShortcuts = useMemo(() => {
     return [...homeLayout.moduleShortcuts]
-      .filter((s) => s.visible)
+      .filter((s) => s.visible && !['today', 'plan', 'library', 'journal'].includes(s.id))
       .sort((a, b) => a.order - b.order);
   }, [homeLayout.moduleShortcuts]);
 
+  const shownSyncStatus: SyncStatusKind =
+    typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : syncStatus;
   const cardPadding = homeLayout.density === 'compact' ? spacing.sm : spacing.base;
 
   return (
@@ -1452,109 +1592,37 @@ export const TodayView: React.FC = () => {
           marginBottom: `${spacing.lg}px`,
         }}
       >
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            alignItems: 'flex-start',
-            gap: `${spacing.base}px`,
-            flexWrap: 'wrap',
-            minWidth: 0,
-          }}
-        >
-          <div style={{ minWidth: 0 }}>
-            <h1
-              id="today-heading"
-              className="daynori-break"
-              style={{
-                margin: 0,
-                fontSize: `${typography.webScale.pageTitle}px`,
-                fontWeight: 700,
-                color: palette.text.primary,
-                letterSpacing: '-0.3px',
-              }}
-            >
-              Today
-            </h1>
-            <p
-              className="daynori-break"
-              style={{
-                margin: 0,
-                marginTop: '4px',
-                fontSize: `${typography.webScale.body}px`,
-                color: palette.text.secondary,
-              }}
-            >
-              {new Date().toLocaleDateString(undefined, {
+        <div className="dn-page-head">
+          <div>
+            <h1 id="today-heading">Today</h1>
+            <p>
+              {currentNow.toLocaleDateString(undefined, {
                 weekday: 'long',
                 month: 'long',
                 day: 'numeric',
-                year: 'numeric',
                 timeZone: viewingTimezone,
               })}
-              <span style={{ color: palette.text.muted }}> · {viewingTimezone}</span>
             </p>
-            {user && workspaceId ? (
-              <div style={{ marginTop: spacing.sm }}>
-                <SyncStatusBadge
-                  status={
-                    typeof navigator !== 'undefined' && navigator.onLine === false
-                      ? 'offline'
-                      : syncStatus
-                  }
-                  themeMode={themeMode}
-                />
-              </div>
-            ) : null}
           </div>
-
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: `${spacing.xs}px`,
-              flexWrap: 'wrap',
-              minWidth: 0,
-            }}
-          >
-            <Button
-              id="today-create-btn"
-              variant="secondary"
-              size="compact"
-              themeMode={themeMode}
-              onClick={() => openModal('create')}
-              aria-label="Create"
-              className="desktop-only"
-            >
-              <Icon name="plus" /> Create
-            </Button>
-            <Button
+          {user && workspaceId ? (
+            <button
+              type="button"
               id="customize-today-btn"
-              variant="primary"
-              size="compact"
-              themeMode={themeMode}
+              className="dn-icon-button"
               onClick={() => setIsCustomizing(true)}
               aria-label="Customize Today"
             >
-              <Icon name="settings" /> Customize
-            </Button>
-
-            <Button
-              id="create-routine-btn"
-              variant="subtle"
-              size="compact"
-              themeMode={themeMode}
-              onClick={() => {
-                setEditingRoutine(null);
-                setIsEditorOpen(true);
-              }}
-              aria-label="Add routine"
-            >
-              <Icon name="plus" /> <span className="hide-below-380">Add </span>routine
-            </Button>
-          </div>
+              <Icon name="sliders" size={20} />
+            </button>
+          ) : null}
         </div>
+        {/* Sync is only worth space here when something still needs to happen. */}
+        {user && workspaceId && !isLoading && shownSyncStatus !== 'synced' ? (
+          <div>
+            <SyncStatusBadge status={shownSyncStatus} themeMode={themeMode} />
+          </div>
+        ) : null}
+        <NoriComposer placeholder="What’s on your mind?" onSend={(text) => nori.open(text)} />
       </section>
 
       {/* Success Notification */}
@@ -1640,15 +1708,11 @@ export const TodayView: React.FC = () => {
           {visibleShortcuts.map((shortcut) => {
             const label = shortcut.customLabel || DEFAULT_MODULE_LABELS[shortcut.id] || shortcut.id;
             const href = MODULE_SHORTCUT_HREFS[shortcut.id] || '/';
-            const duplicatesBottomNav = ['today', 'plan', 'library', 'journal'].includes(
-              shortcut.id
-            );
             return (
               <Link
                 key={shortcut.id}
                 href={href}
                 id={`shortcut-${shortcut.id}`}
-                className={duplicatesBottomNav ? 'desktop-only' : undefined}
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -1790,488 +1854,165 @@ export const TodayView: React.FC = () => {
         />
       ) : (
         /* Render Customizable Cards in Configured Order */
-        <div style={{ display: 'flex', flexDirection: 'column', gap: `${spacing.base}px` }}>
+        <div className="dn-sections" data-density={homeLayout.density}>
           {visibleWidgets.map((widget) => {
             const cardTitle = widget.customLabel || DEFAULT_WIDGET_LABELS[widget.id];
 
-            // 1. Tasks Card
+            // 1. What is on today: events first, then tasks
             if (widget.id === 'tasks') {
+              const doneCount = tasksDueToday.filter((t) => t.status === 'completed').length;
+              const isClear =
+                tasksDueToday.length === 0 && overdueTasks.length === 0 && todayEvents.length === 0;
               return (
-                <Card key={widget.id} variant="calm" themeMode={themeMode} style={{ padding: 0 }}>
-                  <div style={{ padding: `${cardPadding}px` }}>
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        marginBottom: `${spacing.sm}px`,
-                      }}
-                    >
-                      <div>
-                        <h2
-                          id="tasks-card-heading"
-                          style={{
-                            margin: 0,
-                            fontSize: `${typography.webScale.sectionHeading}px`,
-                            color: palette.text.primary,
-                            fontWeight: 700,
-                          }}
-                        >
-                          {cardTitle}
-                        </h2>
-                        <span style={{ fontSize: '12px', color: palette.text.secondary }}>
-                          One-off tasks and deadlines due today
-                        </span>
-                      </div>
-                      <span
-                        style={{
-                          fontSize: '12px',
-                          fontWeight: 600,
-                          color: palette.text.secondary,
-                        }}
-                      >
-                        {tasksDueToday.filter((t) => t.status === 'completed').length} of{' '}
-                        {tasksDueToday.length} done
+                <section
+                  key={widget.id}
+                  className="dn-section"
+                  aria-labelledby="tasks-card-heading"
+                >
+                  <div className="dn-section-head">
+                    <h2 id="tasks-card-heading">{cardTitle}</h2>
+                    {tasksDueToday.length > 0 ? (
+                      <span>
+                        {doneCount} of {tasksDueToday.length} done
                       </span>
-                    </div>
-
-                    {/* Tasks Due Today List */}
-                    <div role="list" aria-label="Tasks due today">
-                      {tasksDueToday.length === 0 ? (
-                        <div
-                          style={{
-                            padding: `${spacing.sm}px 0`,
-                            color: palette.text.secondary,
-                            fontSize: '13px',
-                          }}
-                        >
-                          No tasks due today.
-                        </div>
-                      ) : (
-                        tasksDueToday.map((task) => (
-                          <div
-                            key={task.id}
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              minHeight: `${touchTargets.webMin}px`,
-                              padding: `${spacing.xs}px 0`,
-                              borderBottom: `1px solid ${palette.border.subtle}`,
-                              gap: `${spacing.sm}px`,
-                            }}
-                          >
-                            <input
-                              type="checkbox"
-                              id={`check-${task.id}`}
-                              checked={task.status === 'completed'}
-                              onChange={() => toggleTask(task.id)}
-                              aria-label={`Mark "${task.title}" as ${task.status === 'completed' ? 'incomplete' : 'complete'}`}
-                              style={{
-                                width: '20px',
-                                height: '20px',
-                                cursor: 'pointer',
-                                accentColor: palette.action.primary,
-                              }}
+                    ) : null}
+                  </div>
+                  {isClear ? (
+                    <p className="dn-empty">Nothing planned yet. Tell Nori what’s coming up.</p>
+                  ) : (
+                    <div className="dn-surface">
+                      {todayEvents.length > 0 ? <AgendaList entries={todayEvents} /> : null}
+                      {tasksDueToday.length > 0 ? (
+                        <ul className="dn-list" aria-label="Tasks due today">
+                          {tasksDueToday.map((task) => (
+                            <TaskCheckRow
+                              key={task.id}
+                              task={task}
+                              timezone={viewingTimezone}
+                              onToggle={toggleTask}
                             />
-                            <label
-                              htmlFor={`check-${task.id}`}
-                              style={{
-                                flex: 1,
-                                cursor: 'pointer',
-                                fontSize: `${typography.webScale.body}px`,
-                                color:
-                                  task.status === 'completed'
-                                    ? palette.text.secondary
-                                    : palette.text.primary,
-                                textDecoration:
-                                  task.status === 'completed' ? 'line-through' : 'none',
-                              }}
-                            >
-                              {task.title}
-                            </label>
-                            <span
-                              style={{
-                                fontSize: '11px',
-                                fontWeight: 700,
-                                padding: '2px 8px',
-                                borderRadius: `${radii.pill}px`,
-                                backgroundColor: palette.surfaceRaised,
-                                color: palette.text.secondary,
-                                border: `1px solid ${palette.border.subtle}`,
-                              }}
-                            >
-                              {task.priority}
-                            </span>
-                          </div>
-                        ))
-                      )}
-                    </div>
-
-                    {/* Collapsible Overdue Tasks Group */}
-                    {overdueTasks.length > 0 && (
-                      <div style={{ marginTop: `${spacing.sm}px` }}>
-                        <button
-                          type="button"
-                          id="toggle-overdue-btn"
-                          onClick={() => setIsOverdueExpanded((v) => !v)}
-                          aria-expanded={isOverdueExpanded}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: `${spacing.xs}px`,
-                            background: 'none',
-                            border: 'none',
-                            color: palette.status.danger,
-                            fontSize: '12px',
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            padding: '4px 0',
-                          }}
-                        >
-                          <span>
-                            <Icon name={isOverdueExpanded ? 'chevron-down' : 'chevron-right'} />
-                          </span>
-                          <span>
-                            {overdueTasks.length} overdue task{overdueTasks.length === 1 ? '' : 's'}
-                          </span>
-                        </button>
-
-                        {isOverdueExpanded && (
-                          <div
-                            role="list"
-                            aria-label="Overdue tasks"
-                            style={{
-                              marginTop: `${spacing.xs}px`,
-                              paddingLeft: `${spacing.base}px`,
-                              borderLeft: `2px solid ${palette.status.danger}`,
-                            }}
+                          ))}
+                        </ul>
+                      ) : null}
+                      {overdueTasks.length > 0 ? (
+                        <>
+                          <button
+                            type="button"
+                            id="toggle-overdue-btn"
+                            className="dn-row dn-row-button"
+                            onClick={() => setIsOverdueExpanded((v) => !v)}
+                            aria-expanded={isOverdueExpanded}
                           >
-                            {overdueTasks.map((task) => (
-                              <div
-                                key={task.id}
-                                style={{
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  minHeight: '36px',
-                                  padding: '4px 0',
-                                  gap: `${spacing.sm}px`,
-                                }}
-                              >
-                                <input
-                                  type="checkbox"
-                                  id={`check-overdue-${task.id}`}
-                                  checked={task.status === 'completed'}
-                                  onChange={() => toggleTask(task.id)}
-                                  aria-label={`Mark overdue "${task.title}" as complete`}
-                                  style={{
-                                    width: '18px',
-                                    height: '18px',
-                                    cursor: 'pointer',
-                                    accentColor: palette.action.primary,
-                                  }}
+                            <Icon
+                              name={isOverdueExpanded ? 'chevron-down' : 'chevron-right'}
+                              size={20}
+                            />
+                            <span className="dn-row-title">
+                              {overdueTasks.length} overdue task
+                              {overdueTasks.length === 1 ? '' : 's'}
+                            </span>
+                          </button>
+                          {isOverdueExpanded ? (
+                            <ul className="dn-list" aria-label="Overdue tasks">
+                              {overdueTasks.map((task) => (
+                                <TaskCheckRow
+                                  key={task.id}
+                                  task={task}
+                                  timezone={viewingTimezone}
+                                  overdue
+                                  onToggle={toggleTask}
                                 />
-                                <label
-                                  htmlFor={`check-overdue-${task.id}`}
-                                  style={{
-                                    flex: 1,
-                                    fontSize: '13px',
-                                    color: palette.text.primary,
-                                  }}
-                                >
-                                  {task.title}
-                                </label>
-                                <span style={{ fontSize: '11px', color: palette.status.danger }}>
-                                  Overdue
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    <div style={{ marginTop: `${spacing.md}px` }}>
-                      <Link
-                        href="/plan"
-                        style={{
-                          color: palette.action.primary,
-                          fontSize: '13px',
-                          fontWeight: 600,
-                          textDecoration: 'none',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          minHeight: '32px',
-                        }}
-                      >
-                        View all tasks in Plan <Icon name="arrow-right" />
-                      </Link>
+                              ))}
+                            </ul>
+                          ) : null}
+                        </>
+                      ) : null}
                     </div>
-                  </div>
-                </Card>
+                  )}
+                </section>
               );
             }
 
-            // 2. Routines Card
+            // 2. Routines, shown once there is at least one
             if (widget.id === 'routines') {
+              if (todayRoutineItems.length === 0) return null;
               return (
-                <Card key={widget.id} variant="calm" themeMode={themeMode} style={{ padding: 0 }}>
-                  <div style={{ padding: `${cardPadding}px` }}>
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        marginBottom: `${spacing.xs}px`,
-                        flexWrap: 'wrap',
-                        gap: `${spacing.xs}px`,
-                      }}
-                    >
-                      <div>
-                        <h2
-                          id="routines-card-heading"
-                          style={{
-                            margin: 0,
-                            fontSize: `${typography.webScale.sectionHeading}px`,
-                            color: palette.text.primary,
-                            fontWeight: 700,
-                          }}
-                        >
-                          {cardTitle}
-                        </h2>
-                        <span style={{ fontSize: '12px', color: palette.text.secondary }}>
-                          Gentle daily habit checklist · Independent completion
-                        </span>
-                      </div>
-
-                      <div
-                        style={{
-                          fontSize: '13px',
-                          fontWeight: 700,
-                          color: palette.action.primary,
-                        }}
-                      >
-                        {progress.completedCount} of {progress.totalScheduled} completed
-                      </div>
-                    </div>
-
-                    {/* Progress Bar */}
-                    {progress.totalScheduled > 0 && (
-                      <div
-                        style={{
-                          width: '100%',
-                          height: '6px',
-                          backgroundColor: palette.surfaceRaised,
-                          borderRadius: `${radii.pill}px`,
-                          overflow: 'hidden',
-                          margin: `${spacing.xs}px 0 ${spacing.sm}px 0`,
-                        }}
-                      >
-                        <div
-                          style={{
-                            width: `${progress.completionRate}%`,
-                            height: '100%',
-                            backgroundColor: palette.action.primary,
-                            borderRadius: `${radii.pill}px`,
-                            transition: 'width 250ms ease',
-                          }}
-                        />
-                      </div>
-                    )}
-
-                    {/* Routine Checklist Items */}
-                    <div role="list" aria-label="Today's routines checklist">
-                      {todayRoutineItems.length === 0 ? (
-                        <div
-                          style={{
-                            padding: `${spacing.md}px 0`,
-                            color: palette.text.secondary,
-                            fontSize: '13px',
-                            textAlign: 'center',
-                          }}
-                        >
-                          No routines scheduled for today.
-                        </div>
-                      ) : (
-                        todayRoutineItems.map(({ routine, occurrence, routineDate }) => (
-                          <RoutineRow
-                            key={routine.id}
-                            routine={{
-                              id: routine.id,
-                              title: routine.title,
-                              details: routine.details,
-                              frequency: routine.frequency,
-                              weekdays: routine.weekdays,
-                              timezone: routine.timezone,
-                              scheduledTime: routine.scheduledTime,
-                              isPaused: routine.isPaused,
-                              isArchived: routine.isArchived,
-                            }}
-                            occurrence={occurrence}
-                            viewingDate={routineDate}
-                            themeMode={themeMode}
-                            onComplete={handleCompleteOccurrence}
-                            onSkip={handleSkipOccurrence}
-                            onReopen={handleReopenOccurrence}
-                            onEdit={(id) => {
-                              const r = routines.find((item) => item.id === id);
-                              if (r) {
-                                setEditingRoutine(r);
-                                setIsEditorOpen(true);
-                                void tour?.captureEvidence(r.id)({
-                                  type: 'entity_opened',
-                                  entityId: r.id,
-                                  entityType: 'routine',
-                                  recordLoaded: true,
-                                });
-                              }
-                            }}
-                            onViewHistory={(id) => {
-                              const r = routines.find((item) => item.id === id);
-                              if (r) {
-                                void handleOpenHistory(r);
-                              }
-                            }}
-                            onTogglePause={handleTogglePauseRoutine}
-                          />
-                        ))
-                      )}
-                    </div>
-
-                    <div
-                      style={{
-                        marginTop: `${spacing.sm}px`,
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                      }}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingRoutine(null);
-                          setIsEditorOpen(true);
-                        }}
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          color: palette.action.primary,
-                          fontSize: '13px',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                          padding: 0,
-                          minHeight: '32px',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                        }}
-                      >
-                        + Add another routine
-                      </button>
-                    </div>
+                <section
+                  key={widget.id}
+                  className="dn-section"
+                  aria-labelledby="routines-card-heading"
+                >
+                  <div className="dn-section-head">
+                    <h2 id="routines-card-heading">{cardTitle}</h2>
+                    <span>
+                      {progress.completedCount} of {progress.totalScheduled} done
+                    </span>
                   </div>
-                </Card>
+                  <div className="dn-surface" role="list" aria-label="Today's routines checklist">
+                    {todayRoutineItems.map(({ routine, occurrence, routineDate }) => (
+                      <RoutineRow
+                        key={routine.id}
+                        routine={{
+                          id: routine.id,
+                          title: routine.title,
+                          details: routine.details,
+                          frequency: routine.frequency,
+                          weekdays: routine.weekdays,
+                          timezone: routine.timezone,
+                          scheduledTime: routine.scheduledTime,
+                          isPaused: routine.isPaused,
+                          isArchived: routine.isArchived,
+                        }}
+                        occurrence={occurrence}
+                        viewingDate={routineDate}
+                        themeMode={themeMode}
+                        onComplete={handleCompleteOccurrence}
+                        onSkip={handleSkipOccurrence}
+                        onReopen={handleReopenOccurrence}
+                        onEdit={(id) => {
+                          const r = routines.find((item) => item.id === id);
+                          if (r) {
+                            setEditingRoutine(r);
+                            setIsEditorOpen(true);
+                            void tour?.captureEvidence(r.id)({
+                              type: 'entity_opened',
+                              entityId: r.id,
+                              entityType: 'routine',
+                              recordLoaded: true,
+                            });
+                          }
+                        }}
+                        onViewHistory={(id) => {
+                          const r = routines.find((item) => item.id === id);
+                          if (r) {
+                            void handleOpenHistory(r);
+                          }
+                        }}
+                        onTogglePause={handleTogglePauseRoutine}
+                      />
+                    ))}
+                  </div>
+                </section>
               );
             }
 
-            // 3. Upcoming Summary Card (Next 7 Days)
+            // 3. The next seven days
             if (widget.id === 'upcoming_summary') {
+              if (upcoming.length === 0) return null;
               return (
-                <Card key={widget.id} variant="calm" themeMode={themeMode} style={{ padding: 0 }}>
-                  <div style={{ padding: `${cardPadding}px` }}>
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        marginBottom: `${spacing.xs}px`,
-                      }}
-                    >
-                      <div>
-                        <h2
-                          id="upcoming-card-heading"
-                          style={{
-                            margin: 0,
-                            fontSize: `${typography.webScale.sectionHeading}px`,
-                            color: palette.text.primary,
-                            fontWeight: 700,
-                          }}
-                        >
-                          {cardTitle}
-                        </h2>
-                        <span style={{ fontSize: '12px', color: palette.text.secondary }}>
-                          Lookahead for the coming week
-                        </span>
-                      </div>
-                      <Link
-                        href="/plan"
-                        style={{
-                          fontSize: '13px',
-                          color: palette.action.primary,
-                          fontWeight: 600,
-                          textDecoration: 'none',
-                        }}
-                      >
-                        Open Plan <Icon name="arrow-right" />
-                      </Link>
-                    </div>
-
-                    <div
-                      style={{
-                        display: 'flex',
-                        gap: `${spacing.base}px`,
-                        marginTop: `${spacing.sm}px`,
-                        flexWrap: 'wrap',
-                      }}
-                    >
-                      <div
-                        style={{
-                          flex: 1,
-                          minWidth: '140px',
-                          padding: `${spacing.sm}px`,
-                          backgroundColor: palette.surfaceRaised,
-                          borderRadius: `${radii.sm}px`,
-                          border: '1px solid transparent',
-                        }}
-                      >
-                        <div
-                          style={{
-                            fontSize: '20px',
-                            fontWeight: 800,
-                            color: palette.action.primary,
-                          }}
-                        >
-                          {upcomingSummary.upcomingTaskCount}
-                        </div>
-                        <div style={{ fontSize: '12px', color: palette.text.secondary }}>
-                          Tasks in next 7 days
-                        </div>
-                      </div>
-
-                      <div
-                        style={{
-                          flex: 1,
-                          minWidth: '140px',
-                          padding: `${spacing.sm}px`,
-                          backgroundColor: palette.surfaceRaised,
-                          borderRadius: `${radii.sm}px`,
-                          border: '1px solid transparent',
-                        }}
-                      >
-                        <div
-                          style={{
-                            fontSize: '20px',
-                            fontWeight: 800,
-                            color: palette.action.primary,
-                          }}
-                        >
-                          {upcomingSummary.upcomingRoutineCount}
-                        </div>
-                        <div style={{ fontSize: '12px', color: palette.text.secondary }}>
-                          Scheduled routines
-                        </div>
-                      </div>
-                    </div>
+                <section
+                  key={widget.id}
+                  className="dn-section"
+                  aria-labelledby="upcoming-card-heading"
+                >
+                  <div className="dn-section-head">
+                    <h2 id="upcoming-card-heading">{cardTitle}</h2>
+                    <Link href="/plan/calendar">Calendar</Link>
                   </div>
-                </Card>
+                  <div className="dn-surface">
+                    <AgendaList entries={upcoming.slice(0, 6)} today={todayDate} />
+                  </div>
+                </section>
               );
             }
 
@@ -2433,234 +2174,81 @@ export const TodayView: React.FC = () => {
               );
             }
 
-            // 5. Journal Reflection Card (No body preview!)
+            // 5. Journal (never a body preview)
             if (widget.id === 'journal_prompt') {
               return (
-                <Card key={widget.id} variant="calm" themeMode={themeMode} style={{ padding: 0 }}>
-                  <div style={{ padding: `${cardPadding}px` }}>
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        flexWrap: 'wrap',
-                        gap: `${spacing.xs}px`,
-                      }}
-                    >
-                      <div>
-                        <h2
-                          id="journal-card-heading"
-                          style={{
-                            margin: 0,
-                            fontSize: `${typography.webScale.sectionHeading}px`,
-                            color: palette.text.primary,
-                            fontWeight: 700,
-                          }}
-                        >
-                          {cardTitle}
-                        </h2>
-                        <span style={{ fontSize: '12px', color: palette.text.secondary }}>
-                          Take a quiet moment to write about your day
-                        </span>
-                      </div>
-                      <Link
-                        href="/journal"
-                        id="write-journal-today-btn"
-                        style={{
-                          padding: '6px 14px',
-                          borderRadius: `${radii.sm}px`,
-                          backgroundColor: palette.action.primary,
-                          color: '#ffffff',
-                          fontSize: '13px',
-                          fontWeight: 600,
-                          textDecoration: 'none',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                          minHeight: '34px',
-                          boxShadow:
-                            themeMode === 'dark'
-                              ? '0 2px 8px rgba(0, 0, 0, 0.4)'
-                              : '0 2px 8px rgba(98, 61, 232, 0.2)',
-                          transition: 'background-color 140ms ease, transform 100ms ease',
-                        }}
-                      >
-                        Write reflection <Icon name="arrow-right" />
-                      </Link>
-                    </div>
-                  </div>
-                </Card>
+                <Link
+                  key={widget.id}
+                  href="/journal"
+                  id="write-journal-today-btn"
+                  className="dn-row dn-surface"
+                >
+                  <Icon name="book" size={20} color="var(--dn-action)" />
+                  <span className="dn-row-title">Write in your journal</span>
+                  <Icon name="chevron-right" size={18} />
+                </Link>
               );
             }
 
-            // 6. Recent Items Card
+            // 6. Recently updated
             if (widget.id === 'recent_items') {
+              if (recentItems.length === 0) return null;
               return (
-                <Card key={widget.id} variant="calm" themeMode={themeMode} style={{ padding: 0 }}>
-                  <div style={{ padding: `${cardPadding}px` }}>
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        marginBottom: `${spacing.sm}px`,
-                      }}
-                    >
-                      <h2
-                        id="recent-items-heading"
-                        style={{
-                          margin: 0,
-                          fontSize: `${typography.webScale.sectionHeading}px`,
-                          color: palette.text.primary,
-                          fontWeight: 700,
-                        }}
-                      >
-                        {cardTitle}
-                      </h2>
-                      <span style={{ fontSize: '12px', color: palette.text.secondary }}>
-                        Recently updated
-                      </span>
-                    </div>
-
-                    <div role="list" aria-label="Recent items">
-                      {recentItems.length === 0 ? (
-                        <div
-                          style={{
-                            fontSize: '13px',
-                            color: palette.text.secondary,
-                            padding: '4px 0',
-                          }}
-                        >
-                          No recent items found.
-                        </div>
-                      ) : (
-                        recentItems.map((item) => (
-                          <Link
-                            key={item.id}
-                            href={getRecentItemHref(item)}
-                            id={`recent-item-${item.id}`}
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'space-between',
-                              padding: `${spacing.xs}px 0`,
-                              borderBottom: `1px solid ${palette.border.subtle}`,
-                              textDecoration: 'none',
-                              color: 'inherit',
-                            }}
-                          >
-                            <span
-                              style={{
-                                fontSize: '13px',
-                                color: palette.text.primary,
-                                fontWeight: 500,
-                              }}
-                            >
-                              {item.title}
-                            </span>
-                            <span
-                              style={{
-                                fontSize: '11px',
-                                textTransform: 'uppercase',
-                                padding: '2px 6px',
-                                borderRadius: `${radii.pill}px`,
-                                backgroundColor: palette.surfaceRaised,
-                                color: palette.text.secondary,
-                              }}
-                            >
-                              {item.type}
-                            </span>
-                          </Link>
-                        ))
-                      )}
-                    </div>
+                <section
+                  key={widget.id}
+                  className="dn-section"
+                  aria-labelledby="recent-items-heading"
+                >
+                  <div className="dn-section-head">
+                    <h2 id="recent-items-heading">{cardTitle}</h2>
                   </div>
-                </Card>
+                  <ul className="dn-surface dn-list" aria-label="Recent items">
+                    {recentItems.map((item) => (
+                      <li key={item.id}>
+                        <Link
+                          href={getRecentItemHref(item)}
+                          id={`recent-item-${item.id}`}
+                          className="dn-row"
+                        >
+                          <span className="dn-row-title">{item.title}</span>
+                          <span className="dn-row-meta">
+                            {item.type.charAt(0).toUpperCase() + item.type.slice(1)}
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
               );
             }
 
-            // 7. Favorite Folders Card
+            // 7. Favorite folders
             if (widget.id === 'favorite_folders') {
               const activeFavs = workspaceFolders.filter((f) =>
                 homeLayout.favoriteFolderIds.includes(f.id)
               );
-
+              if (activeFavs.length === 0) return null;
               return (
-                <Card key={widget.id} variant="calm" themeMode={themeMode} style={{ padding: 0 }}>
-                  <div style={{ padding: `${cardPadding}px` }}>
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        marginBottom: `${spacing.sm}px`,
-                      }}
-                    >
-                      <h2
-                        id="favorite-folders-heading"
-                        style={{
-                          margin: 0,
-                          fontSize: `${typography.webScale.sectionHeading}px`,
-                          color: palette.text.primary,
-                          fontWeight: 700,
-                        }}
-                      >
-                        {cardTitle}
-                      </h2>
-                      <Link
-                        href="/library"
-                        style={{
-                          fontSize: '12px',
-                          color: palette.action.primary,
-                          textDecoration: 'none',
-                        }}
-                      >
-                        Browse all <Icon name="arrow-right" />
-                      </Link>
-                    </div>
-
-                    <div style={{ display: 'flex', gap: `${spacing.xs}px`, flexWrap: 'wrap' }}>
-                      {activeFavs.length === 0 ? (
-                        <div
-                          style={{
-                            fontSize: '13px',
-                            color: palette.text.secondary,
-                            padding: '4px 0',
-                          }}
-                        >
-                          No favorite folders pinned yet. Use Customize Today to pin your key
-                          folders.
-                        </div>
-                      ) : (
-                        activeFavs.map((f) => (
-                          <Link
-                            key={f.id}
-                            href={`/library?folderId=${f.id}`}
-                            style={{
-                              padding: '6px 14px',
-                              borderRadius: `${radii.pill}px`,
-                              backgroundColor: palette.surfaceRaised,
-                              border: '1px solid transparent',
-                              color: palette.text.primary,
-                              fontSize: '13px',
-                              fontWeight: 500,
-                              textDecoration: 'none',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '6px',
-                              transition: 'background-color 140ms ease, border-color 140ms ease',
-                            }}
-                          >
-                            <span style={{ color: palette.action.primary }}>
-                              <Icon name="folder" size={16} />
-                            </span>{' '}
-                            {f.name}
-                          </Link>
-                        ))
-                      )}
-                    </div>
+                <section
+                  key={widget.id}
+                  className="dn-section"
+                  aria-labelledby="favorite-folders-heading"
+                >
+                  <div className="dn-section-head">
+                    <h2 id="favorite-folders-heading">{cardTitle}</h2>
+                    <Link href="/library">Library</Link>
                   </div>
-                </Card>
+                  <ul className="dn-surface dn-list">
+                    {activeFavs.map((f) => (
+                      <li key={f.id}>
+                        <Link href={`/library?folderId=${f.id}`} className="dn-row">
+                          <Icon name="folder" size={20} color="var(--dn-action)" />
+                          <span className="dn-row-title">{f.name}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
               );
             }
 

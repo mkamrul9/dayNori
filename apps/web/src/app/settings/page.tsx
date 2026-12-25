@@ -18,10 +18,7 @@ export default function SettingsPage() {
   const palette = colors[themeMode];
 
   return (
-    <SettingsPageChrome
-      title="Settings"
-      description="Choose a group. Appearance, privacy, and workspace controls open on focused subpages."
-    >
+    <SettingsPageChrome title="Settings" description="Make Daynori yours.">
       <nav aria-label="Settings groups">
         <div
           style={{

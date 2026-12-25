@@ -3,7 +3,7 @@
 import { Icon } from '@daynori/ui-web';
 import { isCorePreview } from '../config/preview';
 import React, { useState, useEffect, useRef } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { colors, radii, spacing } from '@daynori/design-tokens';
 import {
   Button,
@@ -29,6 +29,7 @@ import { useAuth } from './AuthContext';
 import { AuthModal } from './AuthModal';
 import { OnboardingTutorial } from './OnboardingTutorial';
 import { AssistantPanel } from './AssistantPanel';
+import { NoriChat } from '../nori/NoriChat';
 import { NoriCompanionLauncher } from './NoriCompanionLauncher';
 import { ContextualHelpLink } from './ContextualHelpLink';
 import { TourTarget } from '../tours/TourTarget';
@@ -45,7 +46,6 @@ import type { SearchResultItem, SearchItemType } from '@daynori/contracts';
 export const AppModals: React.FC = () => {
   const tour = useTour();
   const router = useRouter();
-  const pathname = usePathname();
   const {
     themeMode,
     toggleTheme,
@@ -65,7 +65,7 @@ export const AppModals: React.FC = () => {
     preferences,
     savePreferences,
   } = useAuth();
-  const { primaryTabs, pins, isOperator } = useFeatureNavigation();
+  const { pins, isOperator } = useFeatureNavigation();
 
   const palette = colors[themeMode];
   const [searchQuery, setSearchQuery] = useState('');
@@ -1455,193 +1455,35 @@ export const AppModals: React.FC = () => {
         </div>
       </Dialog>
 
-      {/* 5. Mobile Navigation Drawer */}
+      {/* 5. Mobile menu: only what the header and bottom bar do not already offer */}
       <Dialog
         isOpen={isMobileDrawerOpen}
         onClose={() => setMobileDrawerOpen(false)}
         title="Menu"
-        description="Main places and more tools."
         themeMode={themeMode}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: `${spacing.xs}px` }}>
-          <p
-            style={{
-              margin: 0,
-              fontSize: 11,
-              fontWeight: 700,
-              letterSpacing: '0.04em',
-              textTransform: 'uppercase',
-              color: palette.text.secondary,
-            }}
-          >
-            Primary
-          </p>
-          {primaryTabs.map((tab) => (
-            <ListRow
-              key={tab.id}
-              title={tab.label}
-              variant="flat"
-              selected={
-                tab.webPath === '/today'
-                  ? pathname === '/' || pathname === '/today'
-                  : pathname.startsWith(tab.webPath)
-              }
-              leading={<Icon name={tab.icon} size={20} />}
-              onClick={() => navigateTo(tab.webPath)}
-              themeMode={themeMode}
-            />
-          ))}
-          {pins.length > 0 ? (
-            <>
-              <p
-                style={{
-                  margin: `${spacing.xs}px 0 0`,
-                  fontSize: 11,
-                  fontWeight: 700,
-                  letterSpacing: '0.04em',
-                  textTransform: 'uppercase',
-                  color: palette.text.secondary,
-                }}
-              >
-                Pins
-              </p>
-              {pins.map((pin) => (
-                <ListRow
-                  key={pin.id}
-                  title={pin.label}
-                  variant="flat"
-                  leading={<Icon name={pin.icon} size={20} />}
-                  onClick={() => navigateTo(pin.webPath)}
-                  themeMode={themeMode}
-                />
-              ))}
-            </>
-          ) : null}
-          <div
-            style={{
-              borderTop: `1px solid ${themeMode === 'dark' ? palette.border.subtle : 'rgba(23, 35, 58, 0.08)'}`,
-              margin: `${spacing.xs}px 0`,
-            }}
-          />
-          <p
-            style={{
-              margin: 0,
-              fontSize: 11,
-              fontWeight: 700,
-              letterSpacing: '0.04em',
-              textTransform: 'uppercase',
-              color: palette.text.secondary,
-            }}
-          >
-            Utilities
-          </p>
-          <ListRow
-            id="mobile-menu-theme-toggle"
-            title={themeMode === 'light' ? 'Switch to Dark Theme' : 'Switch to Light Theme'}
-            subtitle={`Current mode: ${themeMode === 'light' ? 'Lilac light' : 'Midnight violet'}`}
-            variant="flat"
-            leading={
-              <span
-                aria-hidden="true"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: '8px',
-                  backgroundColor: palette.action.subtle,
-                  color: palette.action.primary,
-                  border:
-                    themeMode === 'dark'
-                      ? `1px solid ${palette.border.subtle}`
-                      : '1px solid transparent',
-                }}
-              >
-                <Icon name={themeMode === 'light' ? 'moon' : 'sun'} size={18} />
-              </span>
-            }
-            onClick={() => {
-              toggleTheme();
-            }}
-            themeMode={themeMode}
-          />
-          <ListRow
-            title="Search"
-            subtitle="Find tasks, notes, and journal entries"
-            variant="flat"
-            leading={<Icon name="search" size={20} />}
-            onClick={() => {
-              setMobileDrawerOpen(false);
-              openModal('search');
-            }}
-            themeMode={themeMode}
-          />
-          <ListRow
-            title="All features"
-            subtitle="Find, pin, hide, or restore modules"
-            variant="flat"
-            onClick={() => navigateTo('/features')}
-            themeMode={themeMode}
-          />
-          <ListRow
-            title="Calendar"
-            subtitle="See Plan on a calendar"
-            variant="flat"
-            onClick={() => navigateTo('/plan/calendar')}
-            themeMode={themeMode}
-          />
-          <ListRow
-            title="Help & tutorial"
-            subtitle="How-tos and replay the beginner guide"
-            variant="flat"
-            onClick={() => navigateTo('/help')}
-            themeMode={themeMode}
-          />
-          <ListRow
-            title="Support"
-            subtitle="Self-serve links and contact status"
-            variant="flat"
-            onClick={() => navigateTo('/support')}
-            themeMode={themeMode}
-          />
-          <ListRow
-            title="Settings"
-            subtitle="Theme, language, and account tools"
-            variant="flat"
-            onClick={() => navigateTo('/settings')}
-            themeMode={themeMode}
-          />
-          <ListRow
-            title="Sync status"
-            subtitle="Connection and offline queue"
-            variant="flat"
-            onClick={() => {
-              closeModal();
-              openModal('sync-diagnostics');
-            }}
-            themeMode={themeMode}
-          />
-          <ListRow
-            title="Recovery export"
-            subtitle="Export local drafts if needed"
-            variant="flat"
-            onClick={() => {
-              closeModal();
-              openModal('recovery-export');
-            }}
-            themeMode={themeMode}
-          />
-          {isOperator ? (
-            <ListRow
-              title="Developer"
-              subtitle="Operator tools"
-              variant="flat"
-              onClick={() => navigateTo('/developer')}
-              themeMode={themeMode}
-            />
-          ) : null}
-        </div>
+        <nav aria-label="More places" className="dn-menu-list">
+          {[
+            { href: '/plan/calendar', label: 'Calendar', icon: 'calendar' },
+            ...pins.map((pin) => ({ href: pin.webPath, label: pin.label, icon: pin.icon })),
+            { href: '/features', label: 'All features', icon: 'sliders' },
+            { href: '/settings', label: 'Settings', icon: 'settings' },
+            { href: '/help', label: 'Help', icon: 'help' },
+            ...(isOperator ? [{ href: '/developer', label: 'Developer', icon: 'code' }] : []),
+          ]
+            // A pinned Calendar would otherwise appear twice.
+            .filter((entry, index, all) => all.findIndex((e) => e.href === entry.href) === index)
+            .map((entry) => (
+              <button key={entry.href} type="button" onClick={() => navigateTo(entry.href)}>
+                <Icon name={entry.icon} size={22} />
+                {entry.label}
+              </button>
+            ))}
+          <button id="mobile-menu-theme-toggle" type="button" onClick={toggleTheme}>
+            <Icon name={themeMode === 'light' ? 'moon' : 'sun'} size={22} />
+            {themeMode === 'light' ? 'Dark mode' : 'Light mode'}
+          </button>
+        </nav>
       </Dialog>
 
       {/* 6. Accessible Auth Modal */}
@@ -1723,23 +1565,28 @@ export const AppModals: React.FC = () => {
           });
         }}
       />
-      {/* 12. Phase 92 Assistant Panel (Persistent slide-out drawer) */}
+      {/* 12. Nori: files what people tell it, on this device */}
+      <NoriChat
+        isOpen={activeModal === 'assistant' && isAuthenticated && Boolean(workspaceId)}
+        onClose={closeModal}
+      />
+      {/* 13. The gated retrieval assistant (Phase 92) stays an operator-only preview */}
       <AssistantPanel
-        isOpen={activeModal === 'assistant'}
+        isOpen={activeModal === 'assistant-preview' && isOperator}
         onClose={closeModal}
         csrfToken={csrfToken}
         themeMode={themeMode}
         personalWorkspaceId={workspaceId}
       />
-      {/* 13. Phase 96 Nori Companion Launcher (Optional corner launcher) */}
+      {/* 14. Phase 96 Nori Companion Launcher (Optional corner launcher) */}
       {isOperator && isAuthenticated && workspaceId ? (
         <NoriCompanionLauncher
-          isOpen={activeModal === 'assistant'}
+          isOpen={activeModal === 'assistant-preview'}
           onToggleOpen={() => {
-            if (activeModal === 'assistant') {
+            if (activeModal === 'assistant-preview') {
               closeModal();
             } else {
-              openModal('assistant');
+              openModal('assistant-preview');
             }
           }}
           themeMode={themeMode}

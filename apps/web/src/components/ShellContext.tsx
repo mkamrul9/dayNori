@@ -1,8 +1,14 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { colors, type ThemeMode } from '@daynori/design-tokens';
+import { colors, type DaynoriColors, type ThemeMode } from '@daynori/design-tokens';
+import {
+  readThemePreference,
+  rememberThemeMode,
+  writeThemePreference,
+  type ThemePreference,
+} from './themePreference';
 
 export type ShellModal =
   | 'search'
@@ -16,8 +22,8 @@ export type ShellModal =
   | 'conflict-review'
   | 'workspace-portability'
   | 'assistant'
+  | 'assistant-preview'
   | null;
-export type ThemePreference = 'system' | 'light' | 'dark';
 
 export interface ShellContextType {
   themeMode: ThemeMode;
@@ -40,6 +46,28 @@ export interface ShellContextType {
   setShortcutsEnabled: (enabled: boolean) => void;
 }
 
+/** Exposes the shared colour tokens to stylesheets, so rules never repeat a hex value. */
+function themeVariables(palette: DaynoriColors): React.CSSProperties {
+  return {
+    '--dn-background': palette.background,
+    '--dn-surface': palette.surface,
+    '--dn-surface-raised': palette.surfaceRaised,
+    '--dn-text': palette.text.primary,
+    '--dn-text-secondary': palette.text.secondary,
+    '--dn-text-muted': palette.text.muted,
+    '--dn-action': palette.action.primary,
+    '--dn-action-hover': palette.action.primaryHover,
+    '--dn-action-label': palette.action.label,
+    '--dn-action-subtle': palette.action.subtle,
+    '--dn-action-subtle-text': palette.action.subtleText,
+    '--dn-disabled': palette.action.disabled,
+    '--dn-disabled-text': palette.action.disabledText,
+    '--dn-danger': palette.status.danger,
+    '--dn-border': palette.border.subtle,
+    '--dn-border-strong': palette.border.strong,
+  } as React.CSSProperties;
+}
+
 const ShellContext = createContext<ShellContextType | undefined>(undefined);
 
 export const useShell = () => {
@@ -50,38 +78,24 @@ export const useShell = () => {
   return context;
 };
 
-export const ShellProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const ShellProvider: React.FC<{
+  children: React.ReactNode;
+  initialThemeMode?: ThemeMode;
+}> = ({ children, initialThemeMode = 'light' }) => {
   const router = useRouter();
   const pathname = usePathname();
 
-  const [themePreference, setThemePreference] = useState<ThemePreference>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const stored = window.localStorage.getItem('daynori_theme');
-        if (stored === 'light' || stored === 'dark' || stored === 'system') {
-          return stored;
-        }
-      } catch {
-        /* ignore storage access error */
-      }
-    }
-    return 'system';
-  });
-  const [systemIsDark, setSystemIsDark] = useState<boolean>(() => {
-    if (typeof window !== 'undefined' && window.matchMedia) {
-      return window.matchMedia('(prefers-color-scheme: dark)').matches;
-    }
-    return false;
-  });
+  // The first render must match the server's, so it uses the mode from the cookie. The saved
+  // preference and the device setting are read straight after.
+  const [themePreference, setThemePreference] = useState<ThemePreference>('system');
+  const [systemIsDark, setSystemIsDark] = useState(initialThemeMode === 'dark');
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    try {
-      window.localStorage.setItem('daynori_theme', themePreference);
-    } catch {
-      /* ignore storage access error */
+    setThemePreference(readThemePreference());
+    if (window.matchMedia) {
+      setSystemIsDark(window.matchMedia('(prefers-color-scheme: dark)').matches);
     }
-  }, [themePreference]);
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return;
@@ -96,16 +110,15 @@ export const ShellProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const themeMode: ThemeMode =
     themePreference === 'system' ? (systemIsDark ? 'dark' : 'light') : themePreference;
 
-  const toggleTheme = () => {
-    setThemePreference((prev) => {
-      const currentEffective = prev === 'system' ? (systemIsDark ? 'dark' : 'light') : prev;
-      return currentEffective === 'light' ? 'dark' : 'light';
-    });
-  };
+  const setTheme = useCallback((preference: ThemePreference) => {
+    setThemePreference(preference);
+    writeThemePreference(preference);
+  }, []);
 
-  const setTheme = (mode: ThemePreference) => {
-    setThemePreference(mode);
-  };
+  const toggleTheme = useCallback(
+    () => setTheme(themeMode === 'light' ? 'dark' : 'light'),
+    [setTheme, themeMode]
+  );
 
   const [textScale, setTextScale] = useState<number>(100);
   const [direction, setDirection] = useState<'ltr' | 'rtl'>('ltr');
@@ -119,6 +132,7 @@ export const ShellProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', themeMode);
     document.documentElement.style.colorScheme = themeMode;
+    rememberThemeMode(themeMode);
     document.documentElement.dir = direction;
     if (typeof window !== 'undefined') {
       (window as unknown as { __daynoriShell?: unknown }).__daynoriShell = {
@@ -194,6 +208,10 @@ export const ShellProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           e.preventDefault();
           setActiveModal('create');
           break;
+        case 'n':
+          e.preventDefault();
+          setActiveModal('assistant');
+          break;
         case 't':
           e.preventDefault();
           router.push('/today');
@@ -263,11 +281,8 @@ export const ShellProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       <div
         dir={direction}
         style={{
+          ...themeVariables(palette),
           backgroundColor: palette.background,
-          backgroundImage:
-            themeMode === 'dark'
-              ? 'radial-gradient(circle at 82% 2%, rgba(139, 105, 255, 0.13), transparent 34%), radial-gradient(circle at 10% 70%, rgba(255, 121, 157, 0.06), transparent 30%)'
-              : 'radial-gradient(circle at 85% 0%, rgba(132, 102, 255, 0.12), transparent 34%), radial-gradient(circle at 4% 70%, rgba(255, 121, 157, 0.08), transparent 28%)',
           color: palette.text.primary,
           minHeight: '100vh',
           fontSize: `${(16 * textScale) / 100}px`,

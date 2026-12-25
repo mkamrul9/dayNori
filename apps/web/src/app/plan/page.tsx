@@ -3,23 +3,20 @@
 import { Icon } from '@daynori/ui-web';
 import React, { useState, useEffect, useRef, useId, useCallback, useMemo } from 'react';
 import Link from 'next/link';
-import { colors, radii, spacing, touchTargets, typography } from '@daynori/design-tokens';
-import { Button, Card, EmptyState, Feedback, TaskRow, TaskDetailEditor } from '@daynori/ui-web';
+import { colors, radii, spacing, typography } from '@daynori/design-tokens';
+import { Button, Feedback, TaskRow, TaskDetailEditor } from '@daynori/ui-web';
 import { ReminderAgendaView } from '../../components/ReminderAgendaView';
 import { useShell } from '../../components/ShellContext';
 import { useAuth } from '../../components/AuthContext';
+import { OfflineAccess } from '../../components/OfflineAccess';
+import type { IndexedDbLocalRepository } from '../../data/indexedDbRepository';
 import {
-  IndexedDbLocalRepository,
-  getTrustedDeviceConsent,
-  setTrustedDeviceConsent,
-} from '../../data/indexedDbRepository';
-import { createWebSyncEngine } from '../../data/syncAdapter';
-import {
-  type SyncEngine,
-  type TaskRecord,
-  type ItemHeaderRecord,
-  type PendingMutationRecord,
-} from '@daynori/sync';
+  createWorkspaceEngine,
+  onWorkspaceChange,
+  openLocalWorkspace,
+  startWorkspaceEngine,
+} from '../../data/localWorkspace';
+import { type SyncEngine, type TaskRecord, type ItemHeaderRecord } from '@daynori/sync';
 import { createApiClient, type DaynoriApiClient } from '@daynori/api-client';
 import {
   isTaskOverdue,
@@ -47,6 +44,8 @@ export interface BulkActionReviewItem {
   title: string;
 }
 
+const OFFLINE_NOTICE = 'You’re offline. Changes will be sent when you reconnect.';
+
 export default function PlanPage() {
   const liveRegionId = useId();
   const { themeMode } = useShell();
@@ -70,9 +69,10 @@ export default function PlanPage() {
     }
   });
 
-  // Consent & storage state
-  const [hasConsent, setHasConsent] = useState<boolean>(() => getTrustedDeviceConsent());
-  const [consentRefused, setConsentRefused] = useState<boolean>(false);
+  // Bumped when the person switches to durable device storage, which reopens the workspace
+  const [storeVersion, setStoreVersion] = useState(0);
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [isSelecting, setIsSelecting] = useState(false);
 
   // Tasks & real folders state
   const [tasks, setTasks] = useState<TaskRecord[]>([]);
@@ -83,14 +83,8 @@ export default function PlanPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [liveAnnouncement, setLiveAnnouncement] = useState<string>('');
 
-  // Status & Sync Indicators
-  const [localSaveStatus, setLocalSaveStatus] = useState<string>(
-    hasConsent ? 'Saved locally' : 'Device storage off (consent needed)'
-  );
-  const [cloudSyncStatus, setCloudSyncStatus] = useState<string>('Connecting...');
-  const [isOnline, setIsOnline] = useState<boolean>(
-    typeof navigator !== 'undefined' ? navigator.onLine : true
-  );
+  // Set only while changes are not reaching the account; a healthy connection needs no notice
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
 
   // Quick Capture State
   const [quickTitle, setQuickTitle] = useState('');
@@ -149,19 +143,17 @@ export default function PlanPage() {
   // Online / Offline tracking
   useEffect(() => {
     const handleOnline = () => {
-      setIsOnline(true);
       if (syncEngineRef.current) {
         syncEngineRef.current.setNetworkStatus('online');
       }
-      setCloudSyncStatus('Synced');
+      setSyncNotice(null);
       announce('Network connected. Changes syncing.');
     };
     const handleOffline = () => {
-      setIsOnline(false);
       if (syncEngineRef.current) {
         syncEngineRef.current.setNetworkStatus('offline');
       }
-      setCloudSyncStatus('Offline');
+      setSyncNotice(OFFLINE_NOTICE);
       announce('Network disconnected. Operating in offline mode.');
     };
 
@@ -204,8 +196,6 @@ export default function PlanPage() {
     }
 
     if (!workspaceId || !user?.id) {
-      setLocalSaveStatus('Signed out');
-      setCloudSyncStatus('Not connected');
       setIsLoading(false);
       return;
     }
@@ -216,11 +206,14 @@ export default function PlanPage() {
     });
     apiClientRef.current = client;
 
+    let stopListening: (() => void) | null = null;
+    const reportLoadFailure = (err: unknown) => {
+      if (isCancelled) return;
+      setErrorMessage(err instanceof Error ? err.message : 'Your tasks could not be loaded.');
+    };
+
     async function initStorage() {
       setIsLoading(true);
-
-      const consent = getTrustedDeviceConsent();
-      setHasConsent(consent);
 
       // Load real workspace folders via API proxy
       try {
@@ -232,102 +225,51 @@ export default function PlanPage() {
         /* Ignore folder fetch failure in offline mode */
       }
 
-      if (consent) {
-        try {
-          const repo = new IndexedDbLocalRepository();
-          await repo.initialize({
-            userId: user!.id,
-            workspaceId: workspaceId!,
-          });
+      const namespace = { userId: user!.id, workspaceId: workspaceId! };
+      try {
+        const store = await openLocalWorkspace(namespace);
+        const repo = store.repository;
+        if (isCancelled) {
+          await repo.close();
+          return;
+        }
+        localRepoRef.current = repo;
 
-          if (isCancelled) {
-            await repo.close();
-            return;
-          }
+        const engine = createWorkspaceEngine(store, namespace, client);
+        syncEngineRef.current = engine;
 
-          localRepoRef.current = repo;
-          setLocalSaveStatus('Saved locally');
-
-          // Initialize Web Sync Engine with multi-tab coordination
-          const engine = createWebSyncEngine({
-            repository: repo,
-            apiClient: client,
-            namespace: { userId: user!.id, workspaceId: workspaceId! },
-          });
-          syncEngineRef.current = engine;
-
-          // Subscribe to sync engine status changes
-          engine.onEvent((evt) => {
-            if (isCancelled) return;
-            if (evt.type === 'state_changed') {
-              switch (evt.status) {
-                case 'synced':
-                  setCloudSyncStatus('Synced');
-                  break;
-                case 'syncing':
-                  setCloudSyncStatus('Syncing changes...');
-                  break;
-                case 'saved_locally':
-                  setCloudSyncStatus('Offline — saved locally');
-                  break;
-                case 'conflict':
-                  setCloudSyncStatus('Conflict detected');
-                  break;
-                case 'error':
-                  setCloudSyncStatus('Sync error');
-                  break;
-                default:
-                  setCloudSyncStatus('Synced');
-              }
-            }
-          });
-
-          await engine.start();
-
-          // Load local tasks
+        const readTasks = async () => {
           const localTasks = await repo.listTasks(workspaceId!);
-          if (!isCancelled) {
-            setTasks(localTasks.filter((t) => t.deletedAt === null));
-            setIsLoading(false);
-            setCloudSyncStatus(navigator.onLine ? 'Synced' : 'Offline');
-          }
-        } catch (err: unknown) {
-          if (!isCancelled) {
-            setErrorMessage(
-              err instanceof Error ? err.message : 'Failed to initialize local task storage.'
-            );
-            setIsLoading(false);
-          }
-        }
-      } else {
-        // Honest indication: deliberate consent not yet granted
-        setLocalSaveStatus('Device storage off (consent needed)');
-        setCloudSyncStatus(navigator.onLine ? 'Online only' : 'Offline');
+          if (!isCancelled) setTasks(localTasks.filter((t) => t.deletedAt === null));
+        };
 
-        // When consent is not granted, load directly from authenticated API
-        try {
-          const res = await client.listTasks(workspaceId!);
-          if (!isCancelled && res.data) {
-            setTasks(
-              res.data.map((t) => ({
-                ...t,
-                serverRevision: t.revision,
-              }))
-            );
+        engine.onEvent((evt) => {
+          if (isCancelled || evt.type !== 'state_changed') return;
+          if (evt.status === 'synced') {
+            setSyncNotice(null);
+            void readTasks().catch(reportLoadFailure);
+          } else if (evt.status === 'conflict') {
+            setSyncNotice('A change needs your review before it can be saved to your account.');
+          } else if (evt.status === 'error') {
+            setSyncNotice('Some changes haven’t reached your account yet. Daynori will retry.');
           }
-        } catch {
-          /* Fallback offline/unconnected */
-        }
-        if (!isCancelled) {
-          setIsLoading(false);
-        }
+        });
+        stopListening = onWorkspaceChange(() => void readTasks().catch(reportLoadFailure));
+
+        await startWorkspaceEngine(engine, store);
+        await readTasks();
+        if (!isCancelled && !navigator.onLine) setSyncNotice(OFFLINE_NOTICE);
+      } catch (err: unknown) {
+        reportLoadFailure(err);
       }
+      if (!isCancelled) setIsLoading(false);
     }
 
     void initStorage();
 
     return () => {
       isCancelled = true;
+      stopListening?.();
       if (syncEngineRef.current) {
         void syncEngineRef.current.stop();
         syncEngineRef.current = null;
@@ -337,11 +279,10 @@ export default function PlanPage() {
         localRepoRef.current = null;
       }
     };
-  }, [workspaceId, user?.id, hasConsent]);
+  }, [workspaceId, user?.id, storeVersion]);
 
   // Execute shared atomic transactional commands across storage and sync
   const executeTaskCommand = async (
-    action: 'create' | 'update' | 'delete',
     command: 'createTask' | 'updateTask' | 'completeTask' | 'reopenTask' | 'trashTask',
     task: TaskRecord,
     mutationPayload: Record<string, unknown>
@@ -349,7 +290,8 @@ export default function PlanPage() {
     if (!workspaceId || !user?.id) return false;
     const reportMutation = tour?.captureMutation();
 
-    const nowIso = new Date().toISOString();
+    // `task.serverRevision` is the revision the change was based on, never the next one: the
+    // server assigns that, and a guess would be rejected as a conflict.
     const itemHeader: ItemHeaderRecord = {
       id: task.id,
       workspaceId,
@@ -381,96 +323,16 @@ export default function PlanPage() {
         const mutation = await syncEngineRef.current.saveItem(itemHeader, undefined, command, {
           payload: mutationPayload,
         });
-        setLocalSaveStatus('Saved locally');
         emitTourLocalCommit(mutation.operationId);
         return true;
       } catch (err) {
         setErrorMessage(
           err instanceof Error ? err.message : 'Storage write failed. Changes were not persisted.'
-        );
-        setLocalSaveStatus('Error saving locally');
-        return false;
-      }
-    } else if (localRepoRef.current) {
-      try {
-        const mutation: PendingMutationRecord = {
-          operationId: crypto.randomUUID(),
-          deviceId: 'web-browser-tab',
-          workspaceId,
-          userId: user.id,
-          entityType: 'task',
-          entityId: task.id,
-          action,
-          command,
-          baseRevision: task.serverRevision,
-          payload: mutationPayload,
-          dependencyOperationIds: [],
-          clientTimestamp: nowIso,
-          retryCount: 0,
-          status: 'pending',
-          lastError: null,
-        };
-        await localRepoRef.current.saveItemTransaction(
-          itemHeader,
-          mutation,
-          undefined,
-          undefined,
-          task
-        );
-        setLocalSaveStatus('Saved locally');
-        emitTourLocalCommit(mutation.operationId);
-        return true;
-      } catch (err) {
-        setErrorMessage(
-          err instanceof Error ? err.message : 'Storage write failed. Changes were not persisted.'
-        );
-        setLocalSaveStatus('Error saving locally');
-        return false;
-      }
-    } else if (apiClientRef.current) {
-      // Direct API proxy write when trusted-device storage is refused
-      try {
-        if (command === 'createTask') {
-          await apiClientRef.current.createTask(workspaceId, {
-            id: task.id,
-            title: task.title,
-            details: task.details,
-            priority: task.priority,
-            status: task.status,
-            deadline: task.deadline,
-            folderId: task.folderId,
-            parentId: task.parentId,
-            subtaskOrder: task.subtaskOrder,
-            tags: task.tags,
-            isPinned: false,
-            securityScope: 'standard',
-          });
-        } else if (command === 'trashTask') {
-          await apiClientRef.current.trashTask(workspaceId, task.id);
-        } else {
-          await apiClientRef.current.updateTask(workspaceId, task.id, {
-            title: task.title,
-            details: task.details,
-            priority: task.priority,
-            status: task.status,
-            deadline: task.deadline,
-            folderId: task.folderId,
-            parentId: task.parentId,
-            subtaskOrder: task.subtaskOrder,
-            tags: task.tags,
-            baseRevision: task.serverRevision,
-          });
-        }
-        setLocalSaveStatus('Online only (no device storage)');
-        // Server acknowledgment cannot manufacture a local-save receipt or trusted-device consent.
-        return true;
-      } catch (err) {
-        setErrorMessage(
-          err instanceof Error ? err.message : 'API write failed. Changes were not persisted.'
         );
         return false;
       }
     }
+    setErrorMessage('Your workspace is still opening. Try again in a moment.');
     return false;
   };
 
@@ -604,7 +466,7 @@ export default function PlanPage() {
       parentId: null,
       subtaskOrder: 0,
       tags: [],
-      serverRevision: 1,
+      serverRevision: 0,
       createdAt: nowIso,
       updatedAt: nowIso,
       deletedAt: null,
@@ -618,7 +480,7 @@ export default function PlanPage() {
     };
 
     // Atomic durable write
-    const ok = await executeTaskCommand('create', 'createTask', newTask, mutationPayload);
+    const ok = await executeTaskCommand('createTask', newTask, mutationPayload);
     if (ok) {
       setQuickTitle('');
       setTasks((prev) => [newTask, ...prev]);
@@ -718,7 +580,7 @@ export default function PlanPage() {
             ...task.completionHistory,
             { completedAt: task.completedAt || nowIso, reopenedAt: nowIso },
           ],
-      serverRevision: task.serverRevision + 1,
+      serverRevision: task.serverRevision,
       updatedAt: nowIso,
     };
 
@@ -729,7 +591,6 @@ export default function PlanPage() {
     };
 
     const ok = await executeTaskCommand(
-      'update',
       isCompleting ? 'completeTask' : 'reopenTask',
       updatedTask,
       mutationPayload
@@ -780,11 +641,11 @@ export default function PlanPage() {
       completedAt: previousCompletedAt,
       reopenedAt: previousReopenedAt,
       completionHistory: previousHistory,
-      serverRevision: task.serverRevision + 1,
+      serverRevision: task.serverRevision,
       updatedAt: nowIso,
     };
 
-    const ok = await executeTaskCommand('update', 'reopenTask', restoredTask, {
+    const ok = await executeTaskCommand('reopenTask', restoredTask, {
       status: previousStatus,
       completedAt: previousCompletedAt,
       reopenedAt: previousReopenedAt,
@@ -822,7 +683,7 @@ export default function PlanPage() {
         deadline: data.deadline,
         folderId: data.folderId ?? null,
         tags: data.tags,
-        serverRevision: editingTask.serverRevision + 1,
+        serverRevision: editingTask.serverRevision,
         updatedAt: nowIso,
       };
 
@@ -836,7 +697,7 @@ export default function PlanPage() {
         tags: data.tags,
       };
 
-      const ok = await executeTaskCommand('update', 'updateTask', updated, mutationPayload);
+      const ok = await executeTaskCommand('updateTask', updated, mutationPayload);
       if (ok) {
         setTasks((prev) => prev.map((t) => (t.id === editingTask.id ? updated : t)));
 
@@ -861,12 +722,12 @@ export default function PlanPage() {
                 parentId: editingTask.id,
                 subtaskOrder: i + 1,
                 tags: [],
-                serverRevision: 1,
+                serverRevision: 0,
                 createdAt: nowIso,
                 updatedAt: nowIso,
                 deletedAt: null,
               };
-              const subOk = await executeTaskCommand('create', 'createTask', newSubtask, {
+              const subOk = await executeTaskCommand('createTask', newSubtask, {
                 title: st.title,
                 parentId: editingTask.id,
                 subtaskOrder: i + 1,
@@ -900,7 +761,7 @@ export default function PlanPage() {
         parentId: null,
         subtaskOrder: 0,
         tags: data.tags,
-        serverRevision: 1,
+        serverRevision: 0,
         createdAt: nowIso,
         updatedAt: nowIso,
         deletedAt: null,
@@ -916,7 +777,7 @@ export default function PlanPage() {
         tags: data.tags,
       };
 
-      const ok = await executeTaskCommand('create', 'createTask', freshTask, mutationPayload);
+      const ok = await executeTaskCommand('createTask', freshTask, mutationPayload);
       if (ok) {
         setTasks((prev) => [freshTask, ...prev]);
         setIsCreatingNew(false);
@@ -935,11 +796,11 @@ export default function PlanPage() {
     const trashedTask: TaskRecord = {
       ...editingTask,
       deletedAt: nowIso,
-      serverRevision: editingTask.serverRevision + 1,
+      serverRevision: editingTask.serverRevision,
       updatedAt: nowIso,
     };
 
-    const ok = await executeTaskCommand('delete', 'trashTask', trashedTask, {
+    const ok = await executeTaskCommand('trashTask', trashedTask, {
       deletedAt: nowIso,
     });
 
@@ -1020,10 +881,10 @@ export default function PlanPage() {
           status: 'completed',
           completedAt: nowIso,
           completionHistory: [...currentTask.completionHistory, { completedAt: nowIso }],
-          serverRevision: currentTask.serverRevision + 1,
+          serverRevision: currentTask.serverRevision,
           updatedAt: nowIso,
         };
-        const ok = await executeTaskCommand('update', 'completeTask', updated, {
+        const ok = await executeTaskCommand('completeTask', updated, {
           status: 'completed',
           completedAt: nowIso,
         });
@@ -1037,10 +898,10 @@ export default function PlanPage() {
         const trashed: TaskRecord = {
           ...currentTask,
           deletedAt: nowIso,
-          serverRevision: currentTask.serverRevision + 1,
+          serverRevision: currentTask.serverRevision,
           updatedAt: nowIso,
         };
-        const ok = await executeTaskCommand('delete', 'trashTask', trashed, {
+        const ok = await executeTaskCommand('trashTask', trashed, {
           deletedAt: nowIso,
         });
         if (ok) {
@@ -1055,10 +916,10 @@ export default function PlanPage() {
         const moved: TaskRecord = {
           ...currentTask,
           folderId: targetFolderId ?? null,
-          serverRevision: currentTask.serverRevision + 1,
+          serverRevision: currentTask.serverRevision,
           updatedAt: nowIso,
         };
-        const ok = await executeTaskCommand('update', 'updateTask', moved, {
+        const ok = await executeTaskCommand('updateTask', moved, {
           folderId: targetFolderId ?? null,
         });
         if (ok) {
@@ -1080,218 +941,33 @@ export default function PlanPage() {
   };
 
   return (
-    <div
-      style={{
-        maxWidth: '860px',
-        margin: '0 auto',
-        padding: `${spacing.lg}px ${spacing.base}px`,
-        width: '100%',
-        boxSizing: 'border-box',
-      }}
-    >
+    <div className="dn-page">
       {/* Screen reader live announcements */}
       <div id={liveRegionId} role="status" aria-live="polite" className="sr-only">
         {liveAnnouncement}
       </div>
 
-      {/* Page Header */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: `${spacing.sm}px`,
-          marginBottom: `${spacing.md}px`,
-        }}
-      >
-        <div>
-          <h1
-            style={{
-              fontSize: `${typography.webScale.pageTitle}px`,
-              lineHeight: typography.lineHeight.tight,
-              fontFamily: typography.fontFamily.sans,
-              fontWeight: 700,
-              margin: 0,
-              color: palette.text.primary,
-            }}
-          >
-            Plan
-          </h1>
-          <p
-            style={{
-              fontSize: `${typography.webScale.body}px`,
-              lineHeight: typography.lineHeight.relaxed,
-              fontFamily: typography.fontFamily.sans,
-              color: palette.text.secondary,
-              margin: '4px 0 0',
-            }}
-          >
-            Upcoming task lists, priorities, and deadlines
-          </p>
+      <div className="dn-page-head">
+        <h1>Plan</h1>
+        <div className="dn-page-actions">
           <Link
             href="/plan/calendar"
             id="plan-calendar-link"
             data-tour-target="plan.calendar"
             onClick={() => void tour?.reportTargetActivated('plan.calendar')}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              marginTop: 8,
-              minHeight: touchTargets.webMin,
-              color: palette.action.primary,
-              fontWeight: 600,
-              fontSize: 14,
-              textDecoration: 'none',
-            }}
+            className="dn-icon-button"
+            aria-label="Calendar"
           >
-            <Icon name="calendar" size={16} /> Calendar &amp; deadlines
+            <Icon name="calendar" size={22} />
           </Link>
-        </div>
-
-        {/* Sync & Save status indicators & timezone */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: `${spacing.sm}px`,
-            flexWrap: 'wrap',
-          }}
-        >
-          <select
-            value={viewingTimezone}
-            onChange={(e) => setViewingTimezone(e.target.value)}
-            aria-label="Viewing timezone"
-            style={{
-              fontSize: '12px',
-              padding: '3px 8px',
-              borderRadius: radii.pill,
-              border: `1px solid ${palette.border.subtle}`,
-              backgroundColor: palette.surface,
-              color: palette.text.primary,
-            }}
-          >
-            <option value={viewingTimezone}>{viewingTimezone}</option>
-            <option value="Asia/Dhaka">Asia/Dhaka (+06:00)</option>
-            <option value="America/New_York">America/New_York</option>
-            <option value="Pacific/Kiritimati">Pacific/Kiritimati (+14:00)</option>
-            <option value="UTC">UTC (+00:00)</option>
-          </select>
-
-          <span
-            style={{
-              fontSize: '12px',
-              padding: '3px 8px',
-              borderRadius: radii.pill,
-              backgroundColor: hasConsent
-                ? themeMode === 'dark'
-                  ? '#1e293b'
-                  : '#f1f5f9'
-                : palette.status.warningBg,
-              color: hasConsent ? palette.text.secondary : palette.status.warning,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px',
-              border: `1px solid ${hasConsent ? palette.border.subtle : palette.status.warningBorder}`,
-            }}
-          >
-            <Icon name="save" /> {localSaveStatus}
-          </span>
-
-          <span
-            style={{
-              fontSize: '12px',
-              padding: '3px 8px',
-              borderRadius: radii.pill,
-              backgroundColor: isOnline
-                ? themeMode === 'dark'
-                  ? '#064e3b'
-                  : '#dcfce7'
-                : themeMode === 'dark'
-                  ? '#78350f'
-                  : '#fef3c7',
-              color: isOnline
-                ? themeMode === 'dark'
-                  ? '#a7f3d0'
-                  : '#15803d'
-                : themeMode === 'dark'
-                  ? '#fde68a'
-                  : '#b45309',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px',
-            }}
-          >
-            {isOnline ? (
-              <>
-                <Icon name="cloud" /> {cloudSyncStatus}
-              </>
-            ) : (
-              <>
-                <Icon name="offline" /> Offline
-              </>
-            )}
-          </span>
-
-          <Button variant="primary" size="compact" onClick={() => setIsCreatingNew(true)}>
-            + New Task
-          </Button>
         </div>
       </div>
 
-      {/* Honest Trusted-Device Consent Banner & Refusal Path */}
-      {!hasConsent && !consentRefused && (
-        <Card
-          style={{
-            marginBottom: `${spacing.md}px`,
-            padding: `${spacing.base}px`,
-            backgroundColor: palette.action.subtle,
-            border: `1px solid ${palette.border.subtle}`,
-          }}
-        >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <span style={{ fontSize: '14px', fontWeight: 600, color: palette.text.primary }}>
-              <Icon name="lock" /> Trusted-Device Local Storage Consent
-            </span>
-            <p
-              style={{
-                fontSize: '13px',
-                margin: 0,
-                color: palette.text.secondary,
-                lineHeight: 1.4,
-              }}
-            >
-              Offline device storage is disabled on this browser. To keep tasks available offline
-              and speed up navigation, enable trusted-device storage. You may also refuse and
-              continue in online-only mode.
-            </p>
-            <div style={{ display: 'flex', gap: `${spacing.sm}px`, marginTop: '4px' }}>
-              <Button
-                variant="primary"
-                size="compact"
-                onClick={() => {
-                  setTrustedDeviceConsent(true);
-                  setHasConsent(true);
-                  announce('Trusted-device storage enabled.');
-                }}
-              >
-                Enable Device Storage
-              </Button>
-              <Button
-                variant="subtle"
-                size="compact"
-                onClick={() => {
-                  setConsentRefused(true);
-                  announce('Operating in online-only mode without local persistence.');
-                }}
-              >
-                Continue without Device Storage
-              </Button>
-            </div>
-          </div>
-        </Card>
-      )}
+      {syncNotice ? (
+        <div style={{ marginBottom: `${spacing.md}px` }}>
+          <Feedback severity="warning" message={syncNotice} />
+        </div>
+      ) : null}
 
       {/* Error message banner */}
       {errorMessage && (
@@ -1304,137 +980,100 @@ export default function PlanPage() {
         </div>
       )}
 
-      {/* Quick Capture Bar */}
-      <Card
-        style={{
-          marginBottom: `${spacing.lg}px`,
-          padding: `${spacing.base}px`,
-          backgroundColor: palette.surface,
-          border: `1px solid ${palette.border.subtle}`,
-        }}
-      >
-        <form
-          onSubmit={handleQuickAdd}
-          style={{ display: 'flex', flexDirection: 'column', gap: `${spacing.sm}px` }}
-        >
-          <div style={{ display: 'flex', gap: `${spacing.sm}px`, alignItems: 'center' }}>
-            <input
-              type="text"
-              value={quickTitle}
-              onChange={(e) => setQuickTitle(e.target.value)}
-              placeholder="Quick capture a task..."
-              aria-label="Quick capture a task"
-              style={{
-                flex: 1,
-                padding: `${spacing.sm}px ${spacing.base}px`,
-                borderRadius: radii.sm,
-                border: `1px solid ${palette.border.strong}`,
-                backgroundColor: palette.background,
-                color: palette.text.primary,
-                fontSize: '15px',
-                minHeight: `${touchTargets.webMin}px`,
-                boxSizing: 'border-box',
-              }}
-            />
-            <Button type="submit" variant="primary" disabled={!quickTitle.trim()}>
-              Add Task
+      <form onSubmit={handleQuickAdd}>
+        <div className="dn-field-row">
+          <input
+            type="text"
+            className="dn-input"
+            value={quickTitle}
+            onChange={(e) => setQuickTitle(e.target.value)}
+            placeholder="Add a task"
+            aria-label="Add a task"
+            enterKeyHint="done"
+          />
+          {quickTitle.trim() ? (
+            <Button themeMode={themeMode} type="submit" variant="primary">
+              Add
             </Button>
-          </div>
-
-          {/* Quick deadline pills */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '12px', color: palette.text.secondary }}>Due:</span>
+          ) : null}
+        </div>
+        {/* The due date only matters once there is something to add. */}
+        {quickTitle.trim() ? (
+          <div className="dn-tabs" role="group" aria-label="Due" style={{ marginTop: '8px' }}>
             {(
               [
                 { key: 'today', label: 'Today' },
                 { key: 'tomorrow', label: 'Tomorrow' },
                 { key: 'none', label: 'No date' },
               ] as const
-            ).map((p) => {
-              const active = quickDeadlinePreset === p.key;
-              return (
-                <button
-                  key={p.key}
-                  type="button"
-                  onClick={() => setQuickDeadlinePreset(p.key)}
-                  style={{
-                    padding: '3px 10px',
-                    fontSize: '12px',
-                    borderRadius: radii.pill,
-                    border: `1px solid ${active ? palette.action.primary : palette.border.subtle}`,
-                    backgroundColor: active ? palette.action.primary : 'transparent',
-                    color: active ? '#ffffff' : palette.text.secondary,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {p.label}
-                </button>
-              );
-            })}
+            ).map((p) => (
+              <button
+                key={p.key}
+                type="button"
+                aria-pressed={quickDeadlinePreset === p.key}
+                onClick={() => setQuickDeadlinePreset(p.key)}
+              >
+                {p.label}
+              </button>
+            ))}
           </div>
-        </form>
-      </Card>
+        ) : null}
+      </form>
 
       {/* View Tabs */}
-      <div
-        role="tablist"
-        aria-label="Task views"
-        data-tour-target="plan.filter"
-        style={{
-          display: 'flex',
-          gap: `${spacing.xs}px`,
-          borderBottom: `2px solid ${palette.border}`,
-          marginBottom: `${spacing.base}px`,
-          overflowX: 'auto',
-        }}
-      >
-        {(
-          [
-            { key: 'today', label: 'Today' },
-            { key: 'upcoming', label: 'Upcoming' },
-            { key: 'overdue', label: 'Overdue' },
-            { key: 'completed', label: 'Completed' },
-            { key: 'undated', label: 'Undated' },
-            { key: 'reminders', label: 'Reminders & Agenda' },
-            { key: 'all', label: 'All Tasks' },
-          ] as const
-        ).map((tab) => {
-          const isSelected = activeView === tab.key;
-          return (
-            <button
-              key={tab.key}
-              role="tab"
-              aria-selected={isSelected}
-              onClick={() => {
-                const report = tour?.captureEvidence();
-                setActiveView(tab.key);
-                requestAnimationFrame(() => {
-                  void report?.({
-                    type: 'filter_changed',
-                    filterId: `plan:${tab.key}`,
-                    filterCleared: tab.key === 'all',
+      <div className="dn-tab-bar">
+        <div
+          role="tablist"
+          aria-label="Task views"
+          data-tour-target="plan.filter"
+          className="dn-tabs"
+        >
+          {(
+            [
+              { key: 'today', label: 'Today' },
+              { key: 'upcoming', label: 'Upcoming' },
+              { key: 'overdue', label: 'Overdue' },
+              { key: 'undated', label: 'No date' },
+              { key: 'all', label: 'All' },
+              { key: 'completed', label: 'Done' },
+              { key: 'reminders', label: 'Reminders' },
+            ] as const
+          ).map((tab) => {
+            const isSelected = activeView === tab.key;
+            return (
+              <button
+                key={tab.key}
+                role="tab"
+                aria-selected={isSelected}
+                onClick={() => {
+                  const report = tour?.captureEvidence();
+                  setActiveView(tab.key);
+                  requestAnimationFrame(() => {
+                    void report?.({
+                      type: 'filter_changed',
+                      filterId: `plan:${tab.key}`,
+                      filterCleared: tab.key === 'all',
+                    });
                   });
-                });
-              }}
-              style={{
-                padding: `${spacing.sm}px ${spacing.base}px`,
-                fontSize: '14px',
-                fontWeight: isSelected ? 600 : 400,
-                color: isSelected ? palette.action.primary : palette.text.secondary,
-                border: 'none',
-                background: 'transparent',
-                borderBottom: isSelected
-                  ? `2px solid ${palette.action.primary}`
-                  : '2px solid transparent',
-                marginBottom: '-2px',
-                cursor: 'pointer',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
+                }}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+        {activeView === 'reminders' ? null : (
+          <button
+            type="button"
+            className="dn-icon-button"
+            aria-label="Filter and sort"
+            aria-expanded={isFilterOpen}
+            aria-controls="plan-filters"
+            onClick={() => setIsFilterOpen((open) => !open)}
+          >
+            <Icon name="sliders" size={20} />
+          </button>
+        )}
       </div>
 
       {activeView === 'reminders' ? (
@@ -1448,132 +1087,104 @@ export default function PlanPage() {
         />
       ) : (
         <>
-          {/* Filter and Sort Toolbar */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: `${spacing.sm}px`,
-              marginBottom: `${spacing.base}px`,
-            }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: `${spacing.sm}px`,
-                flexWrap: 'wrap',
-              }}
-            >
-              {/* Select all checkbox */}
-              {displayedTasks.length > 0 && (
-                <label
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    fontSize: '13px',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <input
-                    type="checkbox"
-                    checked={
-                      selectedTaskIds.size === displayedTasks.length && displayedTasks.length > 0
-                    }
-                    onChange={(e) => handleSelectAllVisible(e.target.checked)}
-                    aria-label="Select all visible tasks"
-                  />
-                  Select all
-                </label>
-              )}
-
-              {/* Priority Filter */}
-              <select
-                value={priorityFilter}
-                onChange={(e) => setPriorityFilter(e.target.value as 'all' | TaskPriority)}
-                aria-label="Filter by priority"
-                style={{
-                  padding: '4px 8px',
-                  fontSize: '13px',
-                  borderRadius: radii.sm,
-                  border: `1px solid ${palette.border.subtle}`,
-                  backgroundColor: palette.surface,
-                  color: palette.text.primary,
-                }}
-              >
-                <option value="all">All Priorities</option>
-                <option value="urgent">Urgent only</option>
-                <option value="high">High only</option>
-                <option value="normal">Normal only</option>
-                <option value="low">Low only</option>
-              </select>
-
-              {/* Folder Filter */}
-              {folders.length > 0 && (
+          {isFilterOpen ? (
+            <div id="plan-filters" className="dn-filters">
+              <label>
+                Priority
                 <select
-                  value={selectedFolderId || ''}
-                  onChange={(e) => setSelectedFolderId(e.target.value ? e.target.value : null)}
-                  aria-label="Filter by folder"
-                  style={{
-                    padding: '4px 8px',
-                    fontSize: '13px',
-                    borderRadius: radii.sm,
-                    border: `1px solid ${palette.border.subtle}`,
-                    backgroundColor: palette.surface,
-                    color: palette.text.primary,
+                  value={priorityFilter}
+                  onChange={(e) => setPriorityFilter(e.target.value as 'all' | TaskPriority)}
+                >
+                  <option value="all">Any</option>
+                  <option value="urgent">Urgent</option>
+                  <option value="high">High</option>
+                  <option value="normal">Normal</option>
+                  <option value="low">Low</option>
+                </select>
+              </label>
+              {folders.length > 0 ? (
+                <label>
+                  Folder
+                  <select
+                    value={selectedFolderId || ''}
+                    onChange={(e) => setSelectedFolderId(e.target.value ? e.target.value : null)}
+                  >
+                    <option value="">Any</option>
+                    {folders.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+              <label>
+                Sort by
+                <select
+                  value={`${sortBy}:${sortDir}`}
+                  onChange={(e) => {
+                    const [by, dir] = e.target.value.split(':');
+                    setSortBy(by as PlanSortBy);
+                    setSortDir(dir as PlanSortDir);
                   }}
                 >
-                  <option value="">All Folders</option>
-                  {folders.map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {f.name}
+                  <option value="deadline:asc">Due soonest</option>
+                  <option value="deadline:desc">Due latest</option>
+                  <option value="priority:asc">Priority</option>
+                  <option value="priority:desc">Priority, reversed</option>
+                  <option value="createdAt:desc">Newest</option>
+                  <option value="createdAt:asc">Oldest</option>
+                </select>
+              </label>
+              <label>
+                Show times in
+                <select
+                  value={viewingTimezone}
+                  onChange={(e) => setViewingTimezone(e.target.value)}
+                >
+                  {[
+                    ...new Set([
+                      viewingTimezone,
+                      Intl.DateTimeFormat().resolvedOptions().timeZone,
+                      'UTC',
+                      'Asia/Dhaka',
+                      'America/New_York',
+                      'Europe/London',
+                    ]),
+                  ].map((zone) => (
+                    <option key={zone} value={zone}>
+                      {zone.replace('_', ' ')}
                     </option>
                   ))}
                 </select>
-              )}
+              </label>
+              {displayedTasks.length > 0 ? (
+                <Button
+                  themeMode={themeMode}
+                  variant="secondary"
+                  aria-pressed={isSelecting}
+                  onClick={() => {
+                    setIsSelecting(!isSelecting);
+                    setSelectedTaskIds(new Set());
+                  }}
+                >
+                  {isSelecting ? 'Stop selecting' : 'Select several'}
+                </Button>
+              ) : null}
             </div>
+          ) : null}
 
-            {/* Sort Controls */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ fontSize: '12px', color: palette.text.secondary }}>Sort:</span>
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as PlanSortBy)}
-                aria-label="Sort tasks by"
-                style={{
-                  padding: '4px 8px',
-                  fontSize: '13px',
-                  borderRadius: radii.sm,
-                  border: `1px solid ${palette.border.subtle}`,
-                  backgroundColor: palette.surface,
-                  color: palette.text.primary,
-                }}
-              >
-                <option value="deadline">Deadline</option>
-                <option value="priority">Priority</option>
-                <option value="createdAt">Created time</option>
-              </select>
-              <button
-                type="button"
-                onClick={() => setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'))}
-                aria-label={`Sort direction ${sortDir === 'asc' ? 'ascending' : 'descending'}`}
-                style={{
-                  padding: '4px 8px',
-                  fontSize: '13px',
-                  borderRadius: radii.sm,
-                  border: `1px solid ${palette.border.subtle}`,
-                  backgroundColor: palette.surface,
-                  color: palette.text.primary,
-                  cursor: 'pointer',
-                }}
-              >
-                <Icon name={sortDir === 'asc' ? 'arrow-up' : 'arrow-down'} />
-              </button>
-            </div>
-          </div>
+          {isSelecting && displayedTasks.length > 0 ? (
+            <label className="dn-field-row" style={{ minHeight: '44px', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={selectedTaskIds.size === displayedTasks.length}
+                onChange={(e) => handleSelectAllVisible(e.target.checked)}
+                aria-label="Select all visible tasks"
+              />
+              Select all
+            </label>
+          ) : null}
 
           {/* Bulk Action Bar (when tasks are selected) */}
           {selectedTaskIds.size > 0 && (
@@ -1605,6 +1216,7 @@ export default function PlanPage() {
                 }}
               >
                 <Button
+                  themeMode={themeMode}
                   size="compact"
                   variant="secondary"
                   onClick={() => handleOpenBulkConfirm('complete')}
@@ -1634,6 +1246,7 @@ export default function PlanPage() {
                       ))}
                     </select>
                     <Button
+                      themeMode={themeMode}
                       size="compact"
                       variant="secondary"
                       onClick={() => handleOpenBulkConfirm('move', bulkMoveTargetFolderId || null)}
@@ -1643,6 +1256,7 @@ export default function PlanPage() {
                   </div>
                 )}
                 <Button
+                  themeMode={themeMode}
                   size="compact"
                   variant="danger"
                   onClick={() => handleOpenBulkConfirm('delete')}
@@ -1650,6 +1264,7 @@ export default function PlanPage() {
                   Delete Selected
                 </Button>
                 <Button
+                  themeMode={themeMode}
                   size="compact"
                   variant="subtle"
                   onClick={() => setSelectedTaskIds(new Set())}
@@ -1669,33 +1284,24 @@ export default function PlanPage() {
                 color: palette.text.secondary,
               }}
             >
-              Loading tasks...
+              Loading tasks…
             </div>
           ) : displayedTasks.length === 0 ? (
-            <EmptyState
-              title={
-                activeView === 'today'
-                  ? 'No tasks due today'
-                  : activeView === 'overdue'
-                    ? 'No overdue tasks'
-                    : activeView === 'upcoming'
-                      ? 'No upcoming tasks'
-                      : activeView === 'completed'
-                        ? 'No completed tasks'
-                        : activeView === 'undated'
-                          ? 'No undated tasks'
-                          : 'No tasks found'
-              }
-              description="Keep focused on what matters today, or capture a new task above."
-              actionLabel="+ Add Task"
-              onAction={() => setIsCreatingNew(true)}
-            />
+            <p className="dn-empty">
+              {activeView === 'today'
+                ? 'No tasks due today'
+                : activeView === 'overdue'
+                  ? 'No overdue tasks'
+                  : activeView === 'upcoming'
+                    ? 'No upcoming tasks'
+                    : activeView === 'completed'
+                      ? 'No completed tasks'
+                      : activeView === 'undated'
+                        ? 'No tasks without a date'
+                        : 'No tasks found'}
+            </p>
           ) : (
-            <div
-              role="list"
-              aria-label="Task list"
-              style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}
-            >
+            <div role="list" aria-label="Task list" className="dn-surface">
               {displayedTasks.map((task) => {
                 const childSubtasks = getSubtasksForParent(task.id);
                 const completedCount = childSubtasks.filter((s) => s.status === 'completed').length;
@@ -1722,7 +1328,7 @@ export default function PlanPage() {
                     themeMode={themeMode}
                     userTimezone={viewingTimezone}
                     onToggleComplete={handleToggleComplete}
-                    onSelect={handleSelectTask}
+                    onSelect={isSelecting ? handleSelectTask : undefined}
                     onClick={() => {
                       setEditingTask(task);
                       if (tour?.isPresenting) {
@@ -1765,7 +1371,7 @@ export default function PlanPage() {
                         themeMode={themeMode}
                         userTimezone={viewingTimezone}
                         onToggleComplete={handleToggleComplete}
-                        onSelect={handleSelectTask}
+                        onSelect={isSelecting ? handleSelectTask : undefined}
                         onClick={() => setEditingTask(subtask)}
                       />
                     ))}
@@ -1784,8 +1390,12 @@ export default function PlanPage() {
           aria-live="polite"
           style={{
             position: 'fixed',
-            bottom: '24px',
-            right: '24px',
+            bottom: 'calc(var(--daynori-bottom-nav-height, 0px) + 24px)',
+            left: '16px',
+            right: '16px',
+            maxWidth: '480px',
+            marginInline: 'auto',
+            justifyContent: 'space-between',
             backgroundColor: themeMode === 'dark' ? '#1e293b' : '#0f172a',
             color: '#ffffff',
             padding: `${spacing.sm}px ${spacing.base}px`,
@@ -1799,7 +1409,7 @@ export default function PlanPage() {
         >
           <span>Completed "{undoToast.taskTitle}".</span>
           <TourTarget id="task.undo-complete">
-            <Button size="compact" variant="secondary" onClick={handleUndo}>
+            <Button themeMode={themeMode} size="compact" variant="secondary" onClick={handleUndo}>
               Undo
             </Button>
           </TourTarget>
@@ -1872,10 +1482,16 @@ export default function PlanPage() {
               all reviewed selections.
             </p>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: `${spacing.sm}px` }}>
-              <Button variant="subtle" size="compact" onClick={() => setBulkActionConfirm(null)}>
+              <Button
+                themeMode={themeMode}
+                variant="subtle"
+                size="compact"
+                onClick={() => setBulkActionConfirm(null)}
+              >
                 Cancel
               </Button>
               <Button
+                themeMode={themeMode}
                 variant={bulkActionConfirm.action === 'delete' ? 'danger' : 'primary'}
                 size="compact"
                 onClick={handleExecuteBulkAction}
@@ -1936,6 +1552,10 @@ export default function PlanPage() {
           }}
           onDelete={handleDeleteTask}
         />
+      )}
+
+      {isLoading ? null : (
+        <OfflineAccess onEnabled={() => setStoreVersion((version) => version + 1)} />
       )}
     </div>
   );

@@ -5617,6 +5617,54 @@
         "docs/phase-reports/phase-131.md"
       ],
       "commit": "feat(design): refresh Daynori identity and core interface"
+    },
+    {
+      "id": "132",
+      "group": "v2-visual-refresh",
+      "title": "Nori capture alarms voice widget and Daylight identity",
+      "dependsOn": [
+        "131"
+      ],
+      "scope": [
+        "packages/domain",
+        "packages/sync",
+        "packages/design-tokens",
+        "packages/ui-web",
+        "packages/ui-mobile",
+        "apps/api",
+        "apps/web",
+        "apps/mobile",
+        "assets/brand",
+        "docs",
+        "CHANGELOG.md"
+      ],
+      "steps": [
+        "Let people type or say anything to Nori and file it on the device, with undo and an explicit question for missing amounts.",
+        "Set real alarms from the same message, keep them correct when items move, and report honestly when a device cannot ring.",
+        "Add voice input and an Android home-screen widget through a local native module.",
+        "Simplify Today, Plan, Calendar and Settings, and replace the violet and coral palette and logo with the Daylight identity."
+      ],
+      "acceptance": [
+        "The owner's sentence, including its typing slips, files a 10:00 event with a 9:30 alarm that rings at that minute.",
+        "A failed or silenced alarm is never described as set and audible.",
+        "Web and Android share one conversation, one parser and one palette with WCAG AA text contrast.",
+        "Release, provider and device gates that remain open are recorded."
+      ],
+      "checks": [
+        "pnpm vitest run packages apps/web/src apps/mobile",
+        "node --env-file=.env node_modules/vitest/vitest.mjs run tests/integration/phase132-nori-alarms.test.ts tests/integration/phase27-reminders.test.ts",
+        "pnpm typecheck",
+        "node scripts/check-brand-assets.mjs",
+        "node scripts/validate-planning.mjs"
+      ],
+      "references": [
+        "docs/design/design-system.md",
+        "docs/architecture/integrations-and-reminders.md",
+        "docs/engineering/handoff.md",
+        "docs/decisions/0132-nori-capture-alarms-voice-widget-and-daylight-identity.md",
+        "docs/phase-reports/phase-132.md"
+      ],
+      "commit": "feat(nori): file spoken notes, set alarms, and refresh identity"
     }
   ],
   "featureCoverage": [

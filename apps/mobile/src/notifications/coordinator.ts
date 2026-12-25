@@ -67,6 +67,14 @@ export class ReminderScheduleCoordinator {
   }
 
   /**
+   * Makes the next reconciliation place every alarm again. Android drops exact alarms when
+   * their permission is taken away, and keeps inexact ones inexact when it is granted.
+   */
+  requireReschedule(): void {
+    for (const record of this.memorySchedules.values()) record.scheduledAt = '';
+  }
+
+  /**
    * Reconcile reminder instances against local native notifications.
    * Schedules new upcoming occurrences, cancels terminal/outdated alerts,
    * and retries pending server acknowledgments.
@@ -131,7 +139,8 @@ export class ReminderScheduleCoordinator {
           itemId: inst.targetId,
           ruleRevision: inst.ruleRevision,
           deliveryGeneration: inst.deliveryGeneration,
-          privacyLevel: (inst.targetType as string) === 'journal' ? 'confidential' : 'normal',
+          // Undefined lets the person's own lock-screen choice in Settings decide.
+          privacyLevel: (inst.targetType as string) === 'journal' ? 'confidential' : undefined,
           quietHoursConfig: this.quietHoursConfig,
           quietHoursBehavior: (inst as unknown as { quietHoursBehavior?: QuietHoursBehavior })
             .quietHoursBehavior ?? 'allow',
