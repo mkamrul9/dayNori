@@ -21,6 +21,7 @@
 - The web proxy decoded request bodies as text, which would have damaged photos and documents.
 - Web uploads needed a separate cross-origin setting on the API. They now use the site's own address.
 - The file window said "Verified Clean" even when only the type and signature were checked. It now says "Checked".
+- The item list never sent file names, so every file read "File" after a refresh.
 - One tap deleted a file for good. It now asks once, and says so if the deletion fails.
 - Deleted files left their stored bytes behind until a worker ran.
 - Listing a person's workspaces called the access check for every workspace in the system. With 11,685 workspaces it took 2.8 seconds on the test computer; it now takes 11 ms and returns the same rows. Access rules are unchanged.
@@ -54,7 +55,7 @@ Failures that existed before this phase and were left alone:
 
 Checked by hand on the production web build with a synthetic local account and in-memory storage:
 
-- Added the Government set, renamed it, changed its colour, uploaded a PNG, previewed it, fetched it back at the same byte size, and deleted it. An `.exe` was refused with a reason.
+- Added the Government set, renamed it, changed its colour, uploaded a PNG, previewed it, fetched it back at the same byte size, and deleted it. An `.exe` was refused with a reason. Removing a folder kept the file inside it.
 - Today, Settings, Files and the guide at 375 × 812, 768 × 1024 and 1280 × 800, in light and dark.
 
 ## Not verified
@@ -62,7 +63,6 @@ Checked by hand on the production web build with a synthetic local account and i
 - Migrations `00075` to `00081` on the hosted database. Applying them needs the owner's approval.
 - Uploads on the hosted service. They need the owner to add the storage secret first.
 - A real iPhone, iPad or Android phone, and file picking on Android.
-- Removing a folder that still holds files, in the browser.
 
 ## Open, and why
 
