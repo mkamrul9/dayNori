@@ -15,7 +15,10 @@ import {
   type FolderTemplate,
 } from '@daynori/domain';
 import { Dialog, FilePreviewDialog, Icon, type FileItemRecord } from '@daynori/ui-web';
+import { LoadingRows } from '../../components/AccountGate';
+import { useCreateRequest } from '../../navigation/createRequest';
 import { useAuth } from '../../components/AuthContext';
+import { toast } from '../../feedback/toast';
 import { useShell } from '../../components/ShellContext';
 import { useServiceCapabilities } from '../../config/capabilities';
 import { uploadFile } from '../../data/uploadFile';
@@ -43,6 +46,10 @@ interface FolderDraft {
   icon: string;
 }
 
+/** Every outcome here is one short sentence; the failures all say what "could not" happen. */
+const say = (message: string) =>
+  toast(message, { tone: message.includes('could not') ? 'error' : 'success' });
+
 export default function FilesPage() {
   const { themeMode } = useShell();
   const { workspaceId, isAuthenticated, openAuthModal, csrfToken } = useAuth();
@@ -54,7 +61,6 @@ export default function FilesPage() {
   const [folderId, setFolderId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
-  const [message, setMessage] = useState('');
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [draft, setDraft] = useState<FolderDraft | null>(null);
   const [removing, setRemoving] = useState<Folder | null>(null);
@@ -62,6 +68,7 @@ export default function FilesPage() {
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
 
   const load = useCallback(async () => {
     if (!workspaceId) return;
@@ -152,7 +159,7 @@ export default function FilesPage() {
         update({ error: error instanceof Error ? error.message : 'The upload did not finish.' });
       }
     }
-    if (added) setMessage(added === 1 ? 'File added.' : `${added} files added.`);
+    if (added) say(added === 1 ? 'File added.' : `${added} files added.`);
   }
 
   async function addTemplate(template: FolderTemplate) {
@@ -173,9 +180,9 @@ export default function FilesPage() {
           icon: 'folder',
           securityScope: 'standard',
         });
-      setMessage(`${parent.data.name} is ready. Rename anything you like.`);
+      say(`${parent.data.name} is ready. Rename anything you like.`);
     } catch {
-      setMessage('The folder could not be created. Check your connection and try again.');
+      say('The folder could not be created. Check your connection and try again.');
     } finally {
       await load();
       setBusy(false);
@@ -204,9 +211,9 @@ export default function FilesPage() {
           securityScope: 'standard',
         });
       setDraft(null);
-      setMessage(draft.folder ? 'Folder updated.' : `${name} created.`);
+      say(draft.folder ? 'Folder updated.' : `${name} created.`);
     } catch {
-      setMessage('The folder could not be saved. It may have changed on another device.');
+      say('The folder could not be saved. It may have changed on another device.');
     } finally {
       await load();
       setBusy(false);
@@ -222,10 +229,10 @@ export default function FilesPage() {
         baseRevision: removing.revision,
       });
       if (removing.id === folderId) openFolder(removing.parentId);
-      setMessage(`${removing.name} removed. Its files were kept.`);
+      say(`${removing.name} removed. Its files were kept.`);
       setRemoving(null);
     } catch {
-      setMessage('The folder could not be removed. Try again.');
+      say('The folder could not be removed. Try again.');
     } finally {
       await load();
       setBusy(false);
@@ -238,11 +245,21 @@ export default function FilesPage() {
       const { data } = await client.getFileMetadata(workspaceId, id);
       setPreview(toPreview(data, folders));
     } catch {
-      setMessage('This file could not be opened. Check your connection.');
+      say('This file could not be opened. Check your connection.');
     }
   }
 
   const newFolder = () => setDraft({ folder: null, name: '', color: 'blue', icon: 'folder' });
+  useCreateRequest('folder', newFolder, state === 'ready');
+  // Browsers may refuse to open the picker after a page change, so the button is ready to press.
+  useCreateRequest(
+    'file',
+    () => {
+      picker.current?.click();
+      addButton.current?.focus();
+    },
+    state === 'ready' && capabilities.files
+  );
   const editFolder = (folder: Folder) =>
     setDraft({
       folder,
@@ -318,6 +335,7 @@ export default function FilesPage() {
 
       <div className="files-actions">
         <button
+          ref={addButton}
           type="button"
           className="dn-primary-button"
           disabled={!capabilities.files}
@@ -351,9 +369,6 @@ export default function FilesPage() {
           File storage isn’t connected on this server yet. You can set up your folders now.
         </p>
       )}
-      <p role="status" className="files-status">
-        {message}
-      </p>
 
       {uploads.length > 0 && (
         <ul className="files-uploads" aria-label="Uploads">
@@ -389,7 +404,7 @@ export default function FilesPage() {
         />
       )}
 
-      {state === 'loading' && <p className="dn-empty">Opening your files…</p>}
+      {state === 'loading' && <LoadingRows label="Opening your files" />}
       {state === 'failed' && (
         <div className="files-start" role="alert">
           <p>Your files couldn’t be loaded. The server may still be waking up.</p>
@@ -612,7 +627,7 @@ export default function FilesPage() {
             await client.deleteFile(workspaceId, file.id);
             setFiles((list) => list.filter((row) => row.id !== file.id));
             setPreview(null);
-            setMessage(`${file.fileName} deleted.`);
+            say(`${file.fileName} deleted.`);
           }}
         />
       )}

@@ -12,6 +12,8 @@ export interface CreateSheetProps {
   onDraftChange?: (draft: CreateDraft) => void;
   onCreateItem: (item: CreateDraft) => void | Promise<void>;
   onRecordAudio?: () => void;
+  /** Leave this sheet for a screen with its own form. */
+  onOpen: (place: 'files' | 'expenses') => void;
   /** Phase 79: notify tour engine of real create-sheet actions. */
   onTourEvidence?: (type: CreateDraft['type']) => void;
   testID?: string;
@@ -25,6 +27,7 @@ export const CreateSheet: React.FC<CreateSheetProps> = ({
   onDraftChange,
   onCreateItem,
   onRecordAudio,
+  onOpen,
   onTourEvidence,
   testID = 'create-sheet',
 }) => {
@@ -42,7 +45,13 @@ export const CreateSheet: React.FC<CreateSheetProps> = ({
     }
   };
 
-  const handleTypeSelect = (type: CreateDraft['type']) => {
+  const handleTypeSelect = (type: CreateDraft['type'] | 'expense') => {
+    // These need more than a title, so they open the screen that has their form.
+    if (type === 'expense') return onOpen('expenses');
+    if (type === 'file') {
+      onTourEvidence?.(type);
+      return onOpen('files');
+    }
     setItemType(type);
     updateDraft(type, title, details);
     onTourEvidence?.(type);
@@ -62,7 +71,7 @@ export const CreateSheet: React.FC<CreateSheetProps> = ({
   const handleSubmit = async () => {
     if (saving.current) return;
     if (!title.trim()) {
-      setError('Please provide a title for the item');
+      setError('Give it a title first');
       return;
     }
     saving.current = true;
@@ -83,8 +92,8 @@ export const CreateSheet: React.FC<CreateSheetProps> = ({
         )?.[1] ?? null;
       setError(
         safe
-          ? `Could not save (${safe}). Your draft is kept.`
-          : 'Could not save. Sign in and open your workspace, or use Library for files. Your draft is kept.'
+          ? `That couldn’t be saved (${safe}). What you typed is still here.`
+          : 'That couldn’t be saved. What you typed is still here, so try again.'
       );
     } finally {
       saving.current = false;
@@ -98,21 +107,21 @@ export const CreateSheet: React.FC<CreateSheetProps> = ({
       onClose={() => {
         if (!saving.current) onClose();
       }}
-      title="Create New Item"
+      title="What would you like to add?"
       themeMode={themeMode}
       testID={testID}
     >
       <View style={styles.content}>
         {/* Type Selector Buttons */}
-        <Text style={[styles.sectionLabel, { color: palette.text.secondary }]}>Item Type</Text>
         <View style={styles.typeSelectorRow}>
           {(
             [
               { key: 'task', label: 'Task', icon: 'check-square' },
               { key: 'routine', label: 'Routine', icon: 'repeat' },
               { key: 'note', label: 'Note', icon: 'note' },
-              { key: 'file', label: 'File', icon: 'file' },
               { key: 'journal', label: 'Journal', icon: 'book' },
+              { key: 'file', label: 'File', icon: 'upload' },
+              { key: 'expense', label: 'Expense', icon: 'wallet' },
             ] as const
           ).map((t) => {
             const isSelected = itemType === t.key;
@@ -122,7 +131,7 @@ export const CreateSheet: React.FC<CreateSheetProps> = ({
                 key={t.key}
                 testID={`create-type-${t.key}`}
                 accessibilityRole="button"
-                accessibilityLabel={`Item type ${t.label}`}
+                accessibilityLabel={t.label}
                 accessibilityState={{ selected: isSelected }}
                 onPress={() => handleTypeSelect(t.key)}
                 disabled={isSaving}
@@ -147,7 +156,15 @@ export const CreateSheet: React.FC<CreateSheetProps> = ({
         <MobileTextField
           testID="create-title-input"
           label="Title"
-          placeholder={`Give your ${itemType} a clear title...`}
+          placeholder={
+            {
+              task: 'What needs doing?',
+              routine: 'What do you repeat?',
+              note: 'What is it about?',
+              journal: 'How was today?',
+              file: '',
+            }[itemType]
+          }
           value={title}
           editable={!isSaving}
           onChangeText={handleTitleChange}
@@ -157,8 +174,8 @@ export const CreateSheet: React.FC<CreateSheetProps> = ({
 
         <MobileTextField
           testID="create-details-input"
-          label="Details or Notes (optional)"
-          placeholder="Add tags, deadlines, or additional context..."
+          label="Details (optional)"
+          placeholder="Anything else"
           value={details}
           editable={!isSaving}
           onChangeText={handleDetailsChange}
@@ -193,7 +210,7 @@ export const CreateSheet: React.FC<CreateSheetProps> = ({
             disabled={isSaving}
             accessibilityLabel={`Submit create ${itemType}`}
           >
-            Create {itemType.charAt(0).toUpperCase() + itemType.slice(1)}
+            {isSaving ? 'Saving…' : `Save ${itemType === 'journal' ? 'entry' : itemType}`}
           </MobileButton>
           <View style={{ height: spacing.xs }} />
           <MobileButton
@@ -215,13 +232,6 @@ export const CreateSheet: React.FC<CreateSheetProps> = ({
 const styles = StyleSheet.create({
   content: {
     paddingVertical: spacing.sm,
-  },
-  sectionLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: spacing.xs,
   },
   typeSelectorRow: {
     flexDirection: 'row',

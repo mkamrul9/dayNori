@@ -62,6 +62,7 @@ export interface JournalEditorProps {
   onClose?: () => void;
   onTrash?: () => void;
   autoFocus?: boolean;
+  onSaveNow?: (result: 'saved' | 'failed' | 'empty') => void;
 }
 
 const AVAILABLE_MOODS: Array<{ value: JournalMoodOption; label: string; icon: string }> = [
@@ -95,6 +96,7 @@ export const JournalEditor: React.FC<JournalEditorProps> = ({
   onClose,
   onTrash,
   autoFocus = false,
+  onSaveNow,
 }) => {
   const dateInputId = useId();
   const palette = colors[themeMode];
@@ -773,6 +775,7 @@ export const JournalEditor: React.FC<JournalEditorProps> = ({
         <NoteEditor
           id={id}
           initialTitle={initialTitle || ''}
+          titlePlaceholder="A title for today"
           initialDocument={initialDocument}
           initialFolderId={initialFolderId}
           folders={folders}
@@ -788,6 +791,7 @@ export const JournalEditor: React.FC<JournalEditorProps> = ({
           onClose={onClose}
           onDelete={onTrash}
           autoFocus={autoFocus}
+          onSaveNow={onSaveNow}
         />
       </div>
     </div>

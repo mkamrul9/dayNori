@@ -6,7 +6,10 @@ import Link from 'next/link';
 import { colors, radii, spacing, typography } from '@daynori/design-tokens';
 import { Button, Feedback, TaskRow, TaskDetailEditor } from '@daynori/ui-web';
 import { ReminderAgendaView } from '../../components/ReminderAgendaView';
+import { LoadingRows } from '../../components/AccountGate';
+import { useCreateRequest } from '../../navigation/createRequest';
 import { useShell } from '../../components/ShellContext';
+import { toastOutcome } from '../../feedback/toast';
 import { useAuth } from '../../components/AuthContext';
 import { OfflineAccess } from '../../components/OfflineAccess';
 import type { IndexedDbLocalRepository } from '../../data/indexedDbRepository';
@@ -124,6 +127,7 @@ export default function PlanPage() {
 
   const announce = useCallback((msg: string) => {
     setLiveAnnouncement(msg);
+    toastOutcome(msg);
   }, []);
 
   // Clear selection when view changes to prevent hidden actions
@@ -337,6 +341,19 @@ export default function PlanPage() {
   };
 
   // Filter and Sort Tasks
+  // Plan opens on Today, so point to tasks that would otherwise look lost.
+  const undatedCount = useMemo(
+    () =>
+      tasks.filter(
+        (t) =>
+          !t.parentId &&
+          t.status !== 'completed' &&
+          t.status !== 'cancelled' &&
+          t.deadline.type === 'none'
+      ).length,
+    [tasks]
+  );
+
   const displayedTasks = useMemo(() => {
     const now = new Date();
 
@@ -407,7 +424,12 @@ export default function PlanPage() {
     [tasks]
   );
 
-  // Open create editor when Create → Task (tour or normal) lands on Plan.
+  useCreateRequest('task', () => {
+    setIsCreatingNew(true);
+    setActiveView('all');
+  });
+
+  // Open create editor when an older link to a new task lands on Plan.
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
@@ -1277,29 +1299,34 @@ export default function PlanPage() {
 
           {/* Task List */}
           {isLoading ? (
-            <div
-              style={{
-                padding: `${spacing.xl}px`,
-                textAlign: 'center',
-                color: palette.text.secondary,
-              }}
-            >
-              Loading tasks…
-            </div>
+            <LoadingRows label="Loading your tasks" />
           ) : displayedTasks.length === 0 ? (
-            <p className="dn-empty">
-              {activeView === 'today'
-                ? 'No tasks due today'
-                : activeView === 'overdue'
-                  ? 'No overdue tasks'
-                  : activeView === 'upcoming'
-                    ? 'No upcoming tasks'
-                    : activeView === 'completed'
-                      ? 'No completed tasks'
-                      : activeView === 'undated'
-                        ? 'No tasks without a date'
-                        : 'No tasks found'}
-            </p>
+            <div className="dn-empty">
+              <p>
+                {activeView === 'today'
+                  ? 'No tasks due today'
+                  : activeView === 'overdue'
+                    ? 'No overdue tasks'
+                    : activeView === 'upcoming'
+                      ? 'No upcoming tasks'
+                      : activeView === 'completed'
+                        ? 'No completed tasks'
+                        : activeView === 'undated'
+                          ? 'No tasks without a date'
+                          : 'No tasks found'}
+              </p>
+              {activeView === 'today' && undatedCount > 0 ? (
+                <button
+                  type="button"
+                  className="dn-soft-button"
+                  onClick={() => setActiveView('undated')}
+                >
+                  {undatedCount === 1
+                    ? 'See 1 task with no date'
+                    : `See ${undatedCount} tasks with no date`}
+                </button>
+              ) : null}
+            </div>
           ) : (
             <div role="list" aria-label="Task list" className="dn-surface">
               {displayedTasks.map((task) => {

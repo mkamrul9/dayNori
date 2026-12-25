@@ -79,24 +79,17 @@ describe('Phase 111: Web/PWA Design Verification and Hierarchy Inspection', () =
       expect(content).toMatch(/id="mobile-menu-theme-toggle"[\s\S]{0,300}theme/i);
     });
 
-    it('verifies Create Dialog eliminates bulky feedback box and adds crisp dark borders on chips', () => {
+    it('verifies Create Dialog offers one tile for each thing to add', () => {
       const modalsFile = path.join(repoRoot, 'apps/web/src/components/AppModals.tsx');
       const content = fs.readFileSync(modalsFile, 'utf8');
 
       // The bulky 80px Feedback box ("Choose an item below to open its editor...") was removed
       expect(content).not.toContain('Choose an item below to open its editor');
 
-      // Icon badges have dark mode boundary borders
-      expect(content).toMatch(
-        /themeMode === 'dark'[\s\S]*?1px solid \$\{palette\.border\.subtle\}/
-      );
-
-      // All 5 core creation tour targets exist
-      expect(content).toContain('id="create.type.task"');
-      expect(content).toContain('id="create.type.routine"');
-      expect(content).toContain('id="create.type.note"');
-      expect(content).toContain('id="create.type.journal"');
-      expect(content).toContain('id="create.type.file"');
+      // Every choice is one tile, and all core creation tour targets still exist
+      expect(content).toContain('id={`create.type.${choice.kind}`}');
+      for (const kind of ['task', 'routine', 'note', 'journal', 'file', 'expense', 'folder'])
+        expect(content).toContain(`kind: '${kind}'`);
     });
 
     it('verifies Settings rows keep the shared focus ring and themed icon badges', () => {

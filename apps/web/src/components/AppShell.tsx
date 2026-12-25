@@ -2,6 +2,8 @@
 
 import React, { useEffect } from 'react';
 import { RouteAnnouncer, SkipLink } from '@daynori/ui-web';
+import { Toaster } from '../feedback/Toaster';
+import { AccountGate } from './AccountGate';
 import { AppBottomNav } from './AppBottomNav';
 import { AppHeader } from './AppHeader';
 import { AppModals } from './AppModals';
@@ -46,7 +48,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               minWidth: 0,
             }}
           >
-            {children}
+            <AccountGate>{children}</AccountGate>
           </main>
         </div>
 
@@ -55,6 +57,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         <AlarmRinger />
         <NoriCompanion />
         <AppModals />
+        <Toaster />
         <TourCoachmark />
       </div>
     </NoriProvider>

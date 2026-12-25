@@ -38,6 +38,17 @@ link that works for iPhone, iPad and Android.
 10. **Ownership lookups are indexed.** Migration `00081` covers the links PostgreSQL checks when an
     account or workspace is deleted. The app works without it, only slower.
 
+11. **Pages that hold a person's own things ask for an account first.** One gate in the web shell shows
+    a loading shape, a sign-in welcome, or a retry when the server cannot be reached. It never treats
+    "could not check" as signed out. It is guidance only; the API still authorizes every request.
+12. **One message store for web and Android** lives in the domain package. Successes float by. Problems
+    that need action stay on the page as well. When a session ends, the page is kept so that unsaved
+    writing is not lost.
+13. **Create sends a request to the page that owns the form,** not only a link. A request is answered
+    once, by a page that is already open or about to open, and expires after 20 seconds.
+14. **All features lists only what a person can open.** Unreleased modules are left out, not shown as
+    locked. A test checks that every listed feature has a web page and a place in the Android app.
+
 ## Consequences
 
 - Vault, shared rooms, Google Drive, paid plans and open-ended AI chat stay closed. Their safety,

@@ -1,3 +1,4 @@
+import { toast } from '@daynori/domain';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { colors, radii, spacing, touchTargets, type ThemeMode } from '@daynori/design-tokens';
@@ -269,6 +270,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
       }
       setIsBudgetSheetOpen(false);
       setEditingBudget(null);
+      toast('Budget saved');
       await loadData();
     } catch (err: unknown) {
       setFeedback({
@@ -282,6 +284,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
     if (!workspaceId || !apiClient) return;
     try {
       await apiClient.deleteExpenseBudget(workspaceId, budgetId);
+      toast('Budget removed');
       await loadData();
     } catch (err: unknown) {
       setFeedback({
@@ -362,6 +365,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
         }
       }
       setIsCaptureOpen(false);
+      toast('Saved to your expenses');
       await loadData();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -389,6 +393,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
     if (!workspaceId || !apiClient) return;
     try {
       await apiClient.trashExpense(workspaceId, id);
+      toast('Removed from your expenses');
       await loadData();
     } catch (err: unknown) {
       setFeedback({

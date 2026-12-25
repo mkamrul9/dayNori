@@ -20,6 +20,8 @@ export interface WebApiClientOptions {
  * Automatically passes CSRF protection header for mutating requests using double-submit cookies,
  * and passes Authorization bearer token if available in local storage or provided in options.
  */
+export const SESSION_ENDED_EVENT = 'daynori:session-ended';
+
 export function createWebApiClient(options?: WebApiClientOptions): DaynoriApiClient {
   const csrfToken = () => options?.csrfToken ?? getWebCsrfToken();
   const client = createApiClient({
@@ -28,6 +30,14 @@ export function createWebApiClient(options?: WebApiClientOptions): DaynoriApiCli
       options?.token ??
       (typeof window !== 'undefined' ? localStorage.getItem('daynori_token') : null),
     csrfToken,
+    // An ended session is said out loud once, wherever it is noticed first.
+    fetchFn: async (input, init) => {
+      const response = await fetch(input, init);
+      if (response.status === 401 && typeof window !== 'undefined') {
+        window.dispatchEvent(new Event(SESSION_ENDED_EVENT));
+      }
+      return response;
+    },
     defaultTimeoutMs: options?.defaultTimeoutMs ?? 75_000,
   });
 

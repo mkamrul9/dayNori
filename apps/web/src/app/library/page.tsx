@@ -47,7 +47,10 @@ import {
 } from '@daynori/domain';
 import type { DaynoriApiClient } from '@daynori/api-client';
 import type { ItemHeaderRecord, SyncEngine, FileRecord, ConflictRecord } from '@daynori/sync';
+import { LoadingRows } from '../../components/AccountGate';
+import { useCreateRequest } from '../../navigation/createRequest';
 import { useShell } from '../../components/ShellContext';
+import { toastOutcome, toastSaveNow } from '../../feedback/toast';
 import { ContextualHelpLink } from '../../components/ContextualHelpLink';
 import { useAuth } from '../../components/AuthContext';
 import { createWebApiClient } from '../../data/webApiClient';
@@ -235,6 +238,7 @@ export default function LibraryPage() {
   // Announce to screen readers
   const announce = useCallback((msg: string) => {
     setLiveAnnouncement(msg);
+    toastOutcome(msg);
   }, []);
 
   // Online / Offline listeners
@@ -2125,6 +2129,8 @@ export default function LibraryPage() {
     }
   }, [editingNote, items, workspaceId, isOnline, announce]);
 
+  useCreateRequest('note', handleOpenNewNote);
+
   // Handle URL query parameters (?create=note|file, ?type=files, ?noteId=..., ?fileId=..., ?folderId=...)
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -2471,7 +2477,9 @@ export default function LibraryPage() {
               void import('../../editing/unsavedWork.js').then((m) => m.setUnsavedWork(false));
               setEditingNote(null);
             }}
-            onDelete={handleDeleteNote}
+            onDelete={editingNote.isNew ? undefined : handleDeleteNote}
+            autoFocus={editingNote.isNew}
+            onSaveNow={toastSaveNow}
           />
         </div>
       ) : (
@@ -2938,7 +2946,9 @@ export default function LibraryPage() {
               {currentFolder ? currentFolder.name : 'Not in a folder'}
             </h2>
 
-            {paginatedItems.length === 0 ? (
+            {isLoading && paginatedItems.length === 0 ? (
+              <LoadingRows label="Loading your library" />
+            ) : paginatedItems.length === 0 ? (
               <EmptyState
                 themeMode={themeMode}
                 id="library-empty-state"

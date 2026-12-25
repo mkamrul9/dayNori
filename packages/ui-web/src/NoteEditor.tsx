@@ -55,6 +55,9 @@ export interface NoteEditorProps {
   onClose?: () => void;
   onDelete?: () => void;
   autoFocus?: boolean;
+  titlePlaceholder?: string;
+  /** Answers every press of “Save now”, including when there was nothing new to save. */
+  onSaveNow?: (result: 'saved' | 'failed' | 'empty') => void;
   saveTargetId?: string;
 }
 
@@ -126,6 +129,8 @@ export function NoteEditor({
   onClose,
   onDelete,
   autoFocus = false,
+  titlePlaceholder = 'Untitled note...',
+  onSaveNow,
   saveTargetId = 'create.note.save',
 }: NoteEditorProps) {
   const palette = colors[themeMode];
@@ -301,6 +306,13 @@ export function NoteEditor({
       }
     }
   }, [readOnly]);
+
+  const saveNow = async () => {
+    const { title: heading, plainText } = latestSnapshotRef.current;
+    if (!heading.trim() && !plainText.trim()) return onSaveNow?.('empty');
+    await performSave();
+    onSaveNow?.(editGenerationRef.current > lastSavedGenerationRef.current ? 'failed' : 'saved');
+  };
 
   // Debounced 600ms autosave loop
   const debouncedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1149,7 +1161,7 @@ export function NoteEditor({
             {onSave && !readOnly ? (
               <Button
                 variant="primary"
-                onClick={() => void performSave()}
+                onClick={() => void saveNow()}
                 data-tour-target={saveTargetId}
                 data-testid="editor-save-btn"
               >
@@ -1187,7 +1199,7 @@ export function NoteEditor({
           id={titleInputId}
           type="text"
           value={title}
-          placeholder="Untitled note..."
+          placeholder={titlePlaceholder}
           disabled={readOnly}
           autoFocus={autoFocus}
           onChange={(e) => {
@@ -1237,6 +1249,7 @@ export function NoteEditor({
                     role="textbox"
                     aria-multiline={true}
                     aria-label="Paragraph block"
+                    data-hint={doc.content.length === 1 ? 'Write here…' : undefined}
                     data-testid={`block-paragraph-${blockId}`}
                     onFocus={() => setActiveBlockId(blockId)}
                     onBlur={(e) => {

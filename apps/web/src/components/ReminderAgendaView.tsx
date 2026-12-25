@@ -47,9 +47,7 @@ export function ReminderAgendaView({
   const [hasCachedData, setHasCachedData] = useState<boolean>(false);
   const [isMutatingPush, setIsMutatingPush] = useState<boolean>(false);
   const [isSendingTest, setIsSendingTest] = useState<boolean>(false);
-  const [isOnline, setIsOnline] = useState<boolean>(
-    typeof navigator !== 'undefined' ? navigator.onLine : true
-  );
+  const [isOnline, setIsOnline] = useState(true);
   const [feedback, setFeedback] = useState<{
     severity: FeedbackSeverity;
     message: string;
@@ -158,6 +156,7 @@ export function ReminderAgendaView({
       void loadInstances();
     };
     const handleOffline = () => setIsOnline(false);
+    setIsOnline(navigator.onLine);
 
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
@@ -302,8 +301,8 @@ export function ReminderAgendaView({
           severity="warning"
           message={
             hasCachedData
-              ? 'Operating offline. Displaying locally cached reminders saved from your last connection.'
-              : 'Operating offline. No cached reminders found for this account. Reminders will synchronize when reconnected.'
+              ? 'You’re offline. These reminders are from your last connection.'
+              : 'You’re offline. Your reminders will appear when you’re back online.'
           }
           themeMode={themeMode}
         />
@@ -333,7 +332,7 @@ export function ReminderAgendaView({
                 color: palette.text.primary,
               }}
             >
-              Browser Reminders & Web Push
+              Notifications in this browser
             </h2>
             <p
               style={{
@@ -343,7 +342,7 @@ export function ReminderAgendaView({
                 maxWidth: '520px',
               }}
             >
-              {capability?.statusDetails || 'Detecting browser notification capabilities...'}
+              {capability?.statusDetails || 'Checking this browser…'}
             </p>
           </div>
 
@@ -441,7 +440,7 @@ export function ReminderAgendaView({
             }}
             id="refresh-agenda-btn"
           >
-            Refresh Agenda
+            Refresh
           </Button>
         </div>
 
@@ -500,7 +499,7 @@ export function ReminderAgendaView({
               marginBottom: '4px',
             }}
           >
-            Notification Preview Privacy
+            What the lock screen shows
           </div>
           <p
             style={{
@@ -510,8 +509,7 @@ export function ReminderAgendaView({
               lineHeight: 1.4,
             }}
           >
-            Select preview detail for device lock screens. Journal entries, notes, and private files
-            are strictly excluded from push notification payloads.
+            Journal entries, notes and files are never shown in a notification.
           </p>
           <div style={{ display: 'flex', gap: `${spacing.base}px`, flexWrap: 'wrap' }}>
             <label
@@ -657,7 +655,14 @@ export function ReminderAgendaView({
                         </span>
                       )}
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px' }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        marginTop: '2px',
+                      }}
+                    >
                       <span style={{ fontSize: '12px', color: palette.text.secondary }}>
                         Due: {formattedTime}
                       </span>

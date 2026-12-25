@@ -192,6 +192,17 @@ describe('Phase 66 feature registry', () => {
     expect(developerHits.some((r) => r.feature.id === 'developer-tools')).toBe(false);
   });
 
+  it('lists what an account would add, and leaves out what nobody can open', () => {
+    const signedOut = { ...ordinaryAuth(), authenticated: false, hasWorkspaceMembership: false };
+    const ids = (auth: FeatureAuthContext) =>
+      searchFeatureDirectory('', baseRelease(), auth, null).map((r) => r.feature.id);
+    expect(ids(signedOut)).toEqual(expect.arrayContaining(['files', 'expenses', 'journal']));
+    for (const id of ['vault', 'drive', 'rooms', 'billing', 'assistant', 'developer-tools']) {
+      expect(ids(signedOut)).not.toContain(id);
+      expect(ids(ordinaryAuth())).not.toContain(id);
+    }
+  });
+
   it('documents two-action reachability for non-primary modules', () => {
     expect(describeTwoActionPath('today')).toBe('shell → Today');
     expect(describeTwoActionPath('expenses')).toBe('shell → All features → Expenses');

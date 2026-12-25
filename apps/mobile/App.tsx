@@ -18,6 +18,7 @@ import {
   IconInk,
   MobileHeader,
   MobileNavigationBar,
+  MobileToaster,
   MobileSyncDiagnosticsSheet,
   MobileRecoveryExportSheet,
   MobileConflictReviewSheet,
@@ -82,7 +83,7 @@ import { ComponentGalleryView } from './src/views/ComponentGalleryView';
 import { AllFeaturesSheet } from './src/views/AllFeaturesSheet';
 import { OnboardingSheet } from './src/views/OnboardingSheet';
 import { TourCoachmarkSheet, type NativeTourSession } from './src/views/TourCoachmarkSheet';
-import { TOUR_CHAPTER_TASK_CREATE_SAVE, type TourEvidenceEvent } from '@daynori/domain';
+import { toast, TOUR_CHAPTER_TASK_CREATE_SAVE, type TourEvidenceEvent } from '@daynori/domain';
 import { ExpensesView } from './src/views/ExpensesView';
 import { CustomSectionsView } from './src/views/CustomSectionsView';
 import { VaultHarnessView } from './src/vault/VaultHarnessView';
@@ -94,6 +95,7 @@ import { NoriSheet } from './src/views/NoriSheet';
 import { NoriCompanionLauncher } from './src/views/NoriCompanionLauncher';
 import { NoriWanderer } from './src/views/NoriWanderer';
 import { FilesView } from './src/views/FilesView';
+import { featurePlace } from './src/navigation/featureDestinations';
 import { BillingSheet } from './src/views/BillingSheet';
 import {
   generateUuid,
@@ -581,9 +583,16 @@ export default function App() {
   };
 
   // 1. Subscribe to Auth Adapter changes
+  const wasAuthenticated = useRef(isAuthenticated);
+  // Opening the app with a saved session is not news; signing in or out by hand is.
+  const sessionChecked = useRef(isSessionChecked);
+  sessionChecked.current = isSessionChecked;
   useEffect(() => {
     const unsubscribe = defaultAuthAdapter.subscribe(() => {
       const auth = defaultAuthAdapter.isAuthenticated();
+      if (sessionChecked.current && auth !== wasAuthenticated.current)
+        toast(auth ? 'You’re signed in' : 'You’re signed out');
+      wasAuthenticated.current = auth;
       setIsAuthenticated(auth);
       const current = defaultAuthAdapter.getCurrentUser();
       setAccountNamespaceKey(current ? `${current.id}:${current.workspaceId ?? ''}` : '');
@@ -735,8 +744,19 @@ export default function App() {
     setActiveModal('settings');
   };
 
+  /** Closing something opened from Settings goes back there; opened from anywhere else, it closes. */
   const returnToSettingsFromNested = () => {
-    setActiveModal('settings');
+    setActiveModal(settingsGroup !== null ? 'settings' : 'none');
+  };
+
+  const openFeature = (destination: string) => {
+    const place = featurePlace(destination);
+    if (!place) return;
+    setSettingsGroup(place.settingsGroup ?? null);
+    setActiveModal(place.modal ?? 'none');
+    if (place.tab) setCurrentTab(place.tab);
+    if (place.planSubView) setPlanSubView(place.planSubView);
+    if (place.libraryFilter) setLibraryFilter(place.libraryFilter);
   };
 
   // 2. Android hardware back + shared dismiss stack (iOS uses sheet Close / system gestures)
@@ -749,7 +769,7 @@ export default function App() {
       if (activeModal === 'files') return false;
 
       if (activeModal !== 'none' && activeModal !== 'settings') {
-        if (SETTINGS_NESTED_MODALS.has(activeModal)) {
+        if (SETTINGS_NESTED_MODALS.has(activeModal) && settingsGroup !== null) {
           setActiveModal('settings');
           return true;
         }
@@ -1363,8 +1383,21 @@ export default function App() {
                 setPlanSubView(draft.type === 'task' ? 'tasks' : 'routines');
                 setCurrentTab('plan');
               } else setCurrentTab(draft.type === 'journal' ? 'journal' : 'library');
+              toast(
+                {
+                  task: 'Task added',
+                  routine: 'Routine added',
+                  note: 'Note saved',
+                  journal: 'Journal entry saved',
+                  file: 'File added',
+                }[draft.type]
+              );
             }}
             onRecordAudio={() => setActiveModal('audio-recorder')}
+            onOpen={(place) => {
+              setSettingsGroup(null);
+              setActiveModal(place);
+            }}
           />
 
           {/* Settings Modal */}
@@ -1540,40 +1573,13 @@ export default function App() {
                 isOperator={isOperator}
                 personalization={featurePersonalization}
                 onChangePersonalization={persistFeaturePersonalization}
-                onClose={() => {
-                  // Header opens All features over shell; Settings workspace returns to hub.
-                  if (settingsGroup !== null) {
-                    returnToSettingsFromNested();
-                  } else {
-                    setActiveModal('none');
-                  }
-                }}
+                onClose={returnToSettingsFromNested}
                 onOpenDestination={(destination) => {
                   setTourPendingEvidence({
                     type: 'target_activated',
                     targetId: `shell.nav.${destination}`,
                   });
-                  setActiveModal('none');
-                  if (destination === 'settings') {
-                    openSettingsHub();
-                    return;
-                  }
-                  if (destination === 'search') {
-                    setActiveModal('search');
-                    return;
-                  }
-                  if (destination === 'create') {
-                    setActiveModal('create');
-                    return;
-                  }
-                  if (
-                    destination === 'today' ||
-                    destination === 'plan' ||
-                    destination === 'library' ||
-                    destination === 'journal'
-                  ) {
-                    setCurrentTab(destination);
-                  }
+                  openFeature(destination);
                 }}
               />
             </View>
@@ -2050,6 +2056,10 @@ export default function App() {
                 createdAt: new Date().toISOString(),
               };
             }}
+          />
+          <MobileToaster
+            themeMode={themeMode}
+            bottom={isSpaceReady ? 88 + (systemBars?.bottom ?? 0) : 24 + (systemBars?.bottom ?? 0)}
           />
         </View>
       </View>

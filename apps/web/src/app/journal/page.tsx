@@ -31,7 +31,9 @@ import type {
   PendingMutationRecord,
   SyncEngine,
 } from '@daynori/sync';
+import { useCreateRequest } from '../../navigation/createRequest';
 import { useShell } from '../../components/ShellContext';
+import { toastOutcome, toastSaveNow } from '../../feedback/toast';
 import { useAuth } from '../../components/AuthContext';
 import { ContextualHelpLink } from '../../components/ContextualHelpLink';
 import type { IndexedDbLocalRepository } from '../../data/indexedDbRepository';
@@ -125,6 +127,7 @@ export default function JournalPage() {
 
   const announce = useCallback((msg: string) => {
     setLiveAnnouncement(msg);
+    toastOutcome(msg);
   }, []);
 
   // Reload entries from local repository
@@ -346,6 +349,8 @@ export default function JournalPage() {
     },
     [announce, tour, user?.id, workspaceId]
   );
+
+  useCreateRequest('journal', () => handleOpenNewEntry());
 
   // Handle URL query parameters (?date=..., ?entryId=..., ?create=true)
   useEffect(() => {
@@ -1012,6 +1017,7 @@ export default function JournalPage() {
             setEditingEntry(null);
           }}
           autoFocus={true}
+          onSaveNow={toastSaveNow}
         />
       </main>
     );

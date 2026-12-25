@@ -8,7 +8,15 @@ import { useShell } from './ShellContext.js';
 type Tab = 'signin' | 'signup' | 'recover';
 
 export function AuthModal() {
-  const { isAuthModalOpen, closeAuthModal, signIn, signUp, recoverPassword, isLoading } = useAuth();
+  const {
+    isAuthModalOpen,
+    authRequest,
+    closeAuthModal,
+    signIn,
+    signUp,
+    recoverPassword,
+    isLoading,
+  } = useAuth();
   const { themeMode } = useShell();
   const [activeTab, setActiveTab] = useState<Tab>('signin');
   const [email, setEmail] = useState('');
@@ -17,6 +25,10 @@ export function AuthModal() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (isAuthModalOpen) setActiveTab(authRequest?.tab ?? 'signin');
+  }, [isAuthModalOpen, authRequest]);
 
   useEffect(() => {
     setErrorMsg(null);
@@ -105,7 +117,7 @@ export function AuthModal() {
       description={
         activeTab === 'recover'
           ? 'We’ll email you a link to choose a new one.'
-          : 'One account keeps your day the same on every device.'
+          : (authRequest?.reason ?? 'One account keeps your day the same on every device.')
       }
       themeMode={themeMode}
     >

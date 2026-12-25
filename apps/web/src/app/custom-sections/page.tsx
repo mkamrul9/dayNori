@@ -35,6 +35,8 @@ import type {
 } from '@daynori/contracts';
 import { useAuth } from '../../components/AuthContext';
 import { useShell } from '../../components/ShellContext';
+import { LoadingRows } from '../../components/AccountGate';
+import { toast } from '../../feedback/toast';
 import { createWebApiClient } from '../../data/webApiClient';
 import { useServiceCapabilities } from '../../config/capabilities';
 
@@ -66,6 +68,12 @@ export default function CustomSectionsPage() {
     severity: 'success' | 'danger' | 'info';
     message: string;
   } | null>(null);
+  // Good news floats by; a problem stays on the page until it is dealt with.
+  useEffect(() => {
+    if (feedback?.severity !== 'success') return;
+    toast(feedback.message);
+    setFeedback(null);
+  }, [feedback]);
 
   // Dialog States
   const [isBuilderOpen, setIsBuilderOpen] = useState(false);
@@ -628,7 +636,9 @@ export default function CustomSectionsPage() {
       )}
 
       {/* Main Content Layout */}
-      {sections.length === 0 && !isLoading ? (
+      {sections.length === 0 && isLoading ? (
+        <LoadingRows label="Loading your sections" />
+      ) : sections.length === 0 ? (
         <EmptyState
           title="No custom sections yet"
           description="Create your first section using an approved starter like Reading List or Study Dashboard, or build your own."

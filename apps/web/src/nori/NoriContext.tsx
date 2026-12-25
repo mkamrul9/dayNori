@@ -143,7 +143,7 @@ export function NoriProvider({ children }: { children: React.ReactNode }) {
       conversation,
       open: (text) => {
         if (!isAuthenticated) {
-          openAuthModal();
+          openAuthModal({ reason: 'Sign in so Nori can save what you say.' });
           return;
         }
         openModal('assistant');

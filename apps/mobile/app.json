@@ -79,7 +79,7 @@
         "backgroundColor": "#1D5BD0"
       },
       "package": "com.daynori.app",
-      "versionCode": 2,
+      "versionCode": 3,
       "intentFilters": [
         {
           "action": "VIEW",

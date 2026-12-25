@@ -195,7 +195,7 @@ describe('Phase 105: Visual Tokens, Accessibility, and Contrast Matrix', () => {
 
       expect(menuContent).toContain('<Icon name={item.icon} size={18} />');
       expect(menuContent).toContain('CreationMenuItem');
-      expect(modalsContent).toContain('variant="flat"');
+      expect(modalsContent).toContain('className="dn-tile"');
       expect(modalsContent).toContain('check-square');
       expect(modalsContent).toContain('repeat');
       expect(modalsContent).toContain('journal');

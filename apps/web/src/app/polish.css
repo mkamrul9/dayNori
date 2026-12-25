@@ -628,3 +628,243 @@ button.dn-me {
 .dn-page small {
   overflow-wrap: anywhere;
 }
+
+/* What just happened, said near the thumb on a phone and in the corner on a computer. */
+.dn-toasts {
+  position: fixed;
+  z-index: 1200;
+  left: 50%;
+  bottom: calc(96px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  width: min(440px, calc(100vw - 32px));
+  pointer-events: none;
+}
+.dn-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  min-height: 48px;
+  padding: 4px 4px 4px 12px;
+  border-radius: 24px;
+  background: var(--dn-text);
+  color: var(--dn-surface);
+  box-shadow: var(--dn-float);
+  font-size: 15px;
+  line-height: 1.35;
+  animation: dn-sheet 360ms var(--dn-spring) both;
+}
+.dn-toast p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+.dn-toast-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--tone-green-solid);
+  color: #fff;
+}
+.dn-toast[data-tone='error'] .dn-toast-icon {
+  background: var(--dn-danger);
+}
+.dn-toast[data-tone='info'] .dn-toast-icon {
+  background: var(--dn-action);
+}
+.dn-toast button {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 22px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.dn-toast button:hover {
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+@media (min-width: 768px) {
+  .dn-toasts {
+    bottom: 28px;
+  }
+}
+
+/* A page that is still on its way. */
+.dn-loading {
+  display: grid;
+  gap: 14px;
+}
+.dn-loading p {
+  margin: 8px 0 0;
+  color: var(--dn-text-secondary);
+}
+.dn-bone {
+  display: block;
+  height: 68px;
+  border-radius: 20px;
+  background: var(--dn-surface-raised);
+}
+.dn-bone[data-size='title'] {
+  width: 40%;
+  height: 40px;
+}
+.dn-bone[data-size='hero'] {
+  height: 168px;
+  border-radius: 28px;
+}
+.dn-loading .dn-bone {
+  animation: dn-breathe 1.4s ease-in-out infinite alternate;
+}
+@keyframes dn-breathe {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.45;
+  }
+}
+
+/* Before someone signs in. */
+.dn-gate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: min(620px, 72vh);
+  text-align: center;
+}
+.dn-gate h1 {
+  margin: 8px 0 0;
+  font-size: clamp(28px, 5vw, 40px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+.dn-gate > p {
+  max-width: 34ch;
+  margin: 0;
+  color: var(--dn-text-secondary);
+  font-size: 17px;
+}
+.dn-gate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+/* All features: one tile per place. */
+.dn-nori-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 16px 20px;
+  border: 0;
+  border-radius: 28px;
+  background: linear-gradient(120deg, var(--tone-sun-soft), var(--dn-action-subtle));
+  color: var(--dn-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 220ms var(--dn-spring);
+}
+.dn-nori-card strong {
+  display: block;
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+.dn-nori-card:active,
+button.dn-tile:active {
+  transform: scale(0.97);
+}
+.dn-page > .dn-input {
+  width: 100%;
+  margin: 16px 0;
+}
+[data-hint]:empty::before {
+  content: attr(data-hint);
+  color: var(--dn-text-secondary);
+}
+.dn-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 164px), 1fr));
+  gap: 12px;
+  margin-block: 0;
+  padding: 0;
+  list-style: none;
+}
+[role='dialog'] .dn-tiles {
+  margin-top: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 132px), 1fr));
+}
+.dn-tiles > li {
+  display: grid;
+}
+.dn-tiles > li > span {
+  display: grid;
+}
+.dn-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  padding: 16px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--dn-surface);
+  color: var(--dn-text-secondary);
+  box-shadow: var(--dn-lift);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: left;
+  transition:
+    transform 220ms var(--dn-spring),
+    box-shadow 220ms;
+}
+button.dn-tile {
+  cursor: pointer;
+}
+@media (hover: hover) {
+  button.dn-tile:hover,
+  .dn-nori-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--dn-float);
+  }
+}
+.dn-tile .dn-tone-chip {
+  margin-bottom: 8px;
+}
+.dn-tile strong {
+  color: var(--dn-text);
+  font-size: 16px;
+}
+.dn-tile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 10px;
+}
+.dn-tile-actions .dn-soft-button {
+  min-height: 44px;
+  padding: 0 14px;
+}

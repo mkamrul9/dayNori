@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FeedbackSeverity } from '@daynori/ui-web';
+import { toast } from '../../feedback/toast';
 import { useAuth, type QuietHoursState } from '../AuthContext';
 
 /**
@@ -147,7 +148,7 @@ export function useSettingsPreferences() {
         setFeedback({
           severity: 'warning',
           message:
-            'Revision conflict: Preferences were modified in another session. Your unsaved edits are preserved above. Click Save again to overwrite, or reload to fetch latest.',
+            'These settings were changed on another device. Your edits are still here. Save again to keep yours, or reload to see the other ones.',
         });
       } else if (!res.success) {
         setFeedback({
@@ -155,10 +156,7 @@ export function useSettingsPreferences() {
           message: res.error || 'Failed to save preferences. Please check values.',
         });
       } else {
-        setFeedback({
-          severity: 'success',
-          message: `Preferences saved successfully (Revision ${res.updated?.revision ?? 1}).`,
-        });
+        toast('Saved');
       }
     },
     [
@@ -197,10 +195,7 @@ export function useSettingsPreferences() {
     setIsProvisioning(false);
     if (!user?.id || boundUserIdRef.current !== user.id) return;
     if (wsId) {
-      setFeedback({
-        severity: 'success',
-        message: `Personal workspace provisioned successfully (ID: ${wsId}).`,
-      });
+      toast('Your space is ready');
     } else {
       setFeedback({
         severity: 'danger',

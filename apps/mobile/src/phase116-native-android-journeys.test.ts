@@ -7,10 +7,7 @@ import { AssistantSheet } from './views/AssistantSheet.js';
 import { TodayView } from './views/TodayView.js';
 import { MobileTextField, MobileHeader, MobileNavigationBar } from '@daynori/ui-mobile';
 import { MockAudioRecorderAdapter } from '@daynori/domain';
-import {
-  MOBILE_SETTINGS_GROUPS,
-  SETTINGS_NESTED_MODALS,
-} from './settings/settingsGroups.js';
+import { MOBILE_SETTINGS_GROUPS, SETTINGS_NESTED_MODALS } from './settings/settingsGroups.js';
 
 describe('Phase 116: Native Android Release Journeys and Interaction Verification', () => {
   describe('Journey 1: Sign-in and Account Switching Isolation', () => {
@@ -99,6 +96,7 @@ describe('Phase 116: Native Android Release Journeys and Interaction Verificatio
       act(() => {
         renderer = TestRenderer.create(
           React.createElement(CreateSheet, {
+            onOpen: vi.fn(),
             visible: true,
             themeMode: 'light',
             initialDraft: { type: 'task', title: 'Initial Draft Title', details: 'Some details' },
@@ -208,7 +206,10 @@ describe('Phase 116: Native Android Release Journeys and Interaction Verificatio
     });
 
     it('cancels voice recording cleanly in local memory via discardRecordingAsync', async () => {
-      const recorder = new MockAudioRecorderAdapter({ permissionGranted: true, durationSeconds: 4 });
+      const recorder = new MockAudioRecorderAdapter({
+        permissionGranted: true,
+        durationSeconds: 4,
+      });
       const discardSpy = vi.spyOn(recorder, 'discardRecordingAsync');
 
       await recorder.startRecordingAsync();
@@ -314,6 +315,7 @@ describe('Phase 116: Native Android Release Journeys and Interaction Verificatio
       act(() => {
         renderer = TestRenderer.create(
           React.createElement(CreateSheet, {
+            onOpen: vi.fn(),
             visible: true,
             themeMode: 'light',
             onCreateItem: () => {},

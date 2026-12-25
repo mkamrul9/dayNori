@@ -58,6 +58,22 @@ Checked by hand on the production web build with a synthetic local account and i
 - Added the Government set, renamed it, changed its colour, uploaded a PNG, previewed it, fetched it back at the same byte size, and deleted it. An `.exe` was refused with a reason. Removing a folder kept the file inside it.
 - Today, Settings, Files and the guide at 375 × 812, 768 × 1024 and 1280 × 800, in light and dark.
 
+## Follow-up: prompts, messages, loading and dead controls (2026-12-26)
+
+The owner reported buttons that did nothing when signed out, no messages, and features that were not built. A script opened every main page in Chrome, pressed each button, and recorded the ones that changed nothing.
+
+| Check | Result |
+| --- | --- |
+| Buttons on 16 pages, signed in, local production build, one minute a page | no dead buttons; only options that were already selected. Plan, Journal, Settings, Appearance, Support and All features ran out of time before their last buttons |
+| Each of the 7 Create choices, from Today and from its own page | each opens its form. The file picker needs a real tap in some browsers, so "Add files" is focused as well |
+| Saved a task, routine, note, journal entry and folder | each showed a message and was still there after a reload |
+| `vitest run` on `apps/mobile/src` | 152 of 152 |
+| `vitest run tests/unit` | 231 of 233; two outdated layout checks were updated and pass |
+| `vitest run packages apps/web` | 428 of 429; a new test's own pattern was corrected and passes |
+| `tsc --noEmit` in web and mobile, `eslint` on changed files | clean |
+
+The first signed-in run was thrown away: the script had not waited for pages to load. Fixing the script showed a real fault, now fixed: pages asked for the person's space before the security token arrived.
+
 ## Not verified
 
 - Migrations `00075` to `00081` on the hosted database. Applying them needs the owner's approval.

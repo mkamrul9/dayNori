@@ -1,12 +1,22 @@
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { colors, radii, spacing, touchTargets, type ThemeMode } from '@daynori/design-tokens';
-import { Icon, MobileButton, MobileCard } from '@daynori/ui-mobile';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { colors, TONE_NAMES, tones, type ThemeMode } from '@daynori/design-tokens';
+import { Icon, MobileButton } from '@daynori/ui-mobile';
 import {
   getDefaultFeaturePersonalization,
   sanitizeAndMigrateFeaturePersonalization,
   searchFeatureDirectory,
+  toast,
   type FeatureAuthContext,
+  type FeatureDefinition,
   type FeaturePersonalization,
   type FeatureReleaseContext,
 } from '@daynori/domain';
@@ -22,6 +32,18 @@ export interface AllFeaturesSheetProps {
   onChangePersonalization?: (next: FeaturePersonalization) => void | Promise<void>;
 }
 
+const RELEASE: FeatureReleaseContext = {
+  platform: 'android',
+  corePreview: false,
+  production: !__DEV__,
+  moduleReleased: { vault: false, drive: false, rooms: false, billing: false, assistant: false },
+  capabilityKnown: true,
+};
+
+const toggled = (ids: readonly string[], id: string) =>
+  ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id];
+
+/** Everything the app can do, one tile each. Customise swaps the tiles' tap for pin and hide. */
 export function AllFeaturesSheet({
   themeMode,
   isAuthenticated,
@@ -33,66 +55,81 @@ export function AllFeaturesSheet({
   onChangePersonalization,
 }: AllFeaturesSheetProps) {
   const palette = colors[themeMode];
+  const { width } = useWindowDimensions();
   const [query, setQuery] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-  const change = async (next: FeaturePersonalization) => {
-    if (saving) return;
-    setSaving(true);
-    setError('');
+  const [isSaving, setIsSaving] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+
+  const shown = useMemo(() => {
+    const auth: FeatureAuthContext = {
+      authenticated: isAuthenticated,
+      hasWorkspaceMembership: hasWorkspace,
+      isPlatformOperator: isOperator,
+      privilegeKnown: true,
+    };
+    return searchFeatureDirectory(query, RELEASE, auth, personalization, {
+      includeHiddenForRestore: true,
+    }).filter(
+      ({ feature, eligibility }) =>
+        feature.id !== 'all-features' &&
+        feature.category !== 'developer' &&
+        (isEditing ? eligibility.canPin || eligibility.canHide : !eligibility.personallyHidden)
+    );
+  }, [query, personalization, isAuthenticated, hasWorkspace, isOperator, isEditing]);
+
+  const columns = Math.max(2, Math.floor((Math.min(width, 760) - 32) / 190));
+  const tileWidth = (Math.min(width, 760) - 32 - 12 * (columns - 1)) / columns;
+
+  const change = async (
+    feature: FeatureDefinition,
+    list: 'pinnedFeatureIds' | 'hiddenFeatureIds',
+    done: string
+  ) => {
+    if (isSaving || !onChangePersonalization) return;
+    setIsSaving(true);
     try {
-      await onChangePersonalization?.(next);
-    } catch {
-      setError(
-        'Could not save personalization. Reconnect and retry. Your previous choice is kept.'
+      await onChangePersonalization(
+        sanitizeAndMigrateFeaturePersonalization({
+          ...personalization,
+          [list]: toggled(personalization[list], feature.id),
+        })
       );
+      toast(`${feature.label} ${done}`);
+    } catch {
+      toast(`${feature.label} couldn’t be changed. Check your connection and try again.`, {
+        tone: 'error',
+      });
     } finally {
-      setSaving(false);
+      setIsSaving(false);
     }
   };
-
-  const release: FeatureReleaseContext = {
-    platform: 'android',
-    corePreview: false,
-    production: !__DEV__,
-    moduleReleased: {
-      vault: false,
-      drive: false,
-      rooms: false,
-      billing: false,
-      assistant: false,
-    },
-    capabilityKnown: true,
-  };
-  const auth: FeatureAuthContext = {
-    authenticated: isAuthenticated,
-    hasWorkspaceMembership: hasWorkspace,
-    isPlatformOperator: isOperator,
-    privilegeKnown: true,
-  };
-
-  const results = useMemo(
-    () =>
-      searchFeatureDirectory(query, release, auth, personalization, {
-        includeHiddenForRestore: true,
-      }),
-    [query, release, auth, personalization]
-  );
 
   return (
     <View
       style={[styles.root, { backgroundColor: palette.background }]}
       testID="all-features-sheet"
     >
-      <View style={[styles.header, { borderBottomColor: palette.border.subtle }]}>
-        <Text style={[styles.title, { color: palette.text.primary }]}>All features</Text>
+      <View style={styles.header}>
         <Pressable
-          onPress={onClose}
+          accessibilityRole="button"
           accessibilityLabel="Close All features"
-          style={{ minHeight: touchTargets.mobileMin, justifyContent: 'center' }}
+          onPress={onClose}
+          style={styles.close}
         >
-          <Icon name="x" />
+          <Icon name="chevron-left" size={24} />
         </Pressable>
+        <Text accessibilityRole="header" style={[styles.title, { color: palette.text.primary }]}>
+          All features
+        </Text>
+        {onChangePersonalization ? (
+          <MobileButton
+            variant="subtle"
+            themeMode={themeMode}
+            onPress={() => setIsEditing((on) => !on)}
+          >
+            {isEditing ? 'Done' : 'Customise'}
+          </MobileButton>
+        ) : null}
       </View>
       <TextInput
         value={query}
@@ -100,107 +137,84 @@ export function AllFeaturesSheet({
         placeholder="Search features"
         accessibilityLabel="Search features"
         placeholderTextColor={palette.text.secondary}
-        style={[
-          styles.search,
-          {
-            color: palette.text.primary,
-            borderColor: palette.border.subtle,
-            backgroundColor: palette.surface,
-          },
-        ]}
+        style={[styles.search, { color: palette.text.primary, backgroundColor: palette.surface }]}
       />
-      <ScrollView contentContainerStyle={styles.list}>
-        {error ? (
-          <Text accessibilityRole="alert" style={{ color: palette.text.primary }}>
-            {error}
+      <ScrollView contentContainerStyle={styles.grid} keyboardShouldPersistTaps="handled">
+        {shown.length === 0 ? (
+          <Text style={{ color: palette.text.secondary, fontSize: 16 }}>
+            Nothing matches. Try another word.
           </Text>
         ) : null}
-        {results.length === 0 ? (
-          <Text style={{ color: palette.text.secondary }}>
-            {query.trim() ? 'No features match that search.' : 'No features available.'}
-          </Text>
-        ) : (
-          results.map(({ feature, eligibility }) => (
-            <MobileCard key={feature.id} themeMode={themeMode} style={{ marginBottom: spacing.sm }}>
-              <Text style={{ fontWeight: '700', color: palette.text.primary }}>
-                {feature.label}
+        {shown.map(({ feature, eligibility }) => {
+          const tone = tones[TONE_NAMES[feature.label.length % TONE_NAMES.length]!][themeMode];
+          const hidden = eligibility.personallyHidden;
+          const pinned = personalization.pinnedFeatureIds.includes(feature.id);
+          const words = (
+            <>
+              <View style={[styles.chip, { backgroundColor: tone.soft }]}>
+                <Icon name={feature.icon} size={22} color={tone.ink} />
+              </View>
+              <Text style={[styles.name, { color: palette.text.primary }]}>{feature.label}</Text>
+              <Text style={[styles.detail, { color: palette.text.secondary }]}>
+                {hidden ? 'Hidden by you' : feature.description}
               </Text>
-              <Text style={{ color: palette.text.secondary, marginTop: 4, fontSize: 13 }}>
-                {eligibility.personallyHidden
-                  ? 'Hidden by you — content kept.'
-                  : eligibility.statusLabel || feature.description}
-              </Text>
+            </>
+          );
+          const tile = [styles.tile, { width: tileWidth, backgroundColor: palette.surface }];
+          if (!isEditing)
+            return (
+              <Pressable
+                key={feature.id}
+                accessibilityRole="button"
+                accessibilityLabel={`Open ${feature.label}. ${feature.description}`}
+                onPress={() => onOpenDestination(feature.mobileDestination)}
+                style={({ pressed }) => [tile, { transform: [{ scale: pressed ? 0.96 : 1 }] }]}
+              >
+                {words}
+              </Pressable>
+            );
+          return (
+            <View key={feature.id} style={tile}>
+              {words}
               <View style={styles.actions}>
-                {eligibility.usable ? (
+                {eligibility.canPin && !hidden ? (
                   <MobileButton
-                    variant="primary"
+                    variant="subtle"
                     themeMode={themeMode}
-                    onPress={() => onOpenDestination(feature.mobileDestination)}
-                    accessibilityLabel={`Open ${feature.label}`}
-                  >
-                    Open
-                  </MobileButton>
-                ) : null}
-                {eligibility.personallyHidden && onChangePersonalization ? (
-                  <MobileButton
-                    variant="secondary"
-                    themeMode={themeMode}
+                    disabled={isSaving}
+                    accessibilityLabel={`${pinned ? 'Unpin' : 'Pin'} ${feature.label}`}
                     onPress={() =>
                       void change(
-                        sanitizeAndMigrateFeaturePersonalization({
-                          ...personalization,
-                          hiddenFeatureIds: personalization.hiddenFeatureIds.filter(
-                            (id) => id !== feature.id
-                          ),
-                        })
+                        feature,
+                        'pinnedFeatureIds',
+                        pinned ? 'is no longer pinned' : 'is pinned'
                       )
                     }
                   >
-                    Restore
+                    {pinned ? 'Unpin' : 'Pin'}
                   </MobileButton>
                 ) : null}
-                {eligibility.canHide && !eligibility.personallyHidden && onChangePersonalization ? (
+                {hidden || eligibility.canHide ? (
                   <MobileButton
-                    variant="secondary"
+                    variant="subtle"
                     themeMode={themeMode}
+                    disabled={isSaving}
+                    accessibilityLabel={`${hidden ? 'Show' : 'Hide'} ${feature.label}`}
                     onPress={() =>
                       void change(
-                        sanitizeAndMigrateFeaturePersonalization({
-                          ...personalization,
-                          hiddenFeatureIds: [
-                            ...new Set([...personalization.hiddenFeatureIds, feature.id]),
-                          ],
-                        })
+                        feature,
+                        'hiddenFeatureIds',
+                        hidden ? 'is back' : 'is hidden. Everything in it is kept'
                       )
                     }
                   >
-                    Hide
-                  </MobileButton>
-                ) : null}
-                {eligibility.canPin && eligibility.usable && onChangePersonalization ? (
-                  <MobileButton
-                    themeMode={themeMode}
-                    variant="secondary"
-                    disabled={saving}
-                    accessibilityLabel={`${personalization.pinnedFeatureIds.includes(feature.id) ? 'Unpin' : 'Pin'} ${feature.label}`}
-                    onPress={() =>
-                      void change(
-                        sanitizeAndMigrateFeaturePersonalization({
-                          ...personalization,
-                          pinnedFeatureIds: personalization.pinnedFeatureIds.includes(feature.id)
-                            ? personalization.pinnedFeatureIds.filter((id) => id !== feature.id)
-                            : [...personalization.pinnedFeatureIds, feature.id],
-                        })
-                      )
-                    }
-                  >
-                    {personalization.pinnedFeatureIds.includes(feature.id) ? 'Unpin' : 'Pin'}
+                    {hidden ? 'Show' : 'Hide'}
                   </MobileButton>
                 ) : null}
               </View>
-            </MobileCard>
-          ))
-        )}
+            </View>
+          );
+        })}
       </ScrollView>
     </View>
   );
@@ -208,22 +222,40 @@ export function AllFeaturesSheet({
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  title: { fontSize: 20, fontWeight: '800' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingRight: 16 },
+  close: { width: 52, height: 56, alignItems: 'center', justifyContent: 'center' },
+  title: { flex: 1, fontSize: 28, fontWeight: '800', letterSpacing: -0.8 },
   search: {
-    margin: spacing.md,
-    borderWidth: 1,
-    borderRadius: radii.sm,
-    paddingHorizontal: spacing.sm,
-    minHeight: touchTargets.mobileMin,
+    alignSelf: 'center',
+    width: '92%',
+    maxWidth: 728,
+    minHeight: 48,
+    marginBottom: 12,
+    paddingHorizontal: 18,
+    borderRadius: 24,
+    fontSize: 16,
   },
-  list: { padding: spacing.md, paddingBottom: spacing.xxl },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+    padding: 16,
+    paddingTop: 4,
+    paddingBottom: 48,
+    width: '100%',
+    maxWidth: 760,
+    alignSelf: 'center',
+  },
+  tile: { padding: 16, borderRadius: 24, gap: 3 },
+  chip: {
+    width: 42,
+    height: 42,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 8,
+  },
+  name: { fontSize: 16, fontWeight: '700' },
+  detail: { fontSize: 14, lineHeight: 19 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
 });

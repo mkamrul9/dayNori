@@ -1,19 +1,36 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import Link from 'next/link';
-import { colors, spacing, touchTargets, typography } from '@daynori/design-tokens';
-import { Button, Card, Feedback, Icon, TextField } from '@daynori/ui-web';
-import { describeTwoActionPath, type FeatureId } from '@daynori/domain';
+import { useRouter } from 'next/navigation';
+import { Icon } from '@daynori/ui-web';
+import { TONE_NAMES } from '@daynori/design-tokens';
+import {
+  getStepDefinition,
+  getTourChapterDefinition,
+  type FeatureDefinition,
+} from '@daynori/domain';
 import { useShell } from '../../components/ShellContext';
+import { toast } from '../../feedback/toast';
 import { useFeatureNavigation } from '../../navigation/useFeatureNavigation';
+import { useNori } from '../../nori/NoriContext';
+import { NoriFigure } from '../../nori/NoriFigure';
 import { useTourOptional } from '../../tours/TourContext';
 import { TourTarget } from '../../tours/TourTarget';
 
+type Change = 'pin' | 'unpin' | 'hide' | 'restore';
+
+const DONE: Record<Change, string> = {
+  pin: 'is pinned to your menu',
+  unpin: 'is no longer pinned',
+  hide: 'is hidden. Everything in it is kept',
+  restore: 'is back',
+};
+
 export default function AllFeaturesPage() {
   const tour = useTourOptional();
-  const { themeMode } = useShell();
-  const palette = colors[themeMode];
+  const router = useRouter();
+  const nori = useNori();
+  const { openModal } = useShell();
   const {
     searchDirectory,
     hideFeature,
@@ -22,219 +39,169 @@ export default function AllFeaturesPage() {
     unpinFeature,
     personalization,
     saveStatus,
-    saveMessage,
   } = useFeatureNavigation();
   const [query, setQuery] = useState('');
+  const [isCustomising, setIsCustomising] = useState(false);
+  // The guided tour points at the pin and hide buttons, so it needs them on screen.
+  const chapter = tour?.activeChapter;
+  const definition = tour?.activeChapterId ? getTourChapterDefinition(tour.activeChapterId) : null;
+  const step =
+    definition && chapter?.currentStepId
+      ? getStepDefinition(definition, chapter.currentStepId)
+      : null;
+  const isEditing =
+    isCustomising || Boolean(tour?.isPresenting && step?.targetId?.startsWith('features.'));
 
-  const results = useMemo(() => searchDirectory(query), [searchDirectory, query]);
-  const perform = async (
-    kind: 'pin' | 'hide' | 'restore',
-    featureId: string,
-    action: () => Promise<{ success: boolean; updated?: { revision: number } }>
-  ) => {
+  const results = useMemo(
+    () => searchDirectory(query).filter(({ feature }) => feature.id !== 'all-features'),
+    [searchDirectory, query]
+  );
+  const shown = isEditing
+    ? results.filter(({ eligibility }) => eligibility.canPin || eligibility.canHide)
+    : results.filter(({ eligibility }) => !eligibility.personallyHidden);
+
+  const change = async (kind: Change, feature: FeatureDefinition) => {
     const report = tour?.captureEvidence();
-    const result = await action();
-    if (!result.success || !result.updated) return;
+    const act = {
+      pin: pinFeature,
+      unpin: unpinFeature,
+      hide: hideFeature,
+      restore: restoreFeature,
+    }[kind];
+    const result = await act(feature.id);
+    if (!result.success || !result.updated) {
+      toast(`${feature.label} couldn’t be changed. Try again.`, { tone: 'error' });
+      return;
+    }
+    toast(`${feature.label} ${DONE[kind]}`);
+    const pinning = kind === 'pin' || kind === 'unpin';
     void report?.({
       type: 'preference_changed',
       preferenceRevision: result.updated.revision,
-      preferenceKey:
-        kind === 'pin'
-          ? 'featurePersonalization.pinnedFeatureIds'
-          : 'featurePersonalization.hiddenFeatureIds',
+      preferenceKey: pinning
+        ? 'featurePersonalization.pinnedFeatureIds'
+        : 'featurePersonalization.hiddenFeatureIds',
       preferenceValue:
         kind === 'hide'
-          ? `${featureId}:hidden`
+          ? `${feature.id}:hidden`
           : kind === 'restore'
-            ? `${featureId}:visible`
-            : featureId,
-      expectedAction:
-        kind === 'pin' ? 'pin_module' : kind === 'hide' ? 'hide_journal_tab' : 'restore_module',
+            ? `${feature.id}:visible`
+            : feature.id,
+      expectedAction: pinning
+        ? 'pin_module'
+        : kind === 'hide'
+          ? 'hide_journal_tab'
+          : 'restore_module',
     });
   };
 
+  const open = (feature: FeatureDefinition) => {
+    if (feature.id === 'search') openModal('search');
+    else if (feature.id === 'create') openModal('create');
+    else router.push(feature.webPath);
+  };
+
   return (
-    <div className="daynori-page">
-      <div style={{ marginBottom: `${spacing.base}px` }}>
-        <h1
-          className="daynori-break"
-          style={{
-            margin: 0,
-            fontSize: `${typography.webScale.welcomeTitle}px`,
-            fontWeight: 800,
-            color: palette.text.primary,
-          }}
+    <div className="dn-page">
+      <header className="dn-page-head">
+        <h1>All features</h1>
+        <button
+          type="button"
+          className="dn-soft-button"
+          aria-pressed={isEditing}
+          data-tour-target="features.customise"
+          onClick={() => setIsCustomising((on) => !on)}
         >
-          All features
-        </h1>
-        <p
-          className="daynori-break"
-          style={{ margin: '4px 0 0 0', color: palette.text.secondary, fontSize: '14px' }}
-        >
-          Find every enabled feature. Path: shell → All features → destination (two navigation
-          actions). Hiding removes shortcuts only — your content and reminders stay.
-        </p>
-      </div>
+          {isEditing ? 'Done' : 'Customise'}
+        </button>
+      </header>
 
-      <Card themeMode={themeMode} style={{ marginBottom: `${spacing.base}px` }}>
-        <label
-          htmlFor="all-features-search"
-          style={{ display: 'block', fontWeight: 600, marginBottom: 8 }}
-        >
-          Search features
-        </label>
-        <TextField
-          id="all-features-search"
-          label="Search features"
-          themeMode={themeMode}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search by name…"
-          aria-label="Search features"
-        />
-        {saveMessage ? (
-          <div style={{ marginTop: 12 }} role="status" aria-live="polite">
-            <Feedback
-              severity={saveStatus === 'error' || saveStatus === 'conflict' ? 'warning' : 'success'}
-              message={saveMessage}
-              themeMode={themeMode}
-            />
-          </div>
-        ) : null}
-      </Card>
+      <button type="button" className="dn-nori-card" onClick={() => nori.open()}>
+        <NoriFigure mood="wave" size={64} />
+        <span>
+          <strong>Tell Nori</strong>
+          <span>Say or type anything. Nori puts it in the right place.</span>
+        </span>
+      </button>
 
-      {results.length === 0 ? (
-        <Card themeMode={themeMode}>
-          <p style={{ margin: 0, color: palette.text.secondary }}>
-            {query.trim()
-              ? 'No features match that search. Try another name or clear the search.'
-              : 'No features available in this environment.'}
-          </p>
-        </Card>
+      <input
+        type="search"
+        className="dn-input"
+        aria-label="Search features"
+        placeholder="Search features"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+      />
+
+      {shown.length === 0 ? (
+        <p>Nothing matches “{query.trim()}”. Try another word.</p>
       ) : (
-        <ul
-          style={{
-            listStyle: 'none',
-            margin: 0,
-            padding: 0,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: `${spacing.sm}px`,
-          }}
-        >
-          {results.map(({ feature, eligibility }) => {
+        <ul className="dn-tiles">
+          {shown.map(({ feature, eligibility }) => {
+            const tone = TONE_NAMES[feature.label.length % TONE_NAMES.length]!;
             const pinned = personalization.pinnedFeatureIds.includes(feature.id);
-            const usable = eligibility.usable;
+            const hidden = eligibility.personallyHidden;
+            const words = (
+              <>
+                <span className="dn-tone-chip">
+                  <Icon name={feature.icon} size={22} />
+                </span>
+                <strong>{feature.label}</strong>
+                <span>{hidden ? 'Hidden by you' : feature.description}</span>
+              </>
+            );
             return (
-              <li key={feature.id}>
-                <Card themeMode={themeMode}>
-                  <div
-                    style={{
-                      display: 'flex',
-                      flexWrap: 'wrap',
-                      gap: `${spacing.sm}px`,
-                      alignItems: 'flex-start',
-                      justifyContent: 'space-between',
-                    }}
-                  >
-                    <div style={{ flex: '1 1 220px', minWidth: 0 }}>
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 8,
-                          fontWeight: 700,
-                          color: palette.text.primary,
-                        }}
-                      >
-                        <Icon name={feature.icon} />
-                        <span>{feature.label}</span>
-                      </div>
-                      <p
-                        className="daynori-break"
-                        style={{ margin: '6px 0 0', fontSize: 13, color: palette.text.secondary }}
-                      >
-                        {feature.description}
-                      </p>
-                      <p style={{ margin: '6px 0 0', fontSize: 12, color: palette.text.secondary }}>
-                        {eligibility.personallyHidden
-                          ? 'Hidden by you — content kept. Restore to show shortcuts again.'
-                          : eligibility.statusLabel
-                            ? eligibility.statusLabel
-                            : describeTwoActionPath(feature.id as FeatureId)}
-                      </p>
-                    </div>
-                    <div
-                      style={{
-                        display: 'flex',
-                        flexWrap: 'wrap',
-                        gap: 8,
-                        alignItems: 'center',
-                      }}
-                    >
-                      {usable ? (
-                        <TourTarget id={`shell.nav.${feature.id}`}>
-                          <Link href={feature.webPath} style={{ textDecoration: 'none' }}>
-                            <Button
-                              variant="primary"
-                              size="compact"
-                              themeMode={themeMode}
-                              style={{ minHeight: touchTargets.webMin }}
-                            >
-                              Open
-                            </Button>
-                          </Link>
-                        </TourTarget>
-                      ) : null}
-                      {eligibility.personallyHidden ? (
-                        <Button
-                          variant="secondary"
-                          size="compact"
-                          themeMode={themeMode}
-                          data-tour-target={
-                            feature.id === 'journal' ? 'features.restore.journal' : undefined
-                          }
-                          onClick={() =>
-                            void perform('restore', feature.id, () => restoreFeature(feature.id))
-                          }
-                        >
-                          Restore
-                        </Button>
-                      ) : null}
-                      {eligibility.canHide && !eligibility.personallyHidden ? (
-                        <Button
-                          variant="subtle"
-                          size="compact"
-                          themeMode={themeMode}
-                          data-tour-target={
-                            feature.id === 'journal' ? 'features.hide.journal' : undefined
-                          }
-                          onClick={() =>
-                            void perform('hide', feature.id, () => hideFeature(feature.id))
-                          }
-                        >
-                          Hide
-                        </Button>
-                      ) : null}
-                      {eligibility.canPin && usable ? (
-                        <Button
-                          variant="subtle"
-                          size="compact"
-                          themeMode={themeMode}
+              <li
+                key={feature.id}
+                style={
+                  {
+                    '--tone-soft': `var(--tone-${tone}-soft)`,
+                    '--tone-ink': `var(--tone-${tone}-ink)`,
+                  } as React.CSSProperties
+                }
+              >
+                {isEditing ? (
+                  <div className="dn-tile">
+                    {words}
+                    <span className="dn-tile-actions">
+                      {eligibility.canPin && !hidden ? (
+                        <button
+                          type="button"
+                          className="dn-soft-button"
                           data-tour-target="features.pin"
-                          onClick={() =>
-                            void perform('pin', feature.id, () =>
-                              pinned ? unpinFeature(feature.id) : pinFeature(feature.id)
-                            )
-                          }
                           aria-pressed={pinned}
+                          aria-label={`${pinned ? 'Unpin' : 'Pin'} ${feature.label}`}
+                          disabled={saveStatus === 'saving'}
+                          onClick={() => void change(pinned ? 'unpin' : 'pin', feature)}
                         >
                           {pinned ? 'Unpin' : 'Pin'}
-                        </Button>
+                        </button>
                       ) : null}
-                    </div>
+                      {hidden || eligibility.canHide ? (
+                        <button
+                          type="button"
+                          className="dn-soft-button"
+                          data-tour-target={
+                            feature.id === 'journal'
+                              ? `features.${hidden ? 'restore' : 'hide'}.journal`
+                              : undefined
+                          }
+                          aria-label={`${hidden ? 'Show' : 'Hide'} ${feature.label}`}
+                          disabled={saveStatus === 'saving'}
+                          onClick={() => void change(hidden ? 'restore' : 'hide', feature)}
+                        >
+                          {hidden ? 'Show' : 'Hide'}
+                        </button>
+                      ) : null}
+                    </span>
                   </div>
-                </Card>
+                ) : (
+                  <TourTarget id={`shell.nav.${feature.id}`}>
+                    <button type="button" className="dn-tile" onClick={() => open(feature)}>
+                      {words}
+                    </button>
+                  </TourTarget>
+                )}
               </li>
             );
           })}

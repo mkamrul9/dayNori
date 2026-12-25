@@ -6,7 +6,9 @@ import Link from 'next/link';
 import { colors, radii, spacing } from '@daynori/design-tokens';
 import { Button, Dialog, Feedback, TextField } from '@daynori/ui-web';
 import { formatNoriDate } from '@daynori/sync';
+import { LoadingRows } from '../../../components/AccountGate';
 import { useShell } from '../../../components/ShellContext';
+import { toastOutcome } from '../../../feedback/toast';
 import { useAuth } from '../../../components/AuthContext';
 import { createApiClient, type DaynoriApiClient } from '@daynori/api-client';
 import {
@@ -82,6 +84,10 @@ export default function PlanCalendarPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
+  const announce = (message: string) => {
+    setLiveAnnouncement(message);
+    toastOutcome(message);
+  };
 
   // Event modal state
   const [isEventModalOpen, setEventModalOpen] = useState(false);
@@ -479,7 +485,7 @@ export default function PlanCalendarPage() {
           updatedAt: now,
           deletedAt: null,
         });
-        setLiveAnnouncement('Event saved on this device.');
+        announce('Event saved on this device.');
         await engine.syncNow();
       } else if (editingEventId) {
         await client.updateCalendarEvent(workspaceId, editingEventId, {
@@ -493,7 +499,7 @@ export default function PlanCalendarPage() {
           timezone: eventTimezone,
           expectedRevision: eventRevision,
         });
-        setLiveAnnouncement(`Event "${normalizedTitle}" updated.`);
+        announce(`Event "${normalizedTitle}" updated.`);
       } else {
         await client.createCalendarEvent(workspaceId, {
           title: normalizedTitle,
@@ -505,7 +511,7 @@ export default function PlanCalendarPage() {
           endAt: endAtIso,
           timezone: eventTimezone,
         });
-        setLiveAnnouncement(`Event "${normalizedTitle}" scheduled.`);
+        announce(`Event "${normalizedTitle}" scheduled.`);
       }
 
       setEventModalOpen(false);
@@ -527,7 +533,7 @@ export default function PlanCalendarPage() {
       if (!client) throw new Error('API client unavailable');
 
       await client.deleteCalendarEvent(workspaceId, id);
-      setLiveAnnouncement(`Event "${title}" deleted.`);
+      announce(`Event "${title}" deleted.`);
       await loadFeed();
     } catch (err: unknown) {
       alert(err instanceof Error ? err.message : 'Failed to delete event');
@@ -689,9 +695,11 @@ export default function PlanCalendarPage() {
       {viewMode === 'agenda' ? (
         <div role="feed" aria-label="Calendar agenda items" className="dn-sections">
           {agendaDays.length === 0 ? (
-            <p className="dn-empty">
-              {isLoading ? 'Loading your calendar…' : 'Nothing coming up.'}
-            </p>
+            isLoading ? (
+              <LoadingRows label="Loading your calendar" />
+            ) : (
+              <p className="dn-empty">Nothing coming up.</p>
+            )
           ) : (
             agendaDays.map(({ date, items: dayItems }) => (
               <section key={date} aria-labelledby={`date-heading-${date}`}>

@@ -14,6 +14,14 @@
 - Fixed: the web proxy decoded request bodies as text, which would have damaged photos and documents.
 - Fixed: opening the workspace list slowed down with the total number of people using Daynori. It now depends only on your own workspaces.
 - Fixed: deleting an account no longer reads everyone else's items. Migration `00081` adds indexes only.
+- **Signed out, every page now says what to do.** Today, Plan, Library, Journal, Files, Expenses and Custom sections show a welcome with "Create a free account" and "Sign in" instead of forms that quietly dropped what you typed. Search, Create and Nori ask you to sign in and say why.
+- **Pop-up messages** on web and Android tell you when something is saved, added, removed, synced or failed. If your sign-in runs out, the message offers to sign you in again and keeps what you were writing.
+- **Loading shapes** replace blank pages, and a slow start says "Waking up the server…" with a way to try again.
+- **Create works for everything.** Task, routine, note, journal entry, file, expense and folder each open their form from any page. Before, several only opened a page, and "New task" did nothing if you were already on Plan. On Android, "File" always failed; it now opens Files, and Expense was added.
+- **All features** is now a page of tiles on web and Android. Everything on it opens. Things that are not released are no longer listed.
+- Settings on web and Android use plain words.
+- Fixed: closing Expenses, Files or Help on Android opened Settings, even when you came from Today.
+- Fixed: each web page asked for your space before its security token arrived, was refused, and asked again. It now asks once.
 - ADR 0133 records the decisions. Vault, shared rooms, Google Drive, paid plans and open-ended AI chat stay closed.
 
 ## Phase 132 — Nori alarms, voice, widget, and Daylight identity — 2026-12-25

@@ -17,7 +17,10 @@ import {
   SyncStatusBadge,
   type SyncStatusKind,
 } from '@daynori/ui-web';
+import { LoadingRows } from './AccountGate';
+import { useCreateRequest } from '../navigation/createRequest';
 import { useShell } from './ShellContext';
+import { toastOutcome } from '../feedback/toast';
 import { useAuth } from './AuthContext';
 import { useNori } from '../nori/NoriContext';
 import { NoriComposer } from '../nori/NoriComposer';
@@ -351,6 +354,11 @@ export const TodayView: React.FC = () => {
     setSyncStatus('waiting');
   }, [workspaceId, user?.id]);
 
+  useCreateRequest('routine', () => {
+    setEditingRoutine(null);
+    setIsEditorOpen(true);
+  });
+
   // Open canonical routine from calendar / deep links (?routineId=)
   useEffect(() => {
     if (typeof window === 'undefined' || !workspaceId || routines.length === 0) return;
@@ -386,6 +394,7 @@ export const TodayView: React.FC = () => {
 
   const announce = useCallback((msg: string) => {
     setLiveAnnouncement(msg);
+    toastOutcome(msg);
   }, []);
 
   // Undo countdown timer
@@ -1809,37 +1818,7 @@ export const TodayView: React.FC = () => {
 
       {/* Loading Indicator */}
       {isLoading ? (
-        <div
-          role="status"
-          aria-live="polite"
-          aria-busy="true"
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: `${spacing.xxl}px`,
-            backgroundColor: palette.surface,
-            borderRadius: `${radii.card}px`,
-            border: `1px solid ${palette.border.subtle}`,
-            color: palette.text.secondary,
-            gap: `${spacing.md}px`,
-          }}
-        >
-          <div
-            style={{
-              width: '28px',
-              height: '28px',
-              border: `3px solid ${palette.border.subtle}`,
-              borderTopColor: palette.action.primary,
-              borderRadius: '50%',
-              animation: 'daynori-spin 0.8s linear infinite',
-            }}
-          />
-          <span className="daynori-break" style={{ textAlign: 'center', maxWidth: '100%' }}>
-            Updating Today…
-          </span>
-        </div>
+        <LoadingRows label="Updating Today" />
       ) : visibleWidgets.length === 0 ? (
         <EmptyState
           id="today-empty-state"

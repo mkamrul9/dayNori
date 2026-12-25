@@ -847,6 +847,7 @@ describe('Android Navigation Shell & Contracts (Phase 06)', () => {
       act(() => {
         renderer = TestRenderer.create(
           React.createElement(CreateSheet, {
+            onOpen: () => undefined,
             visible: true,
             onClose: () => {},
             themeMode: 'light',

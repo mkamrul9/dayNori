@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import {
   colors,
@@ -9,6 +9,8 @@ import {
   type DaynoriColors,
   type ThemeMode,
 } from '@daynori/design-tokens';
+import { toast } from '../feedback/toast';
+import { useAuth } from './AuthContext';
 import {
   readThemePreference,
   rememberThemeMode,
@@ -91,12 +93,24 @@ export const useShell = () => {
   return context;
 };
 
+/** Dialogs that need an account, with the reason shown on the sign-in dialog. */
+const ACCOUNT_MODALS: Partial<Record<NonNullable<ShellModal>, string>> = {
+  search: 'Sign in to search your notes, tasks and files.',
+  create: 'Sign in to add things and keep them safe.',
+  assistant: 'Sign in so Nori can save what you say.',
+  'sync-diagnostics': 'Sign in to see how your devices are syncing.',
+  'recovery-export': 'Sign in to save a copy of your work.',
+  'conflict-review': 'Sign in to compare your changes.',
+  'workspace-portability': 'Sign in to export or import your things.',
+};
+
 export const ShellProvider: React.FC<{
   children: React.ReactNode;
   initialThemeMode?: ThemeMode;
 }> = ({ children, initialThemeMode = 'light' }) => {
   const router = useRouter();
   const pathname = usePathname();
+  const { isAuthenticated, isLoading: isCheckingSession, openAuthModal } = useAuth();
 
   // The first render must match the server's, so it uses the mode from the cookie. The saved
   // preference and the device setting are read straight after.
@@ -173,6 +187,19 @@ export const ShellProvider: React.FC<{
     setMobileDrawerOpen(false);
   }, [pathname]);
 
+  // Anything that reads or saves someone's own things asks them to sign in, and says why.
+  const openModal = (modal: ShellModal) => {
+    const reason = modal && ACCOUNT_MODALS[modal];
+    if (reason && !isAuthenticated) {
+      if (isCheckingSession) toast('Just a moment, checking your account…', { tone: 'info' });
+      else openAuthModal({ reason });
+      return;
+    }
+    setActiveModal(modal);
+  };
+  const openModalRef = useRef(openModal);
+  openModalRef.current = openModal;
+
   // Global Keyboard Shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -215,15 +242,15 @@ export const ShellProvider: React.FC<{
         case '/':
         case 's':
           e.preventDefault();
-          setActiveModal('search');
+          openModalRef.current('search');
           break;
         case 'c':
           e.preventDefault();
-          setActiveModal('create');
+          openModalRef.current('create');
           break;
         case 'n':
           e.preventDefault();
-          setActiveModal('assistant');
+          openModalRef.current('assistant');
           break;
         case 't':
           e.preventDefault();
@@ -257,10 +284,6 @@ export const ShellProvider: React.FC<{
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [router, shortcutsEnabled]);
-
-  const openModal = (modal: ShellModal) => {
-    setActiveModal(modal);
-  };
 
   const closeModal = () => {
     setActiveModal(null);

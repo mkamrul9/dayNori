@@ -79,7 +79,7 @@ export const FEATURE_DEFINITIONS: readonly FeatureDefinition[] = [
   {
     id: 'today',
     label: 'Today',
-    description: 'Immediate tasks, routines, and next actions.',
+    description: 'What needs you now.',
     icon: 'sun',
     category: 'primary',
     webPath: '/today',
@@ -96,7 +96,7 @@ export const FEATURE_DEFINITIONS: readonly FeatureDefinition[] = [
   {
     id: 'plan',
     label: 'Plan',
-    description: 'Tasks, routines, and calendar.',
+    description: 'Tasks, routines and your calendar.',
     icon: 'clipboard',
     category: 'primary',
     webPath: '/plan',
@@ -113,7 +113,7 @@ export const FEATURE_DEFINITIONS: readonly FeatureDefinition[] = [
   {
     id: 'library',
     label: 'Library',
-    description: 'Notes, folders, files, and saved material.',
+    description: 'Notes and guides you keep.',
     icon: 'library',
     category: 'primary',
     webPath: '/library',
@@ -130,7 +130,7 @@ export const FEATURE_DEFINITIONS: readonly FeatureDefinition[] = [
   {
     id: 'journal',
     label: 'Journal',
-    description: 'Private dated writing.',
+    description: 'A private place to write.',
     icon: 'book',
     category: 'primary',
     webPath: '/journal',
@@ -147,7 +147,7 @@ export const FEATURE_DEFINITIONS: readonly FeatureDefinition[] = [
   {
     id: 'search',
     label: 'Search',
-    description: 'Find authorized workspace content.',
+    description: 'Find anything you saved.',
     icon: 'search',
     category: 'utility',
     webPath: '/library',
@@ -164,7 +164,7 @@ export const FEATURE_DEFINITIONS: readonly FeatureDefinition[] = [
   {
     id: 'create',
     label: 'Create',
-    description: 'Create notes, tasks, routines, and journal entries.',
+    description: 'Add a task, note, event or entry.',
     icon: 'plus',
     category: 'utility',
     webPath: '/today',
@@ -182,7 +182,7 @@ export const FEATURE_DEFINITIONS: readonly FeatureDefinition[] = [
   {
     id: 'all-features',
     label: 'All features',
-    description: 'Searchable directory of enabled features.',
+    description: 'Everything Daynori can do.',
     icon: 'sliders',
     category: 'utility',
     webPath: '/features',
@@ -199,7 +199,7 @@ export const FEATURE_DEFINITIONS: readonly FeatureDefinition[] = [
   {
     id: 'settings',
     label: 'Settings',
-    description: 'Appearance, accessibility, and account preferences.',
+    description: 'Make Daynori yours.',
     icon: 'settings',
     category: 'utility',
     webPath: '/settings',
@@ -216,7 +216,7 @@ export const FEATURE_DEFINITIONS: readonly FeatureDefinition[] = [
   {
     id: 'help',
     label: 'Help',
-    description: 'How-tos and beginner guide.',
+    description: 'Short answers and the guide.',
     icon: 'help',
     category: 'utility',
     webPath: '/help',
@@ -233,7 +233,7 @@ export const FEATURE_DEFINITIONS: readonly FeatureDefinition[] = [
   {
     id: 'support',
     label: 'Support',
-    description: 'Contact and feedback entry points.',
+    description: 'Ask us or report a problem.',
     icon: 'user',
     category: 'utility',
     webPath: '/support',
@@ -250,10 +250,10 @@ export const FEATURE_DEFINITIONS: readonly FeatureDefinition[] = [
   {
     id: 'account',
     label: 'Account',
-    description: 'Sign in, sign out, and account controls.',
+    description: 'Your sign-in and details.',
     icon: 'user',
     category: 'utility',
-    webPath: '/settings',
+    webPath: '/settings/account',
     mobileDestination: 'account',
     platforms: ['web', 'installedPwa', 'android'],
     releaseRequirement: 'always',
@@ -267,7 +267,7 @@ export const FEATURE_DEFINITIONS: readonly FeatureDefinition[] = [
   {
     id: 'tasks',
     label: 'Tasks',
-    description: 'One-off tasks with deadlines.',
+    description: 'Things to do, with due dates.',
     icon: 'check-circle',
     category: 'module',
     parentId: 'plan',
@@ -286,7 +286,7 @@ export const FEATURE_DEFINITIONS: readonly FeatureDefinition[] = [
   {
     id: 'routines',
     label: 'Routines',
-    description: 'Recurring checklists.',
+    description: 'Habits that repeat.',
     icon: 'repeat',
     category: 'module',
     parentId: 'plan',
@@ -305,7 +305,7 @@ export const FEATURE_DEFINITIONS: readonly FeatureDefinition[] = [
   {
     id: 'calendar',
     label: 'Calendar',
-    description: 'Agenda and month projections.',
+    description: 'Your events by day or month.',
     icon: 'calendar',
     category: 'module',
     parentId: 'plan',
@@ -324,7 +324,7 @@ export const FEATURE_DEFINITIONS: readonly FeatureDefinition[] = [
   {
     id: 'notes',
     label: 'Notes',
-    description: 'Typed notes in Library.',
+    description: 'Write it down, find it later.',
     icon: 'note',
     category: 'module',
     parentId: 'library',
@@ -343,7 +343,7 @@ export const FEATURE_DEFINITIONS: readonly FeatureDefinition[] = [
   {
     id: 'files',
     label: 'Files',
-    description: 'Uploads and attachments.',
+    description: 'Your papers and photos in folders.',
     icon: 'file',
     category: 'module',
     parentId: 'library',
@@ -361,7 +361,7 @@ export const FEATURE_DEFINITIONS: readonly FeatureDefinition[] = [
   {
     id: 'knowledge',
     label: 'Knowledge',
-    description: 'Guides and saved views.',
+    description: 'Guides and answers to keep.',
     icon: 'bulb',
     category: 'module',
     parentId: 'library',
@@ -379,7 +379,7 @@ export const FEATURE_DEFINITIONS: readonly FeatureDefinition[] = [
   {
     id: 'expenses',
     label: 'Expenses',
-    description: 'Expense tracking and budgets.',
+    description: 'What you spend, and a budget.',
     icon: 'wallet',
     category: 'module',
     webPath: '/expenses',
@@ -396,7 +396,7 @@ export const FEATURE_DEFINITIONS: readonly FeatureDefinition[] = [
   {
     id: 'custom-sections',
     label: 'Custom sections',
-    description: 'Approved block compositions.',
+    description: 'Build a list that fits you.',
     icon: 'clipboard',
     category: 'module',
     webPath: '/custom-sections',
@@ -413,11 +413,11 @@ export const FEATURE_DEFINITIONS: readonly FeatureDefinition[] = [
   {
     id: 'reminders',
     label: 'Reminders',
-    description: 'Scheduled notifications.',
+    description: 'Alarms and notifications.',
     icon: 'bell',
     category: 'module',
-    webPath: '/settings',
-    mobileDestination: 'settings',
+    webPath: '/settings/notifications',
+    mobileDestination: 'settings/notifications',
     platforms: ['web', 'installedPwa', 'android'],
     releaseRequirement: 'preview-optional',
     authRequirement: 'workspace-member',
@@ -430,7 +430,7 @@ export const FEATURE_DEFINITIONS: readonly FeatureDefinition[] = [
   {
     id: 'vault',
     label: 'Vault',
-    description: 'Encrypted storage (gated).',
+    description: 'Encrypted storage.',
     icon: 'lock',
     category: 'gated',
     webPath: '/vault',
@@ -447,7 +447,7 @@ export const FEATURE_DEFINITIONS: readonly FeatureDefinition[] = [
   {
     id: 'drive',
     label: 'Google Drive',
-    description: 'Optional Drive connector (gated).',
+    description: 'Files from Google Drive.',
     icon: 'cloud',
     category: 'gated',
     webPath: '/settings',
@@ -464,7 +464,7 @@ export const FEATURE_DEFINITIONS: readonly FeatureDefinition[] = [
   {
     id: 'rooms',
     label: 'Rooms & chat',
-    description: 'Shared rooms (gated).',
+    description: 'Shared spaces with other people.',
     icon: 'user',
     category: 'gated',
     webPath: '/settings',
@@ -481,7 +481,7 @@ export const FEATURE_DEFINITIONS: readonly FeatureDefinition[] = [
   {
     id: 'billing',
     label: 'Billing',
-    description: 'Plans and entitlements (gated).',
+    description: 'Paid plans.',
     icon: 'credit-card',
     category: 'gated',
     webPath: '/settings',
@@ -498,7 +498,7 @@ export const FEATURE_DEFINITIONS: readonly FeatureDefinition[] = [
   {
     id: 'assistant',
     label: 'Assistant',
-    description: 'Optional AI assistant (gated).',
+    description: 'Open-ended AI chat.',
     icon: 'bulb',
     category: 'gated',
     webPath: '/settings',
@@ -843,6 +843,11 @@ export function listPinnedFeatures(
   return out;
 }
 
+const matches = (feature: FeatureDefinition, query: string): boolean =>
+  [feature.label, feature.description, feature.id].some((text) =>
+    text.toLowerCase().includes(query)
+  );
+
 export function searchFeatureDirectory(
   query: string,
   release: FeatureReleaseContext,
@@ -856,33 +861,21 @@ export function searchFeatureDirectory(
     if (!feature.directoryEntry && feature.id !== 'developer-tools') continue;
     if (feature.category === 'developer' && !auth.isPlatformOperator) continue;
     const eligibility = evaluateFeatureEligibility(feature.id, release, auth, personal);
-    if (!eligibility.releaseOk || !eligibility.authOk) {
-      // Still show gated modules as unavailable status entries when released axis fails.
-      if (feature.category === 'gated' && eligibility.reason === 'not-released') {
-        if (
-          !q ||
-          feature.label.toLowerCase().includes(q) ||
-          feature.description.toLowerCase().includes(q)
-        ) {
-          results.push({ feature, eligibility });
-        }
-      }
+    // A feature nobody can open is not listed. One that only needs an account is, so that people
+    // can see what they would get; opening it asks them to sign in.
+    if (!eligibility.releaseOk) continue;
+    if (eligibility.reason === 'auth-required') {
+      if (matches(feature, q)) results.push({ feature, eligibility });
       continue;
     }
+    if (!eligibility.authOk) continue;
     if (eligibility.personallyHidden && !options?.includeHiddenForRestore) continue;
     if (eligibility.personallyHidden && options?.includeHiddenForRestore) {
       // Include for restore.
     } else if (!eligibility.showInDirectory && !eligibility.personallyHidden) {
       continue;
     }
-    if (
-      q &&
-      !feature.label.toLowerCase().includes(q) &&
-      !feature.description.toLowerCase().includes(q) &&
-      !feature.id.includes(q)
-    ) {
-      continue;
-    }
+    if (!matches(feature, q)) continue;
     results.push({ feature, eligibility });
   }
   return results;

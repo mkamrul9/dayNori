@@ -79,6 +79,7 @@ describe('Phase 106: Native Android Views, Components, and Interaction Verificat
       act(() => {
         renderer = TestRenderer.create(
           React.createElement(CreateSheet, {
+            onOpen: vi.fn(),
             visible: true,
             themeMode: 'light',
             initialDraft: { title: 'My Draft Note', type: 'note', details: '' },

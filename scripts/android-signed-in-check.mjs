@@ -192,6 +192,34 @@ await step('Expenses', async () => {
   await find('btn-record-transaction');
   await wait(1500);
 });
+await step('Create says it was saved', async () => {
+  await home();
+  await tap('header-create-btn');
+  await type('create-title-input', 'Buy milk');
+  await tap('create-submit-btn');
+  await find(/^(Task added|Note saved)$/, 10);
+});
+await step('All features', async () => {
+  await home();
+  await tap('More');
+  await find('all-features-sheet');
+  await wait(1200);
+});
+await step('Every feature opens', async () => {
+  const names = ['Calendar', 'Routines', 'Notes', 'Files', 'Expenses', 'Custom sections', 'Help'];
+  const failed = [];
+  for (const name of names) {
+    await home();
+    await tap('More');
+    await type('Search features', name);
+    await tap(new RegExp(`^Open ${name}[^.]*\\.`, 'i')).catch(() =>
+      failed.push(`${name} is missing`)
+    );
+    if (screen().some((node) => node.id === 'all-features-sheet'))
+      failed.push(`${name} did nothing`);
+  }
+  if (failed.length) throw new Error([...new Set(failed)].join('; '));
+});
 await step('Dark mode', async () => {
   shell('cmd uimode night yes');
   await home();
