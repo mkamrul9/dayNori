@@ -782,7 +782,7 @@
       "id": "133",
       "status": "complete",
       "report": "docs/phase-reports/phase-133.md",
-      "reason": "Features on by server capability, custom file folders with upload, wandering Nori mascot, one-minute guide, refreshed design and motion, a shared install page, and Play Store preparation. Complete for the implementation only. Hosted uploads need migration 00082 and the owner's approval; the store submission, an iPhone App Store build, an antivirus scanner, custom email sending and standing release gates remain open."
+      "reason": "Features on by server capability, custom file folders with upload, wandering Nori mascot, one-minute guide, refreshed design and motion, a shared install page, and Play Store preparation. Complete for the implementation only. Hosted uploads are on, stored in the database with small limits; the store submission, an iPhone App Store build, an antivirus scanner, custom email sending and standing release gates remain open."
     }
   ]
 }

@@ -93,10 +93,17 @@ The first signed-in run was thrown away: the script had not waited for pages to 
 Core journeys 3, 8 and 11 failed now and then before the reply fix. The hosted database and service
 were not changed by these checks.
 
+**Turned on for the hosted preview** the same day, after the owner approved it. The database held
+updates `00001` to `00076` and used 19 MB. Only `00082` was added, with its checksum recorded; service
+logins were unchanged and no login can read the table directly. `DAYNORI_FILE_STORAGE=database` and
+`DAYNORI_FILE_CHECKS=basic` were added to the API service. Signed in on the live site, a 3.9 KB picture
+was added, was still there after a reload, opened byte for byte identical, and was deleted; the database
+then held no file rows, no bytes and no counted usage.
+
 ## Not verified
 
-- Migrations `00075` to `00082` on the hosted database. Applying them needs the owner's approval.
-- Uploads on the hosted service. They need migration `00082` and two settings that are not secret.
+- Migrations `00077` to `00081` on the hosted database. Applying them needs the owner's approval.
+- Large files, and uploads from the Android app, on the hosted service.
 - A real iPhone, iPad or Android phone, and file picking on Android.
 
 ## Open, and why
