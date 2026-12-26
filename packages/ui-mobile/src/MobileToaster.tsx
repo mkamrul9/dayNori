@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  Animated,
+  Easing,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { colors, tones, type ThemeMode } from '@daynori/design-tokens';
 import { dismissToast, toastStore, type Toast } from '@daynori/domain';
 import { Icon } from './Icon.js';
@@ -12,12 +20,17 @@ function ToastCard({ item, themeMode }: { item: Toast; themeMode: ThemeMode }) {
   const ms = item.action ? 9000 : item.tone === 'error' ? 7000 : 3800;
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => {
-    Animated.timing(shown, {
-      toValue: 1,
-      duration: 260,
-      easing: Easing.out(Easing.back(1.4)),
-      useNativeDriver: true,
-    }).start();
+    const rise = (duration: number) =>
+      Animated.timing(shown, {
+        toValue: 1,
+        duration,
+        easing: Easing.out(Easing.back(1.4)),
+        useNativeDriver: true,
+      }).start();
+    AccessibilityInfo.isReduceMotionEnabled().then(
+      (reduced) => rise(reduced ? 0 : 260),
+      () => rise(0)
+    );
     timer.current = setTimeout(() => dismissToast(item.id), ms);
     return () => clearTimeout(timer.current);
   }, [item.id, ms, shown]);
