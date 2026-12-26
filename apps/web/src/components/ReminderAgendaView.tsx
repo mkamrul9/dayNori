@@ -368,16 +368,16 @@ export function ReminderAgendaView({
           >
             {capability?.isSubscribed ? (
               <>
-                <Icon name="check" /> Web Push Subscribed
+                <Icon name="check" /> On
               </>
             ) : capability?.permission === 'denied' ? (
               <>
-                <Icon name="x" /> Permission Blocked
+                <Icon name="x" /> Blocked
               </>
             ) : !capability?.isSupported ? (
-              'Push Unsupported'
+              'Not available'
             ) : (
-              'Push Inactive'
+              'Off'
             )}
           </div>
         </div>
@@ -402,7 +402,7 @@ export function ReminderAgendaView({
                 disabled={isMutatingPush || !isAuthenticated}
                 id="enable-web-push-btn"
               >
-                {isMutatingPush ? 'Connecting...' : 'Enable Browser Notifications'}
+                {isMutatingPush ? 'Turning on…' : 'Turn on notifications'}
               </Button>
             )}
 
@@ -415,7 +415,7 @@ export function ReminderAgendaView({
               disabled={isMutatingPush}
               id="disable-web-push-btn"
             >
-              {isMutatingPush ? 'Updating...' : 'Disable Browser Notifications'}
+              {isMutatingPush ? 'Updating...' : 'Turn off notifications'}
             </Button>
           )}
 
@@ -427,7 +427,7 @@ export function ReminderAgendaView({
             disabled={isSendingTest}
             id="send-test-notification-btn"
           >
-            {isSendingTest ? 'Sending Test…' : 'Send Test Notification'}
+            {isSendingTest ? 'Sending…' : 'Send a test'}
           </Button>
 
           <Button
@@ -459,7 +459,7 @@ export function ReminderAgendaView({
               lineHeight: 1.4,
             }}
           >
-            <strong>iPhone / iPad Requirement:</strong> {platformInfo.guidanceText}
+            <strong>On iPhone and iPad:</strong> {platformInfo.guidanceText}
           </div>
         )}
 
@@ -477,7 +477,7 @@ export function ReminderAgendaView({
               lineHeight: 1.4,
             }}
           >
-            <strong>Android Chrome Setup:</strong> {platformInfo.guidanceText}
+            <strong>On Android:</strong> {platformInfo.guidanceText}
           </div>
         )}
 
@@ -530,7 +530,7 @@ export function ReminderAgendaView({
                 onChange={() => handlePrivacyModeChange('generic')}
                 id="privacy-mode-generic"
               />
-              <span>Privacy-minimized ('Daynori Reminder')</span>
+              <span>Only “Daynori Reminder”</span>
             </label>
             <label
               style={{
@@ -550,7 +550,7 @@ export function ReminderAgendaView({
                 onChange={() => handlePrivacyModeChange('detailed')}
                 id="privacy-mode-detailed"
               />
-              <span>Detailed (shows task/routine title)</span>
+              <span>The name of the task or routine</span>
             </label>
           </div>
         </div>

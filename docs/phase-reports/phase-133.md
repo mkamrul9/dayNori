@@ -64,12 +64,14 @@ The owner reported buttons that did nothing when signed out, no messages, and fe
 
 | Check | Result |
 | --- | --- |
-| Buttons on 16 pages, signed in, local production build, one minute a page | no dead buttons; only options that were already selected. Plan, Journal, Settings, Appearance, Support and All features ran out of time before their last buttons |
+| Every button on 16 pages, signed in, local production build, pressed over several short runs | no dead buttons; only options that were already selected, and Nori, which needs a real pointer |
 | Each of the 7 Create choices, from Today and from its own page | each opens its form. The file picker needs a real tap in some browsers, so "Add files" is focused as well |
 | Saved a task, routine, note, journal entry and folder | each showed a message and was still there after a reload |
 | `vitest run` on `apps/mobile/src` | 152 of 152 |
 | `vitest run tests/unit` | 231 of 233; two outdated layout checks were updated and pass |
 | `vitest run packages apps/web` | 428 of 429; a new test's own pattern was corrected and passes |
+| `vitest run tests/security` with `.env` | 219 of 219 |
+| `vitest run tests/e2e tests/contract` with `.env` | 103 of 106: the older `PUB-REHEARSAL-07` failure, and two archive checks that fail under Git Bash's `tar` and pass (6 of 6 in the file) with Windows' `tar` |
 | `tsc --noEmit` in web and mobile, `eslint` on changed files | clean |
 
 The first signed-in run was thrown away: the script had not waited for pages to load. Fixing the script showed a real fault, now fixed: pages asked for the person's space before the security token arrived.

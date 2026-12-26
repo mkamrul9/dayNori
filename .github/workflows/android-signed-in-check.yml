@@ -90,9 +90,12 @@ jobs:
         run: |
           adb reverse tcp:3101 tcp:3101 && adb reverse tcp:54399 tcp:54399
           printf '%%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R>>\n%%%%EOF\n' > passport-copy.pdf
-          # Shared storage is mounted a little after Android says it has started.
-          timeout 90 adb shell 'until mkdir -p /sdcard/Download && [ -w /sdcard/Download ]; do sleep 1; done'
-          adb push passport-copy.pdf /sdcard/Download/passport-copy.pdf
+          # Android refuses writes to shared storage until it has finished unlocking, so ask again.
+          for attempt in $(seq 1 45); do
+            adb push passport-copy.pdf /sdcard/Download/passport-copy.pdf && break
+            [ "$attempt" = 45 ] && exit 1
+            sleep 2
+          done
           adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/passport-copy.pdf
           adb install apps/mobile/android/app/build/outputs/apk/release/app-release.apk
           adb shell am start -W -n com.daynori.app/.MainActivity
