@@ -18,6 +18,7 @@ import {
   type MobilePwaPlatformInfo,
 } from '../notifications/webPushManager';
 import { createWebApiClient } from '../data/webApiClient';
+import { useAuth } from './AuthContext';
 
 export interface ReminderAgendaViewProps {
   workspaceId: string | null;
@@ -37,6 +38,7 @@ export function ReminderAgendaView({
   onNavigateToItem,
 }: ReminderAgendaViewProps) {
   const palette = colors[themeMode];
+  const { openAuthModal } = useAuth();
   const apiClient = React.useMemo(() => passedApiClient || createWebApiClient(), [passedApiClient]);
 
   const [capability, setCapability] = useState<WebPushCapabilityState | null>(null);
@@ -137,7 +139,7 @@ export function ReminderAgendaView({
       const msg = err instanceof Error ? err.message : String(err);
       setFeedback({
         severity: 'warning',
-        message: `Could not reach reminder service: ${msg}. Showing local status.`,
+        message: `Reminders couldn’t be refreshed: ${msg}`,
       });
     } finally {
       setIsLoading(false);
@@ -169,6 +171,10 @@ export function ReminderAgendaView({
 
   // Opt-in / Subscribe handler
   const handleSubscribe = async () => {
+    if (!isAuthenticated) {
+      openAuthModal({ reason: 'Sign in so reminders can reach you here.' });
+      return;
+    }
     if (!apiClient) return;
     setIsMutatingPush(true);
     setFeedback(null);
@@ -178,18 +184,18 @@ export function ReminderAgendaView({
       if (updated.isSubscribed) {
         setFeedback({
           severity: 'success',
-          message: 'Browser notifications enabled! Reminders will be delivered via Web Push.',
+          message: 'Notifications are on. Reminders will reach you in this browser.',
         });
       } else if (updated.permission === 'denied') {
         setFeedback({
           severity: 'warning',
           message:
-            'Notification permission was denied. You can re-enable it in browser site settings.',
+            'Your browser blocked notifications. Allow them in its site settings, then try again.',
         });
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
-      setFeedback({ severity: 'danger', message: `Subscription failed: ${msg}` });
+      setFeedback({ severity: 'danger', message: `Notifications couldn’t be turned on: ${msg}` });
     } finally {
       setIsMutatingPush(false);
     }
@@ -205,11 +211,11 @@ export function ReminderAgendaView({
       setCapability(updated);
       setFeedback({
         severity: 'info',
-        message: 'Browser notifications disabled. Reminders will continue in-app.',
+        message: 'Notifications are off. Reminders still show inside Daynori.',
       });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
-      setFeedback({ severity: 'danger', message: `Unsubscribe failed: ${msg}` });
+      setFeedback({ severity: 'danger', message: `Notifications couldn’t be turned off: ${msg}` });
     } finally {
       setIsMutatingPush(false);
     }
@@ -247,22 +253,20 @@ export function ReminderAgendaView({
       if (localResult || serverSummary) {
         setFeedback({
           severity: 'success',
-          message: serverSummary
-            ? `Test notification dispatched! ${serverSummary}`
-            : 'Test notification displayed locally on your device.',
+          message: serverSummary ? `Test sent. ${serverSummary}` : 'Test shown on this device.',
         });
       } else {
         setFeedback({
           severity: 'info',
           message:
-            'Test notification triggered. If an alert does not appear, check browser and system notification settings.',
+            'Test sent. If nothing appears, check your browser and device notification settings.',
         });
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       setFeedback({
         severity: 'warning',
-        message: `Test notification could not be delivered: ${msg}`,
+        message: `The test couldn’t be sent: ${msg}`,
       });
     } finally {
       setIsSendingTest(false);
@@ -399,7 +403,7 @@ export function ReminderAgendaView({
                 size="compact"
                 themeMode={themeMode}
                 onClick={handleSubscribe}
-                disabled={isMutatingPush || !isAuthenticated}
+                disabled={isMutatingPush}
                 id="enable-web-push-btn"
               >
                 {isMutatingPush ? 'Turning on…' : 'Turn on notifications'}
@@ -567,9 +571,8 @@ export function ReminderAgendaView({
             lineHeight: 1.4,
           }}
         >
-          <strong>Platform Delivery Matrix:</strong> PWA installation or background tabs do not
-          establish guaranteed local timers. Reminders are reliably monitored through this in-app
-          agenda and delivered via Web Push when supported and authorized.
+          A browser can delay a reminder or skip it while it is closed. For alarms you can’t miss,
+          use the Android app.
         </div>
       </Card>
 
@@ -590,21 +593,27 @@ export function ReminderAgendaView({
               color: palette.text.primary,
             }}
           >
-            Scheduled Reminders ({sortedInstances.length})
+            Coming reminders ({sortedInstances.length})
           </h2>
           <span style={{ fontSize: '12px', color: palette.text.secondary }}>
-            {isLoading
-              ? 'Checking schedule...'
-              : isOnline
-                ? 'Synced with server'
-                : 'Cached offline'}
+            {!isAuthenticated
+              ? 'Not signed in'
+              : isLoading
+                ? 'Checking…'
+                : isOnline
+                  ? 'Up to date'
+                  : 'Offline copy'}
           </span>
         </div>
 
         {sortedInstances.length === 0 ? (
           <EmptyState
-            title="No scheduled reminders"
-            description="Reminders configured for tasks and routines will appear in this agenda."
+            title="No reminders yet"
+            description={
+              isAuthenticated
+                ? 'Reminders you set on tasks and routines show here.'
+                : 'Sign in to see the reminders you set.'
+            }
             themeMode={themeMode}
           />
         ) : (

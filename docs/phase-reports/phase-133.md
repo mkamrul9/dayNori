@@ -33,16 +33,16 @@
 
 The computer was short of memory and shared with other work, so the full runs below had time-outs. Every file that failed was run again on its own.
 
-| Check | First full run | After fixes and reruns |
-| --- | --- | --- |
-| `vitest run tests/unit --maxWorkers=2` | 232 of 233 | the one failure, an outdated style check, passes |
-| `vitest run packages apps --maxWorkers=2` | 668 of 674 | five fixed; one older failure remains (below) |
-| `vitest run tests/integration` with `.env` | 963 of 982, 3 skipped | all seven affected files pass |
-| `vitest run tests/security tests/contract tests/e2e` with `.env` | 321 of 325 | three fixed; one older failure remains (below) |
-| `tsc --noEmit` in web, mobile, API | clean | |
-| `eslint` on every changed source file | clean | |
-| `next build` in `apps/web` | succeeded | |
-| `node scripts/validate-planning.mjs`, `node scripts/check-brand-assets.mjs` | passed | |
+| Check                                                                       | First full run        | After fixes and reruns                           |
+| --------------------------------------------------------------------------- | --------------------- | ------------------------------------------------ |
+| `vitest run tests/unit --maxWorkers=2`                                      | 232 of 233            | the one failure, an outdated style check, passes |
+| `vitest run packages apps --maxWorkers=2`                                   | 668 of 674            | five fixed; one older failure remains (below)    |
+| `vitest run tests/integration` with `.env`                                  | 963 of 982, 3 skipped | all seven affected files pass                    |
+| `vitest run tests/security tests/contract tests/e2e` with `.env`            | 321 of 325            | three fixed; one older failure remains (below)   |
+| `tsc --noEmit` in web, mobile, API                                          | clean                 |                                                  |
+| `eslint` on every changed source file                                       | clean                 |                                                  |
+| `next build` in `apps/web`                                                  | succeeded             |                                                  |
+| `node scripts/validate-planning.mjs`, `node scripts/check-brand-assets.mjs` | passed                |                                                  |
 
 The account-deletion file (`phase36`) passes alone, and passed 20 of 20 with `--testTimeout=30000`. At the normal 5-second limit it can still time out on this computer when other suites run beside it. The search benchmark needed `--testTimeout=240000`: its setup refreshes statistics on 848,000 items left by earlier load tests. Searches took 0.15 to 0.26 seconds once warm.
 
@@ -62,18 +62,18 @@ Checked by hand on the production web build with a synthetic local account and i
 
 The owner reported buttons that did nothing when signed out, no messages, and features that were not built. A script opened every main page in Chrome, pressed each button, and recorded the ones that changed nothing.
 
-| Check | Result |
-| --- | --- |
-| Every button on 16 pages, signed in, local production build, pressed over several short runs | no dead buttons; only options that were already selected, and Nori, which needs a real pointer |
-| Each of the 7 Create choices, from Today and from its own page | each opens its form. The file picker needs a real tap in some browsers, so "Add files" is focused as well |
-| Saved a task, routine, note, journal entry and folder | each showed a message and was still there after a reload |
-| `vitest run` on `apps/mobile/src` | 152 of 152 |
-| `vitest run tests/unit` | 231 of 233; two outdated layout checks were updated and pass |
-| `vitest run packages apps/web` | 428 of 429; a new test's own pattern was corrected and passes |
-| `vitest run tests/security` with `.env` | 219 of 219 |
-| `vitest run tests/e2e tests/contract` with `.env` | 103 of 106: the older `PUB-REHEARSAL-07` failure, and two archive checks that fail under Git Bash's `tar` and pass (6 of 6 in the file) with Windows' `tar` |
-| Signed-in walk-through on an Android 15 emulator (GitHub run 51876941942, animations off) | 19 of 19 steps, no logged errors; it showed the wrong folder name in a file's details, fixed afterwards |
-| `tsc --noEmit` in web and mobile, `eslint` on changed files | clean |
+| Check                                                                                        | Result                                                                                                                                                      |
+| -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Every button on 16 pages, signed in, local production build, pressed over several short runs | no dead buttons; only options that were already selected, and Nori, which needs a real pointer                                                              |
+| Each of the 7 Create choices, from Today and from its own page                               | each opens its form. The file picker needs a real tap in some browsers, so "Add files" is focused as well                                                   |
+| Saved a task, routine, note, journal entry and folder                                        | each showed a message and was still there after a reload                                                                                                    |
+| `vitest run` on `apps/mobile/src`                                                            | 152 of 152                                                                                                                                                  |
+| `vitest run tests/unit`                                                                      | 231 of 233; two outdated layout checks were updated and pass                                                                                                |
+| `vitest run packages apps/web`                                                               | 428 of 429; a new test's own pattern was corrected and passes                                                                                               |
+| `vitest run tests/security` with `.env`                                                      | 219 of 219                                                                                                                                                  |
+| `vitest run tests/e2e tests/contract` with `.env`                                            | 103 of 106: the older `PUB-REHEARSAL-07` failure, and two archive checks that fail under Git Bash's `tar` and pass (6 of 6 in the file) with Windows' `tar` |
+| Signed-in walk-through on an Android 15 emulator (GitHub run 51876941942, animations off)    | 19 of 19 steps, no logged errors; it showed the wrong folder name in a file's details, fixed afterwards                                                     |
+| `tsc --noEmit` in web and mobile, `eslint` on changed files                                  | clean                                                                                                                                                       |
 
 The first signed-in run was thrown away: the script had not waited for pages to load. Fixing the script showed a real fault, now fixed: pages asked for the person's space before the security token arrived.
 
