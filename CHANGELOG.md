@@ -22,6 +22,9 @@
 - Settings on web and Android use plain words.
 - Fixed: closing Expenses, Files or Help on Android opened Settings, even when you came from Today.
 - Fixed: each web page asked for your space before its security token arrived, was refused, and asked again. It now asks once.
+- **Files can now be stored without a storage key,** inside the database the server already uses (`DAYNORI_FILE_STORAGE=database`, migration `00082`). Files can be up to 10 MB each and 200 MB in all. Deleting a file erases it at once. ADR 0134.
+- Fixed: for notes, tasks, routines, reminders, journal, calendar and devices, the server said "saved" just before the save was final, even if it then failed. It now answers only after the save is final, which also frees database connections sooner.
+- Fixed: an idle database connection dropped by the host could stop the server.
 - ADR 0133 records the decisions. Vault, shared rooms, Google Drive, paid plans and open-ended AI chat stay closed.
 
 ## Phase 132 — Nori alarms, voice, widget, and Daylight identity — 2026-12-25

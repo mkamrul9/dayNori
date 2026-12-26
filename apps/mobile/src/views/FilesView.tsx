@@ -163,7 +163,11 @@ export function FilesView({ themeMode, apiClient, workspaceId, onClose }: FilesV
             added += 1;
           } catch (error) {
             console.warn('[Files] upload', error);
-            problems.push(`${file.name}: the upload did not finish.`);
+            problems.push(
+              error instanceof StorageFull
+                ? `${file.name}: file storage is full. Delete some files, then try again.`
+                : `${file.name}: the upload did not finish.`
+            );
           }
         }
         // The picker leaves a copy behind; a private paper should not stay in the cache.
@@ -549,6 +553,8 @@ export function FilesView({ themeMode, apiClient, workspaceId, onClose }: FilesV
 /** White is too faint on yellow. */
 const onSolid = (tone: ToneName) => (tone === 'sun' ? '#3D2A00' : '#FFFFFF');
 
+class StorageFull extends Error {}
+
 async function sendFile(
   apiClient: DaynoriApiClient,
   workspaceId: string,
@@ -569,6 +575,7 @@ async function sendFile(
       uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
       headers: reservation.headers,
     });
+    if (sent.status === 507) throw new StorageFull();
     if (sent.status < 200 || sent.status >= 300) throw new Error(`Upload HTTP ${sent.status}`);
     const { data } = await apiClient.finalizeFileUpload(workspaceId, reservation.reservationId, {});
     if (data.status !== 'verified') throw new Error('The file did not pass the safety check');

@@ -3,7 +3,7 @@
  * PostgreSQL + the actual Next.js app. For development and visual checks only; the
  * identity server here is a fixture, never evidence about a hosted provider.
  *
- *   node --env-file=.env scripts/dev-local-app.mjs [--production]
+ *   node --env-file=.env scripts/dev-local-app.mjs [--production] [--database-files]
  *
  * Accounts are written to the ignored artifacts/local/dev-app/accounts.json.
  */
@@ -19,6 +19,8 @@ import {
   MemoryStorageProvider,
   setDefaultStorageProvider,
 } from '../apps/api/dist/modules/files/storageAdapter.js';
+import { createConfiguredStorageProvider } from '../apps/api/dist/modules/files/supabaseProvider.js';
+import { getDefaultRuntimePool } from '../apps/api/dist/db/index.js';
 import {
   PolicyMalwareScanner,
   setDefaultMalwareScanner,
@@ -123,8 +125,19 @@ await new Promise((resolve, reject) => {
   auth.listen(authPort, '127.0.0.1', resolve);
 });
 
-// Uploads work locally but live only in memory, so nothing private is left on disk.
-setDefaultStorageProvider(new MemoryStorageProvider(`http://127.0.0.1:${apiPort}`));
+// Uploads live only in memory unless asked for the hosted preview's database storage.
+const databaseFiles = process.argv.includes('--database-files')
+  ? createConfiguredStorageProvider(getDefaultRuntimePool(), {
+      DAYNORI_FILE_STORAGE: 'database',
+      // Signed links must name an HTTPS origin; the web app rewrites them to its own address.
+      DAYNORI_API_ORIGIN: 'https://api.localhost.test',
+      REAUTH_SIGNING_SECRET: crypto.randomBytes(32).toString('hex'),
+    })
+  : undefined;
+await databaseFiles?.prepare();
+setDefaultStorageProvider(
+  databaseFiles ?? new MemoryStorageProvider(`http://127.0.0.1:${apiPort}`)
+);
 setDefaultMalwareScanner(new PolicyMalwareScanner());
 
 const api = buildServer({

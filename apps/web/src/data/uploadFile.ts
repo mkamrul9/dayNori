@@ -52,7 +52,13 @@ function sendBytes(
     request.onload = () =>
       request.status >= 200 && request.status < 300
         ? resolve()
-        : reject(new Error('The upload did not finish. Try again.'));
+        : reject(
+            new Error(
+              request.status === 507
+                ? 'File storage is full. Delete some files, then try again.'
+                : 'The upload did not finish. Try again.'
+            )
+          );
     request.onerror = () => reject(new Error('The connection dropped. Try again.'));
     request.send(bytes);
   });

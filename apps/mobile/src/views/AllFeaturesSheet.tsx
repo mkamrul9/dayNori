@@ -35,7 +35,7 @@ export interface AllFeaturesSheetProps {
 const RELEASE: FeatureReleaseContext = {
   platform: 'android',
   corePreview: false,
-  production: !__DEV__,
+  production: typeof __DEV__ !== 'undefined' ? !__DEV__ : true,
   moduleReleased: { vault: false, drive: false, rooms: false, billing: false, assistant: false },
   capabilityKnown: true,
 };

@@ -25,7 +25,7 @@ export const ACCEPTED_FILES = [
   ...Object.keys(TYPE_BY_EXTENSION).map((extension) => `.${extension}`),
 ].join(',');
 
-const MAX_BYTES = 25 * 1024 * 1024;
+const MAX_BYTES = 10 * 1024 * 1024;
 
 export function uploadType(file: { name: string; type?: string }): string | null {
   const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
@@ -39,7 +39,7 @@ export function uploadType(file: { name: string; type?: string }): string | null
 /** Why a file cannot be sent, in words the person can act on; null when it can. */
 export function uploadProblem(file: { name: string; type?: string; size: number }): string | null {
   if (file.size === 0) return 'This file is empty.';
-  if (file.size > MAX_BYTES) return 'This file is over 25 MB.';
+  if (file.size > MAX_BYTES) return 'This file is over 10 MB.';
   if (!uploadType(file))
     return 'This type can’t be added. Use a photo, PDF, Word, Excel or text file.';
   return null;

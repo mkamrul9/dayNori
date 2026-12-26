@@ -861,7 +861,7 @@ describe('Android Navigation Shell & Contracts (Phase 06)', () => {
       });
 
       const root = renderer!.root;
-      const titleInput = root.findByProps({ placeholder: 'Give your task a clear title...' });
+      const titleInput = root.findByProps({ placeholder: 'What needs doing?' });
       act(() => {
         titleInput.props.onChangeText('Updated Draft');
       });

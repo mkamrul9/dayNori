@@ -80,10 +80,23 @@ The owner reported buttons that did nothing when signed out, no messages, and fe
 
 The first signed-in run was thrown away: the script had not waited for pages to load. Fixing the script showed a real fault, now fixed: pages asked for the person's space before the security token arrived.
 
+## Storage without a key, and replies after the save (2026-12-26, ADR 0134)
+
+| Check                                                                      | Result                                                                                                                                                     |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vitest run tests/integration/database-file-storage.test.ts`               | 9 of 9: add, open, no overwrite, cancel, delete undone and saved, four at once, clean-up, limits, no direct table access                                   |
+| `vitest run tests/integration/reply-after-commit.test.ts`                  | 3 of 3; with the old notes route 2 fail, one of them answering 201 for a note that was not kept                                                            |
+| All `tests/integration`, core journeys and `apps/api` tests, in two halves | 1053 of 1054; the older rate-limit check in `apps/api/src/api.test.ts` still fails                                                                         |
+| Migration `00082` alone on a throwaway database holding `00001` to `00074` | applied, second run refused, service logins unchanged                                                                                                      |
+| Real browser, local production build with database storage                 | a photo and a 9 MB PDF added in about a second and opened identical to the originals; an 11 MB PDF refused with the reason; both deleted and no bytes left |
+
+Core journeys 3, 8 and 11 failed now and then before the reply fix. The hosted database and service
+were not changed by these checks.
+
 ## Not verified
 
-- Migrations `00075` to `00081` on the hosted database. Applying them needs the owner's approval.
-- Uploads on the hosted service. They need the owner to add the storage secret first.
+- Migrations `00075` to `00082` on the hosted database. Applying them needs the owner's approval.
+- Uploads on the hosted service. They need migration `00082` and two settings that are not secret.
 - A real iPhone, iPad or Android phone, and file picking on Android.
 
 ## Open, and why

@@ -11,7 +11,7 @@ describe('choosing files to upload', () => {
 
   it('explains what cannot be sent', () => {
     expect(uploadProblem({ name: 'a.pdf', type: '', size: 0 })).toMatch(/empty/);
-    expect(uploadProblem({ name: 'a.pdf', type: '', size: 26 * 1024 * 1024 })).toMatch(/25 MB/);
+    expect(uploadProblem({ name: 'a.pdf', type: '', size: 11 * 1024 * 1024 })).toMatch(/10 MB/);
     expect(uploadProblem({ name: 'a.exe', type: '', size: 10 })).toMatch(/can’t be added/);
     expect(uploadProblem({ name: 'a.pdf', type: 'application/pdf', size: 10 })).toBeNull();
   });

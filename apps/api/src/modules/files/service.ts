@@ -93,6 +93,13 @@ export async function reserveFileUpload(
 }> {
   const { workspaceId, actorId, request } = params;
 
+  const maxUploadBytes = getDefaultStorageProvider().maxUploadBytes;
+  if (maxUploadBytes !== undefined && request.declaredBytes > maxUploadBytes) {
+    throw new FileValidationError(
+      `This file is too big. Files here can be up to ${Math.floor(maxUploadBytes / 1_048_576)} MB.`
+    );
+  }
+
   // Validate folder if specified
   if (request.folderId) {
     const folderRes = await client.query(

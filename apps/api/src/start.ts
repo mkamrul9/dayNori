@@ -14,6 +14,8 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
 }
 
 const pool = createRuntimePool();
+// An idle connection dropped by the database host must not stop the server.
+pool.on('error', () => console.error('Idle database connection dropped'));
 const configuredStorage = createConfiguredStorageProvider(pool);
 const localMemoryStorage =
   !configuredStorage &&
@@ -24,14 +26,17 @@ const localMemoryStorage =
 const storage = configuredStorage ?? localMemoryStorage;
 if (storage) setDefaultStorageProvider(storage);
 if (configuredStorage) {
-  // Uploads stay unavailable until the bucket exists; the rest of the API does not depend on it.
-  configuredStorage.ensurePrivateBucket().catch(() => {
-    console.error('Private storage bucket could not be verified; uploads may fail.');
+  // The rest of the API does not depend on file storage.
+  configuredStorage.prepare().catch(() => {
+    console.error('Private file storage could not be verified; uploads may fail.');
   });
 }
 setDefaultMalwareScanner(createConfiguredMalwareScanner());
 const app = buildServer({ runtimePool: pool });
-app.addHook('onClose', async () => pool.end());
+app.addHook('onClose', async () => {
+  await configuredStorage?.close();
+  await pool.end();
+});
 
 let closing = false;
 async function shutdown() {

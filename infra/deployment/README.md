@@ -30,12 +30,17 @@ Every organizer feature is on. The apps ask the API what is connected
 
 **To turn on file uploads,** add two values to the API service and redeploy:
 
-| Name | Value |
-| --- | --- |
-| `SUPABASE_SERVICE_ROLE_KEY` | The project's secret key, from Supabase → Project Settings → API keys. Server only. |
-| `DAYNORI_FILE_CHECKS` | `basic` checks file type and signature. It is not antivirus. Leave it out and set `CLAMAV_HOST` when a scanner is available. |
+| Name                        | Value                                                                                                                        |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `SUPABASE_SERVICE_ROLE_KEY` | The project's secret key, from Supabase → Project Settings → API keys. Server only.                                          |
+| `DAYNORI_FILE_CHECKS`       | `basic` checks file type and signature. It is not antivirus. Leave it out and set `CLAMAV_HOST` when a scanner is available. |
 
 The API creates the private `private_assets` bucket itself and refuses a public one.
+
+**Without a storage key,** set `DAYNORI_FILE_STORAGE=database` instead of the service key, after
+migration `00082` is applied. Files then live in PostgreSQL: 10 MB each and 200 MB in all
+([ADR 0134](../../docs/decisions/0134-database-file-storage-and-reply-after-save.md)).
+
 `DAYNORI_CORE_PREVIEW=true` now only keeps the honest account-deletion wording while
 sign-in records cannot be erased automatically. Without a worker, reminders ring on
 the device that set them. Request timeouts allow 75 seconds for the free API to wake up.
