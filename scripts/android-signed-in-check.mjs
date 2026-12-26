@@ -183,6 +183,11 @@ await step('Upload a file', async () => {
   await find('Open passport-copy.pdf', 60);
   await wait(1000);
 });
+await step('Explain a file that is too big', async () => {
+  await tap('files-add');
+  await tap(/^big-scan\.pdf/, 40);
+  await find(/big-scan\.pdf: This file is over 10 MB\./, 40);
+});
 await step('File keeps its name after a restart', async () => {
   await home();
   await tap('Files');

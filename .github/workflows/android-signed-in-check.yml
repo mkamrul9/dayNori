@@ -104,7 +104,11 @@ jobs:
             [ "$attempt" = 45 ] && exit 1
             sleep 2
           done
-          adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/passport-copy.pdf
+          { cat passport-copy.pdf; head -c 11534336 /dev/zero; } > big-scan.pdf
+          adb push big-scan.pdf /sdcard/Download/big-scan.pdf
+          for name in passport-copy big-scan; do
+            adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Download/$name.pdf"
+          done
           # The screen reader dump waits for a still screen, and Nori only stands still when the
           # phone asks for no animations.
           for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
