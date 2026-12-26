@@ -65,8 +65,18 @@ async function tap(target, seconds) {
 
 async function type(target, text) {
   await tap(target);
-  shell(`input text '${text.replaceAll(' ', '%s')}'`);
-  await wait(500);
+  // A busy emulator shows keys late, and keys still on their way would land in the next field.
+  // Passwords come back as dots, so compare lengths.
+  let expected = 0;
+  for (const part of text.match(/.{1,12}/gs)) {
+    shell(`input text '${part.replaceAll(' ', '%s')}'`);
+    expected += part.length;
+    const end = Date.now() + 15_000;
+    while ((await find(target)).text.length !== expected) {
+      if (Date.now() > end) throw new Error(`Typing did not arrive in ${target}`);
+      await wait(200);
+    }
+  }
 }
 
 const back = async () => {
@@ -112,6 +122,10 @@ await step('Sign in', async () => {
   await find('nav-tab-today', 60);
   await wait(4000);
 });
+if (!results.at(-1).passed) {
+  console.log('Every later step needs an account, so stopping here.');
+  process.exit(1);
+}
 await step('Still signed in after a restart', home);
 await step('Tell Nori about a meeting', async () => {
   await tap('nav-nori');
