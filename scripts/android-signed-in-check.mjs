@@ -188,7 +188,7 @@ await step('File keeps its name after a restart', async () => {
   await tap('Files');
   await tap(/^Government papers\./);
   await tap('Open passport-copy.pdf');
-  await wait(3000);
+  await find(/^Folder: Government papers/);
 });
 await step('Settings', async () => {
   await home();

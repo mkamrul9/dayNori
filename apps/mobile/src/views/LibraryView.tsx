@@ -1220,7 +1220,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         version: Number(fileRecord.version) || item.revision,
         quarantineStatus: fileRecord.quarantineStatus,
         sha256Checksum: fileRecord.sha256Checksum,
-        folderName: currentFolder?.name ?? null,
+        folderName: folders.find((folder) => folder.id === item.folderId)?.name ?? null,
         isOfflineAvailable,
         verifiedAt: fileRecord.verifiedAt ?? null,
       });
@@ -1233,7 +1233,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         version: item.revision,
         quarantineStatus: 'quarantined',
         sha256Checksum: '',
-        folderName: currentFolder?.name ?? null,
+        folderName: folders.find((folder) => folder.id === item.folderId)?.name ?? null,
         isOfflineAvailable,
       });
     }

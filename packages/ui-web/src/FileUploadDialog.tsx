@@ -265,10 +265,10 @@ export const FileUploadDialog: React.FC<FileUploadDialogProps> = ({
   };
 
   const folderOptions = [
-    { id: '', name: 'Workspace Inbox (Unfiled)' },
+    { id: '', name: 'No folder' },
     ...folders.map((f) => ({
       id: f.id,
-      name: `${f.icon ?? 'folder'} ${f.name}`,
+      name: f.name,
     })),
   ];
 

@@ -279,7 +279,7 @@ export const MobileFilePreviewSheet: React.FC<MobileFilePreviewSheetProps> = ({
         <View style={styles.metaDetails}>
           <Text style={[styles.metaRow, { color: palette.text.secondary }]}>
             <Text style={{ fontWeight: '600' }}>Folder: </Text>
-            {file.folderName || 'Workspace Inbox'}
+            {file.folderName || 'No folder'}
           </Text>
           <Text style={[styles.metaRow, { color: palette.text.secondary }]}>
             <Text style={{ fontWeight: '600' }}>Size: </Text>

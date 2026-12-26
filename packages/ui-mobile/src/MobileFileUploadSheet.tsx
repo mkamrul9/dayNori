@@ -165,7 +165,7 @@ export const MobileFileUploadSheet: React.FC<MobileFileUploadSheetProps> = ({
         <View style={styles.folderRow}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Select Workspace Inbox"
+            accessibilityLabel="No folder"
             accessibilityState={{ selected: targetFolderId === null }}
             onPress={() => setTargetFolderId(null)}
             style={[
@@ -188,7 +188,7 @@ export const MobileFileUploadSheet: React.FC<MobileFileUploadSheetProps> = ({
                 name="download"
                 color={targetFolderId === null ? palette.action.primary : palette.text.primary}
               />{' '}
-              Inbox
+              No folder
             </Text>
           </Pressable>
 

@@ -119,6 +119,8 @@ export function FilesView({ themeMode, apiClient, workspaceId, onClose }: FilesV
 
   const shownFolders = folders.filter((folder) => folder.parentId === parentId);
   const shownFiles = files.filter((file) => file.folderId === parentId);
+  const previewFolderId = files.find((file) => file.id === preview?.id)?.folderId;
+  const previewFolder = folders.find((folder) => folder.id === previewFolderId);
   const siblingNames = (except?: string) =>
     shownFolders.filter((folder) => folder.id !== except).map((folder) => folder.name);
   const isFirstVisit = state === 'ready' && folders.length === 0 && files.length === 0;
@@ -523,7 +525,13 @@ export function FilesView({ themeMode, apiClient, workspaceId, onClose }: FilesV
         visible={preview !== null}
         onClose={() => setPreview(null)}
         themeMode={themeMode}
-        file={preview && { ...preview, version: Number(preview.version) || 1 }}
+        file={
+          preview && {
+            ...preview,
+            version: Number(preview.version) || 1,
+            folderName: previewFolder?.name ?? null,
+          }
+        }
         onRequestDownloadUrl={async (file) =>
           (await apiClient.getFileDownloadCapability(workspaceId, file.id)).data.downloadUrl
         }
