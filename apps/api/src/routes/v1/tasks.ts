@@ -80,12 +80,10 @@ export function registerTaskRoutes(app: FastifyInstance, pool: Pool): void {
           const task =
             (receipt.resultPayload?.task as Task) ||
             (await getTask(client, workspaceId, receipt.entityId));
-          return reply.status(200).send(
-            validateResponse(TaskResponseSchema, {
-              data: task,
-              meta: { requestId: request.id, serverTime: new Date().toISOString() },
-            })
-          );
+          return validateResponse(TaskResponseSchema, {
+            data: task,
+            meta: { requestId: request.id, serverTime: new Date().toISOString() },
+          });
         }
 
         await lockWorkspaceSyncState(client, workspaceId);
@@ -94,12 +92,10 @@ export function registerTaskRoutes(app: FastifyInstance, pool: Pool): void {
           const task =
             (lockedReceipt.resultPayload?.task as Task) ||
             (await getTask(client, workspaceId, lockedReceipt.entityId));
-          return reply.status(200).send(
-            validateResponse(TaskResponseSchema, {
-              data: task,
-              meta: { requestId: request.id, serverTime: new Date().toISOString() },
-            })
-          );
+          return validateResponse(TaskResponseSchema, {
+            data: task,
+            meta: { requestId: request.id, serverTime: new Date().toISOString() },
+          });
         }
 
         const taskWithSeq = await createTask(
@@ -127,21 +123,19 @@ export function registerTaskRoutes(app: FastifyInstance, pool: Pool): void {
           resultPayload: { task: taskWithSeq },
         });
 
-        return reply.status(201).send(
-          validateResponse(TaskResponseSchema, {
-            data: taskWithSeq,
-            meta: { requestId: request.id, serverTime: new Date().toISOString() },
-          })
-        );
+        reply.status(201);
+        return validateResponse(TaskResponseSchema, {
+          data: taskWithSeq,
+          meta: { requestId: request.id, serverTime: new Date().toISOString() },
+        });
       }
 
       const taskWithSeq = await createTask(client, workspaceId, actorUserId, parsedBody);
-      return reply.status(201).send(
-        validateResponse(TaskResponseSchema, {
-          data: taskWithSeq,
-          meta: { requestId: request.id, serverTime: new Date().toISOString() },
-        })
-      );
+      reply.status(201);
+      return validateResponse(TaskResponseSchema, {
+        data: taskWithSeq,
+        meta: { requestId: request.id, serverTime: new Date().toISOString() },
+      });
     });
   });
 
@@ -167,16 +161,14 @@ export function registerTaskRoutes(app: FastifyInstance, pool: Pool): void {
       }
 
       const { tasks, nextCursor } = await listTasks(client, workspaceId, query);
-      return reply.status(200).send(
-        validateResponse(TaskListResponseSchema, {
-          data: tasks,
-          meta: {
-            requestId: request.id,
-            serverTime: new Date().toISOString(),
-            cursor: nextCursor,
-          },
-        })
-      );
+      return validateResponse(TaskListResponseSchema, {
+        data: tasks,
+        meta: {
+          requestId: request.id,
+          serverTime: new Date().toISOString(),
+          cursor: nextCursor,
+        },
+      });
     });
   });
 
@@ -201,12 +193,10 @@ export function registerTaskRoutes(app: FastifyInstance, pool: Pool): void {
       }
 
       const task = await getTask(client, workspaceId, taskId);
-      return reply.status(200).send(
-        validateResponse(TaskResponseSchema, {
-          data: task,
-          meta: { requestId: request.id, serverTime: new Date().toISOString() },
-        })
-      );
+      return validateResponse(TaskResponseSchema, {
+        data: task,
+        meta: { requestId: request.id, serverTime: new Date().toISOString() },
+      });
     });
   });
 
@@ -255,12 +245,10 @@ export function registerTaskRoutes(app: FastifyInstance, pool: Pool): void {
           }
           const task =
             (receipt.resultPayload?.task as Task) || (await getTask(client, workspaceId, taskId));
-          return reply.status(200).send(
-            validateResponse(TaskResponseSchema, {
-              data: task,
-              meta: { requestId: request.id, serverTime: new Date().toISOString() },
-            })
-          );
+          return validateResponse(TaskResponseSchema, {
+            data: task,
+            meta: { requestId: request.id, serverTime: new Date().toISOString() },
+          });
         }
 
         await lockWorkspaceSyncState(client, workspaceId);
@@ -269,12 +257,10 @@ export function registerTaskRoutes(app: FastifyInstance, pool: Pool): void {
           const task =
             (lockedReceipt.resultPayload?.task as Task) ||
             (await getTask(client, workspaceId, taskId));
-          return reply.status(200).send(
-            validateResponse(TaskResponseSchema, {
-              data: task,
-              meta: { requestId: request.id, serverTime: new Date().toISOString() },
-            })
-          );
+          return validateResponse(TaskResponseSchema, {
+            data: task,
+            meta: { requestId: request.id, serverTime: new Date().toISOString() },
+          });
         }
 
         const taskWithSeq = await updateTask(
@@ -303,21 +289,17 @@ export function registerTaskRoutes(app: FastifyInstance, pool: Pool): void {
           resultPayload: { task: taskWithSeq },
         });
 
-        return reply.status(200).send(
-          validateResponse(TaskResponseSchema, {
-            data: taskWithSeq,
-            meta: { requestId: request.id, serverTime: new Date().toISOString() },
-          })
-        );
+        return validateResponse(TaskResponseSchema, {
+          data: taskWithSeq,
+          meta: { requestId: request.id, serverTime: new Date().toISOString() },
+        });
       }
 
       const taskWithSeq = await updateTask(client, workspaceId, taskId, actorUserId, parsedBody);
-      return reply.status(200).send(
-        validateResponse(TaskResponseSchema, {
-          data: taskWithSeq,
-          meta: { requestId: request.id, serverTime: new Date().toISOString() },
-        })
-      );
+      return validateResponse(TaskResponseSchema, {
+        data: taskWithSeq,
+        meta: { requestId: request.id, serverTime: new Date().toISOString() },
+      });
     });
   });
 
@@ -368,12 +350,10 @@ export function registerTaskRoutes(app: FastifyInstance, pool: Pool): void {
             }
             const task =
               (receipt.resultPayload?.task as Task) || (await getTask(client, workspaceId, taskId));
-            return reply.status(200).send(
-              validateResponse(TaskResponseSchema, {
-                data: task,
-                meta: { requestId: request.id, serverTime: new Date().toISOString() },
-              })
-            );
+            return validateResponse(TaskResponseSchema, {
+              data: task,
+              meta: { requestId: request.id, serverTime: new Date().toISOString() },
+            });
           }
 
           await lockWorkspaceSyncState(client, workspaceId);
@@ -387,12 +367,10 @@ export function registerTaskRoutes(app: FastifyInstance, pool: Pool): void {
             const task =
               (lockedReceipt.resultPayload?.task as Task) ||
               (await getTask(client, workspaceId, taskId));
-            return reply.status(200).send(
-              validateResponse(TaskResponseSchema, {
-                data: task,
-                meta: { requestId: request.id, serverTime: new Date().toISOString() },
-              })
-            );
+            return validateResponse(TaskResponseSchema, {
+              data: task,
+              meta: { requestId: request.id, serverTime: new Date().toISOString() },
+            });
           }
 
           const taskWithSeq = await completeTaskService(
@@ -421,12 +399,10 @@ export function registerTaskRoutes(app: FastifyInstance, pool: Pool): void {
             resultPayload: { task: taskWithSeq },
           });
 
-          return reply.status(200).send(
-            validateResponse(TaskResponseSchema, {
-              data: taskWithSeq,
-              meta: { requestId: request.id, serverTime: new Date().toISOString() },
-            })
-          );
+          return validateResponse(TaskResponseSchema, {
+            data: taskWithSeq,
+            meta: { requestId: request.id, serverTime: new Date().toISOString() },
+          });
         }
 
         const taskWithSeq = await completeTaskService(
@@ -437,12 +413,10 @@ export function registerTaskRoutes(app: FastifyInstance, pool: Pool): void {
           parsedBody
         );
 
-        return reply.status(200).send(
-          validateResponse(TaskResponseSchema, {
-            data: taskWithSeq,
-            meta: { requestId: request.id, serverTime: new Date().toISOString() },
-          })
-        );
+        return validateResponse(TaskResponseSchema, {
+          data: taskWithSeq,
+          meta: { requestId: request.id, serverTime: new Date().toISOString() },
+        });
       });
     }
   );
@@ -494,12 +468,10 @@ export function registerTaskRoutes(app: FastifyInstance, pool: Pool): void {
             }
             const task =
               (receipt.resultPayload?.task as Task) || (await getTask(client, workspaceId, taskId));
-            return reply.status(200).send(
-              validateResponse(TaskResponseSchema, {
-                data: task,
-                meta: { requestId: request.id, serverTime: new Date().toISOString() },
-              })
-            );
+            return validateResponse(TaskResponseSchema, {
+              data: task,
+              meta: { requestId: request.id, serverTime: new Date().toISOString() },
+            });
           }
 
           await lockWorkspaceSyncState(client, workspaceId);
@@ -513,12 +485,10 @@ export function registerTaskRoutes(app: FastifyInstance, pool: Pool): void {
             const task =
               (lockedReceipt.resultPayload?.task as Task) ||
               (await getTask(client, workspaceId, taskId));
-            return reply.status(200).send(
-              validateResponse(TaskResponseSchema, {
-                data: task,
-                meta: { requestId: request.id, serverTime: new Date().toISOString() },
-              })
-            );
+            return validateResponse(TaskResponseSchema, {
+              data: task,
+              meta: { requestId: request.id, serverTime: new Date().toISOString() },
+            });
           }
 
           const taskWithSeq = await reopenTaskService(
@@ -547,12 +517,10 @@ export function registerTaskRoutes(app: FastifyInstance, pool: Pool): void {
             resultPayload: { task: taskWithSeq },
           });
 
-          return reply.status(200).send(
-            validateResponse(TaskResponseSchema, {
-              data: taskWithSeq,
-              meta: { requestId: request.id, serverTime: new Date().toISOString() },
-            })
-          );
+          return validateResponse(TaskResponseSchema, {
+            data: taskWithSeq,
+            meta: { requestId: request.id, serverTime: new Date().toISOString() },
+          });
         }
 
         const taskWithSeq = await reopenTaskService(
@@ -563,12 +531,10 @@ export function registerTaskRoutes(app: FastifyInstance, pool: Pool): void {
           parsedBody
         );
 
-        return reply.status(200).send(
-          validateResponse(TaskResponseSchema, {
-            data: taskWithSeq,
-            meta: { requestId: request.id, serverTime: new Date().toISOString() },
-          })
-        );
+        return validateResponse(TaskResponseSchema, {
+          data: taskWithSeq,
+          meta: { requestId: request.id, serverTime: new Date().toISOString() },
+        });
       });
     }
   );
@@ -623,14 +589,14 @@ export function registerTaskRoutes(app: FastifyInstance, pool: Pool): void {
               trashed: boolean;
               revision: number;
             };
-            return reply.status(200).send({
+            return {
               data: resPayload || {
                 id: taskId,
                 trashed: true,
                 revision: Number(receipt.acceptedRevision || 1),
               },
               meta: { requestId: request.id, serverTime: new Date().toISOString() },
-            });
+            };
           }
 
           await lockWorkspaceSyncState(client, workspaceId);
@@ -646,14 +612,14 @@ export function registerTaskRoutes(app: FastifyInstance, pool: Pool): void {
               trashed: boolean;
               revision: number;
             };
-            return reply.status(200).send({
+            return {
               data: resPayload || {
                 id: taskId,
                 trashed: true,
                 revision: Number(lockedReceipt.acceptedRevision || 1),
               },
               meta: { requestId: request.id, serverTime: new Date().toISOString() },
-            });
+            };
           }
 
           const result = await trashTask(
@@ -682,10 +648,10 @@ export function registerTaskRoutes(app: FastifyInstance, pool: Pool): void {
             resultPayload: { id: result.id, trashed: true, revision: result.revision },
           });
 
-          return reply.status(200).send({
+          return {
             data: { id: result.id, trashed: true, revision: result.revision },
             meta: { requestId: request.id, serverTime: new Date().toISOString() },
-          });
+          };
         }
 
         const result = await trashTask(
@@ -696,10 +662,10 @@ export function registerTaskRoutes(app: FastifyInstance, pool: Pool): void {
           parsedBody.expectedRevision
         );
 
-        return reply.status(200).send({
+        return {
           data: { id: result.id, trashed: true, revision: result.revision },
           meta: { requestId: request.id, serverTime: new Date().toISOString() },
-        });
+        };
       });
     }
   );
@@ -751,12 +717,10 @@ export function registerTaskRoutes(app: FastifyInstance, pool: Pool): void {
             }
             const task =
               (receipt.resultPayload?.task as Task) || (await getTask(client, workspaceId, taskId));
-            return reply.status(200).send(
-              validateResponse(TaskResponseSchema, {
-                data: task,
-                meta: { requestId: request.id, serverTime: new Date().toISOString() },
-              })
-            );
+            return validateResponse(TaskResponseSchema, {
+              data: task,
+              meta: { requestId: request.id, serverTime: new Date().toISOString() },
+            });
           }
 
           await lockWorkspaceSyncState(client, workspaceId);
@@ -770,12 +734,10 @@ export function registerTaskRoutes(app: FastifyInstance, pool: Pool): void {
             const task =
               (lockedReceipt.resultPayload?.task as Task) ||
               (await getTask(client, workspaceId, taskId));
-            return reply.status(200).send(
-              validateResponse(TaskResponseSchema, {
-                data: task,
-                meta: { requestId: request.id, serverTime: new Date().toISOString() },
-              })
-            );
+            return validateResponse(TaskResponseSchema, {
+              data: task,
+              meta: { requestId: request.id, serverTime: new Date().toISOString() },
+            });
           }
 
           const taskWithSeq = await restoreTask(
@@ -804,12 +766,10 @@ export function registerTaskRoutes(app: FastifyInstance, pool: Pool): void {
             resultPayload: { task: taskWithSeq },
           });
 
-          return reply.status(200).send(
-            validateResponse(TaskResponseSchema, {
-              data: taskWithSeq,
-              meta: { requestId: request.id, serverTime: new Date().toISOString() },
-            })
-          );
+          return validateResponse(TaskResponseSchema, {
+            data: taskWithSeq,
+            meta: { requestId: request.id, serverTime: new Date().toISOString() },
+          });
         }
 
         const taskWithSeq = await restoreTask(
@@ -820,12 +780,10 @@ export function registerTaskRoutes(app: FastifyInstance, pool: Pool): void {
           parsedBody.expectedRevision
         );
 
-        return reply.status(200).send(
-          validateResponse(TaskResponseSchema, {
-            data: taskWithSeq,
-            meta: { requestId: request.id, serverTime: new Date().toISOString() },
-          })
-        );
+        return validateResponse(TaskResponseSchema, {
+          data: taskWithSeq,
+          meta: { requestId: request.id, serverTime: new Date().toISOString() },
+        });
       });
     }
   );

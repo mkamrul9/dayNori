@@ -74,36 +74,38 @@ const DeviceInstallationParamsSchema = z.object({
 
 export function registerReminderRoutes(app: FastifyInstance, pool: Pool): void {
   // 1. Create reminder rule
-  app.post('/v1/workspaces/:workspaceId/reminders/rules', async (request: FastifyRequest, reply) => {
-    const actor = request.actor;
-    if (!actor) {
-      return reply.status(401).send({
-        error: { code: 'UNAUTHORIZED', message: 'Authentication required' },
-      });
-    }
-
-    const { workspaceId } = WorkspaceParamsSchema.parse(request.params);
-    const body = CreateReminderRuleRequestSchema.parse(request.body);
-
-    return withTenantContext(pool, { userId: actor.userId, workspaceId }, async (client) => {
-      const accessRes = await client.query<{ exists: boolean }>(
-        `SELECT app.user_has_workspace_role($1, 'editor') as exists;`,
-        [workspaceId]
-      );
-      if (!accessRes.rows[0]?.exists) {
-        throw new NotFoundError('Workspace not found or unauthorized');
+  app.post(
+    '/v1/workspaces/:workspaceId/reminders/rules',
+    async (request: FastifyRequest, reply) => {
+      const actor = request.actor;
+      if (!actor) {
+        return reply.status(401).send({
+          error: { code: 'UNAUTHORIZED', message: 'Authentication required' },
+        });
       }
 
-      const rule = await createReminderRule(client, workspaceId, actor.userId, body);
+      const { workspaceId } = WorkspaceParamsSchema.parse(request.params);
+      const body = CreateReminderRuleRequestSchema.parse(request.body);
 
-      return reply.status(201).send(
-        validateResponse(ReminderRuleResponseSchema, {
+      return withTenantContext(pool, { userId: actor.userId, workspaceId }, async (client) => {
+        const accessRes = await client.query<{ exists: boolean }>(
+          `SELECT app.user_has_workspace_role($1, 'editor') as exists;`,
+          [workspaceId]
+        );
+        if (!accessRes.rows[0]?.exists) {
+          throw new NotFoundError('Workspace not found or unauthorized');
+        }
+
+        const rule = await createReminderRule(client, workspaceId, actor.userId, body);
+
+        reply.status(201);
+        return validateResponse(ReminderRuleResponseSchema, {
           data: rule,
           meta: { requestId: request.id, serverTime: new Date().toISOString() },
-        })
-      );
-    });
-  });
+        });
+      });
+    }
+  );
 
   // 2. List reminder rules
   app.get('/v1/workspaces/:workspaceId/reminders/rules', async (request: FastifyRequest, reply) => {
@@ -128,143 +130,147 @@ export function registerReminderRoutes(app: FastifyInstance, pool: Pool): void {
 
       const rules = await listReminderRules(client, workspaceId, query.targetId);
 
-      return reply.status(200).send(
-        validateResponse(ReminderRuleListResponseSchema, {
-          data: rules,
-          meta: { requestId: request.id, serverTime: new Date().toISOString() },
-        })
-      );
-    });
-  });
-
-  // 3. Get single reminder rule
-  app.get('/v1/workspaces/:workspaceId/reminders/rules/:ruleId', async (request: FastifyRequest, reply) => {
-    const actor = request.actor;
-    if (!actor) {
-      return reply.status(401).send({
-        error: { code: 'UNAUTHORIZED', message: 'Authentication required' },
-      });
-    }
-
-    const { workspaceId, ruleId } = RuleParamsSchema.parse(request.params);
-
-    return withTenantContext(pool, { userId: actor.userId, workspaceId }, async (client) => {
-      const accessRes = await client.query<{ exists: boolean }>(
-        `SELECT app.user_has_workspace_role($1, 'viewer') as exists;`,
-        [workspaceId]
-      );
-      if (!accessRes.rows[0]?.exists) {
-        throw new NotFoundError('Workspace not found or unauthorized');
-      }
-
-      const rule = await getReminderRule(client, workspaceId, ruleId);
-
-      return reply.status(200).send(
-        validateResponse(ReminderRuleResponseSchema, {
-          data: rule,
-          meta: { requestId: request.id, serverTime: new Date().toISOString() },
-        })
-      );
-    });
-  });
-
-  // 4. Update reminder rule
-  app.patch('/v1/workspaces/:workspaceId/reminders/rules/:ruleId', async (request: FastifyRequest, reply) => {
-    const actor = request.actor;
-    if (!actor) {
-      return reply.status(401).send({
-        error: { code: 'UNAUTHORIZED', message: 'Authentication required' },
-      });
-    }
-
-    const { workspaceId, ruleId } = RuleParamsSchema.parse(request.params);
-    const body = UpdateReminderRuleRequestSchema.parse(request.body);
-
-    return withTenantContext(pool, { userId: actor.userId, workspaceId }, async (client) => {
-      const accessRes = await client.query<{ exists: boolean }>(
-        `SELECT app.user_has_workspace_role($1, 'editor') as exists;`,
-        [workspaceId]
-      );
-      if (!accessRes.rows[0]?.exists) {
-        throw new NotFoundError('Workspace not found or unauthorized');
-      }
-
-      const updated = await updateReminderRule(client, workspaceId, actor.userId, ruleId, body);
-
-      return reply.status(200).send(
-        validateResponse(ReminderRuleResponseSchema, {
-          data: updated,
-          meta: { requestId: request.id, serverTime: new Date().toISOString() },
-        })
-      );
-    });
-  });
-
-  // 5. Delete reminder rule
-  app.delete('/v1/workspaces/:workspaceId/reminders/rules/:ruleId', async (request: FastifyRequest, reply) => {
-    const actor = request.actor;
-    if (!actor) {
-      return reply.status(401).send({
-        error: { code: 'UNAUTHORIZED', message: 'Authentication required' },
-      });
-    }
-
-    const { workspaceId, ruleId } = RuleParamsSchema.parse(request.params);
-
-    return withTenantContext(pool, { userId: actor.userId, workspaceId }, async (client) => {
-      const accessRes = await client.query<{ exists: boolean }>(
-        `SELECT app.user_has_workspace_role($1, 'editor') as exists;`,
-        [workspaceId]
-      );
-      if (!accessRes.rows[0]?.exists) {
-        throw new NotFoundError('Workspace not found or unauthorized');
-      }
-
-      const result = await deleteReminderRule(client, workspaceId, ruleId);
-
-      return reply.status(200).send({
-        data: result,
+      return validateResponse(ReminderRuleListResponseSchema, {
+        data: rules,
         meta: { requestId: request.id, serverTime: new Date().toISOString() },
       });
     });
   });
 
-  // 6. List reminder instances
-  app.get('/v1/workspaces/:workspaceId/reminders/instances', async (request: FastifyRequest, reply) => {
-    const actor = request.actor;
-    if (!actor) {
-      return reply.status(401).send({
-        error: { code: 'UNAUTHORIZED', message: 'Authentication required' },
+  // 3. Get single reminder rule
+  app.get(
+    '/v1/workspaces/:workspaceId/reminders/rules/:ruleId',
+    async (request: FastifyRequest, reply) => {
+      const actor = request.actor;
+      if (!actor) {
+        return reply.status(401).send({
+          error: { code: 'UNAUTHORIZED', message: 'Authentication required' },
+        });
+      }
+
+      const { workspaceId, ruleId } = RuleParamsSchema.parse(request.params);
+
+      return withTenantContext(pool, { userId: actor.userId, workspaceId }, async (client) => {
+        const accessRes = await client.query<{ exists: boolean }>(
+          `SELECT app.user_has_workspace_role($1, 'viewer') as exists;`,
+          [workspaceId]
+        );
+        if (!accessRes.rows[0]?.exists) {
+          throw new NotFoundError('Workspace not found or unauthorized');
+        }
+
+        const rule = await getReminderRule(client, workspaceId, ruleId);
+
+        return validateResponse(ReminderRuleResponseSchema, {
+          data: rule,
+          meta: { requestId: request.id, serverTime: new Date().toISOString() },
+        });
       });
     }
+  );
 
-    const { workspaceId } = WorkspaceParamsSchema.parse(request.params);
-    const query = ListInstancesQuerySchema.parse(request.query);
-
-    return withTenantContext(pool, { userId: actor.userId, workspaceId }, async (client) => {
-      const accessRes = await client.query<{ exists: boolean }>(
-        `SELECT app.user_has_workspace_role($1, 'viewer') as exists;`,
-        [workspaceId]
-      );
-      if (!accessRes.rows[0]?.exists) {
-        throw new NotFoundError('Workspace not found or unauthorized');
+  // 4. Update reminder rule
+  app.patch(
+    '/v1/workspaces/:workspaceId/reminders/rules/:ruleId',
+    async (request: FastifyRequest, reply) => {
+      const actor = request.actor;
+      if (!actor) {
+        return reply.status(401).send({
+          error: { code: 'UNAUTHORIZED', message: 'Authentication required' },
+        });
       }
 
-      // Devices ask for this list whenever the app opens, which is the moment to extend
-      // repeating reminders beyond their first two weeks.
-      if (!query.status && !query.targetId) {
-        await replenishRollingHorizonReminders(client, workspaceId);
-      }
-      const instances = await listReminderInstances(client, workspaceId, query);
+      const { workspaceId, ruleId } = RuleParamsSchema.parse(request.params);
+      const body = UpdateReminderRuleRequestSchema.parse(request.body);
 
-      return reply.status(200).send(
-        validateResponse(ReminderInstanceListResponseSchema, {
+      return withTenantContext(pool, { userId: actor.userId, workspaceId }, async (client) => {
+        const accessRes = await client.query<{ exists: boolean }>(
+          `SELECT app.user_has_workspace_role($1, 'editor') as exists;`,
+          [workspaceId]
+        );
+        if (!accessRes.rows[0]?.exists) {
+          throw new NotFoundError('Workspace not found or unauthorized');
+        }
+
+        const updated = await updateReminderRule(client, workspaceId, actor.userId, ruleId, body);
+
+        return validateResponse(ReminderRuleResponseSchema, {
+          data: updated,
+          meta: { requestId: request.id, serverTime: new Date().toISOString() },
+        });
+      });
+    }
+  );
+
+  // 5. Delete reminder rule
+  app.delete(
+    '/v1/workspaces/:workspaceId/reminders/rules/:ruleId',
+    async (request: FastifyRequest, reply) => {
+      const actor = request.actor;
+      if (!actor) {
+        return reply.status(401).send({
+          error: { code: 'UNAUTHORIZED', message: 'Authentication required' },
+        });
+      }
+
+      const { workspaceId, ruleId } = RuleParamsSchema.parse(request.params);
+
+      return withTenantContext(pool, { userId: actor.userId, workspaceId }, async (client) => {
+        const accessRes = await client.query<{ exists: boolean }>(
+          `SELECT app.user_has_workspace_role($1, 'editor') as exists;`,
+          [workspaceId]
+        );
+        if (!accessRes.rows[0]?.exists) {
+          throw new NotFoundError('Workspace not found or unauthorized');
+        }
+
+        const result = await deleteReminderRule(client, workspaceId, ruleId);
+
+        return {
+          data: result,
+          meta: { requestId: request.id, serverTime: new Date().toISOString() },
+        };
+      });
+    }
+  );
+
+  // 6. List reminder instances
+  app.get(
+    '/v1/workspaces/:workspaceId/reminders/instances',
+    async (request: FastifyRequest, reply) => {
+      const actor = request.actor;
+      if (!actor) {
+        return reply.status(401).send({
+          error: { code: 'UNAUTHORIZED', message: 'Authentication required' },
+        });
+      }
+
+      const { workspaceId } = WorkspaceParamsSchema.parse(request.params);
+      const query = ListInstancesQuerySchema.parse(request.query);
+
+      return withTenantContext(pool, { userId: actor.userId, workspaceId }, async (client) => {
+        const accessRes = await client.query<{ exists: boolean }>(
+          `SELECT app.user_has_workspace_role($1, 'viewer') as exists;`,
+          [workspaceId]
+        );
+        if (!accessRes.rows[0]?.exists) {
+          throw new NotFoundError('Workspace not found or unauthorized');
+        }
+
+        // Devices ask for this list whenever the app opens, which is the moment to extend
+        // repeating reminders beyond their first two weeks.
+        if (!query.status && !query.targetId) {
+          await replenishRollingHorizonReminders(client, workspaceId);
+        }
+        const instances = await listReminderInstances(client, workspaceId, query);
+
+        return validateResponse(ReminderInstanceListResponseSchema, {
           data: instances,
           meta: { requestId: request.id, serverTime: new Date().toISOString() },
-        })
-      );
-    });
-  });
+        });
+      });
+    }
+  );
 
   // 7. Snooze reminder instance
   app.post(
@@ -297,12 +303,10 @@ export function registerReminderRoutes(app: FastifyInstance, pool: Pool): void {
           body
         );
 
-        return reply.status(200).send(
-          validateResponse(ReminderInstanceResponseSchema, {
-            data: snoozed,
-            meta: { requestId: request.id, serverTime: new Date().toISOString() },
-          })
-        );
+        return validateResponse(ReminderInstanceResponseSchema, {
+          data: snoozed,
+          meta: { requestId: request.id, serverTime: new Date().toISOString() },
+        });
       });
     }
   );
@@ -330,14 +334,18 @@ export function registerReminderRoutes(app: FastifyInstance, pool: Pool): void {
           throw new NotFoundError('Workspace not found or unauthorized');
         }
 
-        const delivery = await recordDeliveryReceipt(client, workspaceId, deliveryId, body, actor.userId);
-
-        return reply.status(200).send(
-          validateResponse(ReminderDeliveryResponseSchema, {
-            data: delivery,
-            meta: { requestId: request.id, serverTime: new Date().toISOString() },
-          })
+        const delivery = await recordDeliveryReceipt(
+          client,
+          workspaceId,
+          deliveryId,
+          body,
+          actor.userId
         );
+
+        return validateResponse(ReminderDeliveryResponseSchema, {
+          data: delivery,
+          meta: { requestId: request.id, serverTime: new Date().toISOString() },
+        });
       });
     }
   );
@@ -356,12 +364,10 @@ export function registerReminderRoutes(app: FastifyInstance, pool: Pool): void {
     return withUserContext(pool, actor.userId, async (client) => {
       const device = await registerDevice(client, actor.userId, body);
 
-      return reply.status(200).send(
-        validateResponse(DeviceResponseSchema, {
-          data: device,
-          meta: { requestId: request.id, serverTime: new Date().toISOString() },
-        })
-      );
+      return validateResponse(DeviceResponseSchema, {
+        data: device,
+        meta: { requestId: request.id, serverTime: new Date().toISOString() },
+      });
     });
   });
 
@@ -379,10 +385,10 @@ export function registerReminderRoutes(app: FastifyInstance, pool: Pool): void {
     return withUserContext(pool, actor.userId, async (client) => {
       const result = await deactivateDevice(client, actor.userId, installationId);
 
-      return reply.status(200).send({
+      return {
         data: result,
         meta: { requestId: request.id, serverTime: new Date().toISOString() },
-      });
+      };
     });
   });
 
@@ -398,10 +404,10 @@ export function registerReminderRoutes(app: FastifyInstance, pool: Pool): void {
     return withUserContext(pool, actor.userId, async (client) => {
       const devices = await listUserDevices(client, actor.userId);
 
-      return reply.status(200).send({
+      return {
         data: devices,
         meta: { requestId: request.id, serverTime: new Date().toISOString() },
-      });
+      };
     });
   });
 
@@ -428,19 +434,12 @@ export function registerReminderRoutes(app: FastifyInstance, pool: Pool): void {
           throw new NotFoundError('Workspace not found or unauthorized');
         }
 
-        const schedule = await acknowledgeDeviceSchedule(
-          client,
-          workspaceId,
-          actor.userId,
-          body
-        );
+        const schedule = await acknowledgeDeviceSchedule(client, workspaceId, actor.userId, body);
 
-        return reply.status(200).send(
-          validateResponse(DeviceScheduleResponseSchema, {
-            data: schedule,
-            meta: { requestId: request.id, serverTime: new Date().toISOString() },
-          })
-        );
+        return validateResponse(DeviceScheduleResponseSchema, {
+          data: schedule,
+          meta: { requestId: request.id, serverTime: new Date().toISOString() },
+        });
       });
     }
   );
@@ -469,10 +468,10 @@ export function registerReminderRoutes(app: FastifyInstance, pool: Pool): void {
 
         const schedules = await listDeviceSchedules(client, workspaceId, instanceId);
 
-        return reply.status(200).send({
+        return {
           data: schedules,
           meta: { requestId: request.id, serverTime: new Date().toISOString() },
-        });
+        };
       });
     }
   );
@@ -503,12 +502,11 @@ export function registerReminderRoutes(app: FastifyInstance, pool: Pool): void {
     return withUserContext(pool, actor.userId, async (client) => {
       const subscription = await registerWebPushSubscription(client, actor.userId, body);
 
-      return reply.status(201).send(
-        validateResponse(WebPushSubscriptionResponseSchema, {
-          data: subscription,
-          meta: { requestId: request.id, serverTime: new Date().toISOString() },
-        })
-      );
+      reply.status(201);
+      return validateResponse(WebPushSubscriptionResponseSchema, {
+        data: subscription,
+        meta: { requestId: request.id, serverTime: new Date().toISOString() },
+      });
     });
   });
 
@@ -527,10 +525,10 @@ export function registerReminderRoutes(app: FastifyInstance, pool: Pool): void {
     return withUserContext(pool, actor.userId, async (client) => {
       await deactivateWebPushSubscription(client, actor.userId, endpoint);
 
-      return reply.status(200).send({
+      return {
         data: { success: true },
         meta: { requestId: request.id, serverTime: new Date().toISOString() },
-      });
+      };
     });
   });
 
@@ -546,12 +544,10 @@ export function registerReminderRoutes(app: FastifyInstance, pool: Pool): void {
     return withUserContext(pool, actor.userId, async (client) => {
       const subscriptions = await listUserWebPushSubscriptions(client, actor.userId);
 
-      return reply.status(200).send(
-        validateResponse(WebPushSubscriptionListResponseSchema, {
-          data: subscriptions,
-          meta: { requestId: request.id, serverTime: new Date().toISOString() },
-        })
-      );
+      return validateResponse(WebPushSubscriptionListResponseSchema, {
+        data: subscriptions,
+        meta: { requestId: request.id, serverTime: new Date().toISOString() },
+      });
     });
   });
 
@@ -585,12 +581,10 @@ export function registerReminderRoutes(app: FastifyInstance, pool: Pool): void {
           body.privacyMode
         );
 
-        return reply.status(200).send(
-          validateResponse(TestWebPushResponseSchema, {
-            data: result,
-            meta: { requestId: request.id, serverTime: new Date().toISOString() },
-          })
-        );
+        return validateResponse(TestWebPushResponseSchema, {
+          data: result,
+          meta: { requestId: request.id, serverTime: new Date().toISOString() },
+        });
       });
     }
   );

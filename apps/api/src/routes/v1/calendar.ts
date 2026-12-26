@@ -54,12 +54,10 @@ export function registerCalendarRoutes(app: FastifyInstance, pool: Pool): void {
 
       const result = await getCalendarFeed(client, workspaceId, query);
 
-      return reply.status(200).send(
-        validateResponse(CalendarReadModelResponseSchema, {
-          data: result,
-          meta: { requestId: request.id, serverTime: new Date().toISOString() },
-        })
-      );
+      return validateResponse(CalendarReadModelResponseSchema, {
+        data: result,
+        meta: { requestId: request.id, serverTime: new Date().toISOString() },
+      });
     });
   });
 
@@ -111,12 +109,10 @@ export function registerCalendarRoutes(app: FastifyInstance, pool: Pool): void {
             const event =
               (receipt.resultPayload?.event as CalendarEvent) ||
               (await getCalendarEvent(client, workspaceId, receipt.entityId));
-            return reply.status(200).send(
-              validateResponse(CalendarEventResponseSchema, {
-                data: event,
-                meta: { requestId: request.id, serverTime: new Date().toISOString() },
-              })
-            );
+            return validateResponse(CalendarEventResponseSchema, {
+              data: event,
+              meta: { requestId: request.id, serverTime: new Date().toISOString() },
+            });
           }
 
           await lockWorkspaceSyncState(client, workspaceId);
@@ -135,12 +131,10 @@ export function registerCalendarRoutes(app: FastifyInstance, pool: Pool): void {
             const event =
               (lockedReceipt.resultPayload?.event as CalendarEvent) ||
               (await getCalendarEvent(client, workspaceId, lockedReceipt.entityId));
-            return reply.status(200).send(
-              validateResponse(CalendarEventResponseSchema, {
-                data: event,
-                meta: { requestId: request.id, serverTime: new Date().toISOString() },
-              })
-            );
+            return validateResponse(CalendarEventResponseSchema, {
+              data: event,
+              meta: { requestId: request.id, serverTime: new Date().toISOString() },
+            });
           }
 
           const event = await createCalendarEvent(
@@ -168,21 +162,19 @@ export function registerCalendarRoutes(app: FastifyInstance, pool: Pool): void {
             resultPayload: { event },
           });
 
-          return reply.status(201).send(
-            validateResponse(CalendarEventResponseSchema, {
-              data: event,
-              meta: { requestId: request.id, serverTime: new Date().toISOString() },
-            })
-          );
+          reply.status(201);
+          return validateResponse(CalendarEventResponseSchema, {
+            data: event,
+            meta: { requestId: request.id, serverTime: new Date().toISOString() },
+          });
         }
 
         const event = await createCalendarEvent(client, workspaceId, actor.userId, body);
-        return reply.status(201).send(
-          validateResponse(CalendarEventResponseSchema, {
-            data: event,
-            meta: { requestId: request.id, serverTime: new Date().toISOString() },
-          })
-        );
+        reply.status(201);
+        return validateResponse(CalendarEventResponseSchema, {
+          data: event,
+          meta: { requestId: request.id, serverTime: new Date().toISOString() },
+        });
       });
     }
   );
@@ -211,12 +203,10 @@ export function registerCalendarRoutes(app: FastifyInstance, pool: Pool): void {
 
         const event = await getCalendarEvent(client, workspaceId, eventId);
 
-        return reply.status(200).send(
-          validateResponse(CalendarEventResponseSchema, {
-            data: event,
-            meta: { requestId: request.id, serverTime: new Date().toISOString() },
-          })
-        );
+        return validateResponse(CalendarEventResponseSchema, {
+          data: event,
+          meta: { requestId: request.id, serverTime: new Date().toISOString() },
+        });
       });
     }
   );
@@ -269,12 +259,10 @@ export function registerCalendarRoutes(app: FastifyInstance, pool: Pool): void {
             const event =
               (receipt.resultPayload?.event as CalendarEvent) ||
               (await getCalendarEvent(client, workspaceId, eventId));
-            return reply.status(200).send(
-              validateResponse(CalendarEventResponseSchema, {
-                data: event,
-                meta: { requestId: request.id, serverTime: new Date().toISOString() },
-              })
-            );
+            return validateResponse(CalendarEventResponseSchema, {
+              data: event,
+              meta: { requestId: request.id, serverTime: new Date().toISOString() },
+            });
           }
 
           const event = await updateCalendarEvent(
@@ -303,28 +291,18 @@ export function registerCalendarRoutes(app: FastifyInstance, pool: Pool): void {
             resultPayload: { event },
           });
 
-          return reply.status(200).send(
-            validateResponse(CalendarEventResponseSchema, {
-              data: event,
-              meta: { requestId: request.id, serverTime: new Date().toISOString() },
-            })
-          );
-        }
-
-        const event = await updateCalendarEvent(
-          client,
-          workspaceId,
-          eventId,
-          actor.userId,
-          body
-        );
-
-        return reply.status(200).send(
-          validateResponse(CalendarEventResponseSchema, {
+          return validateResponse(CalendarEventResponseSchema, {
             data: event,
             meta: { requestId: request.id, serverTime: new Date().toISOString() },
-          })
-        );
+          });
+        }
+
+        const event = await updateCalendarEvent(client, workspaceId, eventId, actor.userId, body);
+
+        return validateResponse(CalendarEventResponseSchema, {
+          data: event,
+          meta: { requestId: request.id, serverTime: new Date().toISOString() },
+        });
       });
     }
   );
@@ -373,10 +351,10 @@ export function registerCalendarRoutes(app: FastifyInstance, pool: Pool): void {
                 'IDEMPOTENCY_KEY_REUSED: Operation ID was already used with a different payload.'
               );
             }
-            return reply.status(200).send({
+            return {
               data: { success: true, eventId },
               meta: { requestId: request.id, serverTime: new Date().toISOString() },
-            });
+            };
           }
 
           const result = await trashCalendarEvent(
@@ -405,23 +383,18 @@ export function registerCalendarRoutes(app: FastifyInstance, pool: Pool): void {
             resultPayload: { result },
           });
 
-          return reply.status(200).send({
+          return {
             data: { success: true, eventId },
             meta: { requestId: request.id, serverTime: new Date().toISOString() },
-          });
+          };
         }
 
-        await trashCalendarEvent(
-          client,
-          workspaceId,
-          eventId,
-          actor.userId
-        );
+        await trashCalendarEvent(client, workspaceId, eventId, actor.userId);
 
-        return reply.status(200).send({
+        return {
           data: { success: true, eventId },
           meta: { requestId: request.id, serverTime: new Date().toISOString() },
-        });
+        };
       });
     }
   );

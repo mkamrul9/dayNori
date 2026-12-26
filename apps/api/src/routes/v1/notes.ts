@@ -75,12 +75,10 @@ export function registerNoteRoutes(app: FastifyInstance, pool: Pool): void {
           }
           if (receipt.status === 'accepted') {
             const durableNote = receipt.resultPayload?.note as Note | undefined;
-            return reply.status(200).send(
-              validateResponse(NoteResponseSchema, {
-                data: durableNote || (await getNote(client, workspaceId, receipt.entityId)),
-                meta: { requestId: request.id, serverTime: new Date().toISOString() },
-              })
-            );
+            return validateResponse(NoteResponseSchema, {
+              data: durableNote || (await getNote(client, workspaceId, receipt.entityId)),
+              meta: { requestId: request.id, serverTime: new Date().toISOString() },
+            });
           }
         }
 
@@ -97,12 +95,10 @@ export function registerNoteRoutes(app: FastifyInstance, pool: Pool): void {
           }
           if (lockedReceipt.status === 'accepted') {
             const durableNote = lockedReceipt.resultPayload?.note as Note | undefined;
-            return reply.status(200).send(
-              validateResponse(NoteResponseSchema, {
-                data: durableNote || (await getNote(client, workspaceId, lockedReceipt.entityId)),
-                meta: { requestId: request.id, serverTime: new Date().toISOString() },
-              })
-            );
+            return validateResponse(NoteResponseSchema, {
+              data: durableNote || (await getNote(client, workspaceId, lockedReceipt.entityId)),
+              meta: { requestId: request.id, serverTime: new Date().toISOString() },
+            });
           }
         }
 
@@ -125,21 +121,19 @@ export function registerNoteRoutes(app: FastifyInstance, pool: Pool): void {
           resultPayload: { note },
         });
 
-        return reply.status(201).send(
-          validateResponse(NoteResponseSchema, {
-            data: note,
-            meta: { requestId: request.id, serverTime: new Date().toISOString() },
-          })
-        );
+        reply.status(201);
+        return validateResponse(NoteResponseSchema, {
+          data: note,
+          meta: { requestId: request.id, serverTime: new Date().toISOString() },
+        });
       }
 
       const note = await createNote(client, workspaceId, actorUserId, parsedBody);
-      return reply.status(201).send(
-        validateResponse(NoteResponseSchema, {
-          data: note,
-          meta: { requestId: request.id, serverTime: new Date().toISOString() },
-        })
-      );
+      reply.status(201);
+      return validateResponse(NoteResponseSchema, {
+        data: note,
+        meta: { requestId: request.id, serverTime: new Date().toISOString() },
+      });
     });
   });
 
@@ -165,16 +159,14 @@ export function registerNoteRoutes(app: FastifyInstance, pool: Pool): void {
       }
 
       const { notes, nextCursor } = await listNotes(client, workspaceId, query);
-      return reply.status(200).send(
-        validateResponse(NoteListResponseSchema, {
-          data: notes,
-          meta: {
-            requestId: request.id,
-            serverTime: new Date().toISOString(),
-            cursor: nextCursor,
-          },
-        })
-      );
+      return validateResponse(NoteListResponseSchema, {
+        data: notes,
+        meta: {
+          requestId: request.id,
+          serverTime: new Date().toISOString(),
+          cursor: nextCursor,
+        },
+      });
     });
   });
 
@@ -199,12 +191,10 @@ export function registerNoteRoutes(app: FastifyInstance, pool: Pool): void {
       }
 
       const note = await getNote(client, workspaceId, noteId);
-      return reply.status(200).send(
-        validateResponse(NoteResponseSchema, {
-          data: note,
-          meta: { requestId: request.id, serverTime: new Date().toISOString() },
-        })
-      );
+      return validateResponse(NoteResponseSchema, {
+        data: note,
+        meta: { requestId: request.id, serverTime: new Date().toISOString() },
+      });
     });
   });
 
@@ -253,12 +243,10 @@ export function registerNoteRoutes(app: FastifyInstance, pool: Pool): void {
           }
           if (receipt.status === 'accepted') {
             const durableNote = receipt.resultPayload?.note as Note | undefined;
-            return reply.status(200).send(
-              validateResponse(NoteResponseSchema, {
-                data: durableNote || (await getNote(client, workspaceId, noteId)),
-                meta: { requestId: request.id, serverTime: new Date().toISOString() },
-              })
-            );
+            return validateResponse(NoteResponseSchema, {
+              data: durableNote || (await getNote(client, workspaceId, noteId)),
+              meta: { requestId: request.id, serverTime: new Date().toISOString() },
+            });
           }
         }
 
@@ -275,12 +263,10 @@ export function registerNoteRoutes(app: FastifyInstance, pool: Pool): void {
           }
           if (lockedReceipt.status === 'accepted') {
             const durableNote = lockedReceipt.resultPayload?.note as Note | undefined;
-            return reply.status(200).send(
-              validateResponse(NoteResponseSchema, {
-                data: durableNote || (await getNote(client, workspaceId, noteId)),
-                meta: { requestId: request.id, serverTime: new Date().toISOString() },
-              })
-            );
+            return validateResponse(NoteResponseSchema, {
+              data: durableNote || (await getNote(client, workspaceId, noteId)),
+              meta: { requestId: request.id, serverTime: new Date().toISOString() },
+            });
           }
         }
 
@@ -310,21 +296,17 @@ export function registerNoteRoutes(app: FastifyInstance, pool: Pool): void {
           resultPayload: { note },
         });
 
-        return reply.status(200).send(
-          validateResponse(NoteResponseSchema, {
-            data: note,
-            meta: { requestId: request.id, serverTime: new Date().toISOString() },
-          })
-        );
+        return validateResponse(NoteResponseSchema, {
+          data: note,
+          meta: { requestId: request.id, serverTime: new Date().toISOString() },
+        });
       }
 
       const note = await updateNote(client, workspaceId, noteId, actorUserId, parsedBody);
-      return reply.status(200).send(
-        validateResponse(NoteResponseSchema, {
-          data: note,
-          meta: { requestId: request.id, serverTime: new Date().toISOString() },
-        })
-      );
+      return validateResponse(NoteResponseSchema, {
+        data: note,
+        meta: { requestId: request.id, serverTime: new Date().toISOString() },
+      });
     });
   });
 
@@ -377,7 +359,7 @@ export function registerNoteRoutes(app: FastifyInstance, pool: Pool): void {
             if (receipt.status === 'accepted') {
               const durableResult = receipt.resultPayload?.result as
                 Record<string, unknown> | undefined;
-              return reply.status(200).send({
+              return {
                 data: durableResult || {
                   id: noteId,
                   workspaceId,
@@ -385,7 +367,7 @@ export function registerNoteRoutes(app: FastifyInstance, pool: Pool): void {
                   deletedAt: new Date().toISOString(),
                 },
                 meta: { requestId: request.id, serverTime: new Date().toISOString() },
-              });
+              };
             }
           }
 
@@ -407,7 +389,7 @@ export function registerNoteRoutes(app: FastifyInstance, pool: Pool): void {
             if (lockedReceipt.status === 'accepted') {
               const durableResult = lockedReceipt.resultPayload?.result as
                 Record<string, unknown> | undefined;
-              return reply.status(200).send({
+              return {
                 data: durableResult || {
                   id: noteId,
                   workspaceId,
@@ -415,7 +397,7 @@ export function registerNoteRoutes(app: FastifyInstance, pool: Pool): void {
                   deletedAt: new Date().toISOString(),
                 },
                 meta: { requestId: request.id, serverTime: new Date().toISOString() },
-              });
+              };
             }
           }
 
@@ -445,10 +427,10 @@ export function registerNoteRoutes(app: FastifyInstance, pool: Pool): void {
             resultPayload: { result },
           });
 
-          return reply.status(200).send({
+          return {
             data: result,
             meta: { requestId: request.id, serverTime: new Date().toISOString() },
-          });
+          };
         }
 
         const result = await trashNote(
@@ -459,10 +441,10 @@ export function registerNoteRoutes(app: FastifyInstance, pool: Pool): void {
           undefined,
           expectedRevision
         );
-        return reply.status(200).send({
+        return {
           data: result,
           meta: { requestId: request.id, serverTime: new Date().toISOString() },
-        });
+        };
       });
     }
   );
@@ -515,12 +497,10 @@ export function registerNoteRoutes(app: FastifyInstance, pool: Pool): void {
             }
             if (receipt.status === 'accepted') {
               const durableNote = receipt.resultPayload?.note as Note | undefined;
-              return reply.status(200).send(
-                validateResponse(NoteResponseSchema, {
-                  data: durableNote || (await getNote(client, workspaceId, noteId)),
-                  meta: { requestId: request.id, serverTime: new Date().toISOString() },
-                })
-              );
+              return validateResponse(NoteResponseSchema, {
+                data: durableNote || (await getNote(client, workspaceId, noteId)),
+                meta: { requestId: request.id, serverTime: new Date().toISOString() },
+              });
             }
           }
 
@@ -541,12 +521,10 @@ export function registerNoteRoutes(app: FastifyInstance, pool: Pool): void {
             }
             if (lockedReceipt.status === 'accepted') {
               const durableNote = lockedReceipt.resultPayload?.note as Note | undefined;
-              return reply.status(200).send(
-                validateResponse(NoteResponseSchema, {
-                  data: durableNote || (await getNote(client, workspaceId, noteId)),
-                  meta: { requestId: request.id, serverTime: new Date().toISOString() },
-                })
-              );
+              return validateResponse(NoteResponseSchema, {
+                data: durableNote || (await getNote(client, workspaceId, noteId)),
+                meta: { requestId: request.id, serverTime: new Date().toISOString() },
+              });
             }
           }
 
@@ -576,12 +554,10 @@ export function registerNoteRoutes(app: FastifyInstance, pool: Pool): void {
             resultPayload: { note },
           });
 
-          return reply.status(200).send(
-            validateResponse(NoteResponseSchema, {
-              data: note,
-              meta: { requestId: request.id, serverTime: new Date().toISOString() },
-            })
-          );
+          return validateResponse(NoteResponseSchema, {
+            data: note,
+            meta: { requestId: request.id, serverTime: new Date().toISOString() },
+          });
         }
 
         const note = await restoreNote(
@@ -592,12 +568,10 @@ export function registerNoteRoutes(app: FastifyInstance, pool: Pool): void {
           undefined,
           expectedRevision
         );
-        return reply.status(200).send(
-          validateResponse(NoteResponseSchema, {
-            data: note,
-            meta: { requestId: request.id, serverTime: new Date().toISOString() },
-          })
-        );
+        return validateResponse(NoteResponseSchema, {
+          data: note,
+          meta: { requestId: request.id, serverTime: new Date().toISOString() },
+        });
       });
     }
   );
