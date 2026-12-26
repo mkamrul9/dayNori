@@ -100,6 +100,12 @@ logins were unchanged and no login can read the table directly. `DAYNORI_FILE_ST
 was added, was still there after a reload, opened byte for byte identical, and was deleted; the database
 then held no file rows, no bytes and no counted usage.
 
+**Phone app `preview-2026-12-26-files`,** built from `3dc6c63` (GitHub run 51960415309). The signed-in
+walk-through on an Android 15 emulator (run 51960419666) passed 20 of 20 steps with no logged errors,
+including adding a PDF and refusing an 11 MB one with the reason. It used the emulator's own test
+server, not the hosted one. The published download matches the built file
+(SHA-256 `1d6b36a791e353ae56bb46c93fa4df945175d79f19a8c381a775701e2f3f87b2`).
+
 ## Not verified
 
 - Migrations `00077` to `00081` on the hosted database. Applying them needs the owner's approval.

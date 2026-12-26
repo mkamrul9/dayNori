@@ -8,8 +8,8 @@ redeployed after each push (`manifest.start_url` `/today`, SW `daynori-static-v5
 - Web: https://daynori-web-preview.onrender.com (Render Free, Singapore).
 - API readiness: https://daynori-api-preview.onrender.com/v1/ready (Free, Singapore).
 - Source: `codex/free-core-preview`.
-- Android: [download the APK](https://github.com/mkamrul9/dayNori/releases/download/preview-2026-12-26/daynori-preview-arm64.apk)
-  or open the [testing prerelease](https://github.com/mkamrul9/dayNori/releases/tag/preview-2026-12-26).
+- Android: [download the APK](https://github.com/mkamrul9/dayNori/releases/download/preview-2026-12-26-files/daynori-preview-arm64.apk)
+  or open the [testing prerelease](https://github.com/mkamrul9/dayNori/releases/tag/preview-2026-12-26-files).
 - One link for every device: https://daynori-web-preview.onrender.com/get
 
 The closest fit for the current code is a Node/container host such as Render for
