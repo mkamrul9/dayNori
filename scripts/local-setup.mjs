@@ -15,9 +15,12 @@ import pg from 'pg';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const envFile = path.join(root, '.env');
 
-function run(command, args, { shell = false } = {}) {
-  const result = spawnSync(command, args, { cwd: root, stdio: 'inherit', shell });
-  if (result.error) return false;
+/** With no arguments, `command` is a whole shell line; Windows can only start pnpm that way. */
+function run(command, args) {
+  const options = { cwd: root, stdio: 'inherit' };
+  const result = args
+    ? spawnSync(command, args, options)
+    : spawnSync(command, { ...options, shell: true });
   return result.status === 0;
 }
 
@@ -72,10 +75,7 @@ await database.query(
 await database.end();
 
 console.log('Building the shared code…');
-const filters = ['@daynori/api...', '@daynori/web^...'].flatMap((name) => [
-  '--filter',
-  `"${name}"`,
-]);
-if (!run('pnpm', [...filters, 'build'], { shell: true })) stop('The build failed.');
+const build = 'pnpm --filter "@daynori/api..." --filter "@daynori/web^..." build';
+if (!run(build)) stop('The build failed. The reason is above.');
 
 console.log('\nReady. Start Daynori with:  pnpm local:start');

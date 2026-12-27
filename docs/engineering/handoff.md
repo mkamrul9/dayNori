@@ -19,7 +19,7 @@ If new evidence changes a significant assumption, create an [ADR](../templates/a
 
 Contracts are owned by shared packages; APIs validate external input, authorize current workspace membership, and reject cross-workspace references. Persisted offline drafts and pending mutations must survive errors, app restarts, and account transitions. Never substitute a UI-only guard for authorization or encryption.
 
-No cloud provisioning, paid services, secrets, production deployment, or store submission follows automatically from selecting a scaffolding phase. Use local synthetic fixtures until the phase requires an authorized external environment. The owner will provide the GitHub destination later.
+No cloud provisioning, paid services, secrets, production deployment, or store submission follows automatically from selecting a scaffolding phase. Use local synthetic fixtures until the phase requires an authorized external environment.
 
 ## Completion checklist
 

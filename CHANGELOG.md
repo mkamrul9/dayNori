@@ -25,6 +25,11 @@
 - **Files can now be stored without a storage key,** inside the database the server already uses (`DAYNORI_FILE_STORAGE=database`, migration `00082`). Files can be up to 10 MB each and 200 MB in all. Deleting a file erases it at once. ADR 0134.
 - Fixed: for notes, tasks, routines, reminders, journal, calendar and devices, the server said "saved" just before the save was final, even if it then failed. It now answers only after the save is final, which also frees database connections sooner.
 - Fixed: an idle database connection dropped by the host could stop the server.
+- **Fixed: times and alarms could be off by hours.** No app told the server where a person was, so every account stayed on UTC. The first device to open an account now names its time zone, and Settings on the web lists every zone.
+- **Open source.** Daynori is now under AGPL-3.0 (ADR 0135). The README is rewritten with new pictures, and there is a [user guide](docs/guide/README.md), a hosting guide, a security page and a code of conduct.
+- **Set up with one command, start with another:** `pnpm local:setup` and `pnpm local:start`, with a made-up day to explore.
+- Security: Next.js 15.5.31 closes a critical hole in its image service and several smaller ones.
+- The checks on GitHub now run the tests. Before, they stopped at a formatting rule every time.
 - ADR 0133 records the decisions. Vault, shared rooms, Google Drive, paid plans and open-ended AI chat stay closed.
 
 ## Phase 132 — Nori alarms, voice, widget, and Daylight identity — 2026-12-25

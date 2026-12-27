@@ -200,6 +200,9 @@ const next = spawn(
     process.argv.includes('--production') ? 'start' : 'dev',
     '-p',
     String(webPort),
+    // Without this, other devices on the same network could open the app.
+    '-H',
+    'localhost',
   ],
   {
     cwd: path.join(root, 'apps/web'),

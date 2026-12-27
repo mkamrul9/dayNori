@@ -2,6 +2,8 @@
   "name": "daynori-monorepo",
   "version": "0.1.0",
   "private": true,
+  "license": "AGPL-3.0-only",
+  "repository": "github:mkamrul9/dayNori",
   "description": "Daynori: a customizable home for notes, routines, tasks, journals, and everyday life",
   "packageManager": "pnpm@9.15.5",
   "engines": {

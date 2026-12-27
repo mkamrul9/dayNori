@@ -1,6 +1,7 @@
 # Product planning
 
-Status: proposed baseline for Phase 00. No application behavior is implemented yet.
+These are the product plans the app was built from. To see what the app does today, read the
+[user guide](../guide/README.md) and the [changelog](../../CHANGELOG.md).
 
 Read these documents in order:
 

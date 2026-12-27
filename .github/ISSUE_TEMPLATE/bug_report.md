@@ -1,36 +1,26 @@
 ---
-name: Bug Report
-about: Create a report to help us improve Daynori
-title: 'fix: '
+name: Something is not working
+about: Tell us what went wrong
+title: ''
 labels: ['bug']
 assignees: ''
 ---
 
-## Bug Description
+**What did you do?**
 
-<!-- A clear and concise description of what the bug is. -->
+<!-- For example: I opened Files and tapped Add files. -->
 
-## Affected Phase / Component
+**What did you expect?**
 
-<!-- E.g., Phase 01, apps/web, apps/mobile, apps/api, packages/domain -->
+**What happened instead?**
 
-## Steps to Reproduce
+<!-- Add the message you saw, or a picture. This page is public, so cover personal details. -->
 
-1. Go to '...'
-2. Run command '...'
-3. See error
+**Where?**
 
-## Expected Behavior
+- [ ] Android app
+- [ ] iPhone or iPad
+- [ ] Computer browser
+- [ ] My own copy
 
-<!-- A clear description of what you expected to happen. -->
-
-## Observed Environment
-
-- OS: [e.g., Windows 11, macOS, Linux]
-- Node.js version: [e.g., 24.21.0]
-- pnpm version: [e.g., 9.15.5]
-- Device / Browser (if applicable):
-
-## Relevant Logs or Screenshots
-
-<!-- Paste terminal output or error messages here. -->
+Phone or browser and its version:

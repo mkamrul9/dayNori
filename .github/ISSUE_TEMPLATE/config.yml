@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Daynori Documentation
-    url: https://github.com/
-    about: Please refer to docs/roadmap/README.md and docs/architecture for project specifications.
+  - name: User guide
+    url: https://github.com/mkamrul9/dayNori/blob/main/docs/guide/README.md
+    about: How to use the app, and what to try when something goes wrong.
+  - name: Security problem
+    url: https://github.com/mkamrul9/dayNori/blob/main/SECURITY.md
+    about: Please read this before reporting. Issues are public.
