@@ -282,8 +282,6 @@ await step('Sample Nori', async () => {
   await back();
   await wait(1500);
   await find('nori-input');
-  if (screen().some((node) => node.id === 'mobile-nav-bar'))
-    throw new Error('The bottom bar covers the typing box');
 });
 await step('Sample Plan', async () => {
   await home();
@@ -297,10 +295,17 @@ await step('Sample Files', async () => {
   await find(/^Health\./, 40);
   await wait(1500);
 });
-await step('Leave Files with the bottom bar', async () => {
-  await tap('nav-tab-plan');
-  await find('plan-quick-add-input');
-  if (screen().some((node) => node.text === 'New folder')) throw new Error('Files is still open');
+await step('Files covers the bottom bar', async () => {
+  // The screen reader dump lists covered parts too, so look at the picture itself.
+  const { y } = await find('nav-tab-plan');
+  const picture = adb('exec-out', 'screencap');
+  const width = picture.readUInt32LE(0);
+  const start = picture.length - width * picture.readUInt32LE(4) * 4 + Math.round(y) * width * 4;
+  const colours = new Set();
+  for (let x = 0; x < width; x++) colours.add(picture.readUInt32LE(start + x * 4));
+  if (colours.size !== 1) throw new Error('Something is drawn over the empty end of Files');
+  await tap('Close Files');
+  await find('today-place-files');
 });
 await step('Sample Expenses', async () => {
   await home();

@@ -1095,6 +1095,8 @@ export default function App() {
       backgroundColor: palette.background,
       paddingTop: topPad,
       paddingBottom: systemBars?.bottom ?? 0,
+      // Android draws by elevation before zIndex: above the bottom bar (12), below messages (24).
+      elevation: 16,
     },
   ];
 
@@ -1245,15 +1247,12 @@ export default function App() {
           </View>
 
           {/* Bottom Organizer Navigation Bar */}
-          {/* Its shadow lifts it above Nori's sheet on Android, where it would cover the typing box. */}
-          {isSpaceReady && activeModal !== 'nori' && (
+          {isSpaceReady && (
             <MobileNavigationBar
               currentTab={currentTab}
               bottomInset={systemBars?.bottom}
               onSelectTab={(tab) => {
                 setCurrentTab(tab);
-                // Files leaves this bar in reach, so choosing a tab has to leave Files.
-                if (activeModal === 'files') setActiveModal('none');
                 setTourPendingEvidence({ type: 'target_activated', targetId: `shell.nav.${tab}` });
               }}
               themeMode={themeMode}
