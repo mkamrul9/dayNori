@@ -80,7 +80,7 @@ function ipv4InCidr(ip: string, cidr: string): boolean {
 function ipv6ToBigInt(ip: string): bigint {
   const parts = ip.split('::');
   let left = parts[0] ? parts[0].split(':') : [];
-  let right = parts[1] ? parts[1].split(':') : [];
+  const right = parts[1] ? parts[1].split(':') : [];
   if (parts.length > 1) {
     const missing = 8 - (left.length + right.length);
     const middle = Array(missing).fill('0');
