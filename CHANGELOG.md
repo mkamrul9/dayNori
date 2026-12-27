@@ -34,6 +34,7 @@
 - The checks on GitHub now run the tests. Before, they stopped at a formatting rule every time.
 - **Links in emails now lead somewhere.** Confirming an address and choosing a new password each have a page on the website. Before, "Forgot your password?" sent a link that could not change a password. A link works once, never signs anyone in, and a new password signs out every device.
 - **Anyone can make an account on the test site.** It has no email sender, so the owner turned off the confirmation email there. The website and the next phone build sign new people in at once on such a server.
+- Fixed: "Sign out" on the website never finished in browsers that block background scripts, such as some private windows. You stayed signed in.
 - Two email designs and steps to [connect an email service](infra/deployment/README.md#connect-the-email-sender).
 - ADR 0133 records the decisions. Vault, shared rooms, Google Drive, paid plans and open-ended AI chat stay closed.
 

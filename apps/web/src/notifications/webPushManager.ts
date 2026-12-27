@@ -42,6 +42,29 @@ export function arrayBufferToBase64Url(buffer: ArrayBuffer | null): string {
   return base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
+const SERVICE_WORKER_WAIT_MS = 10_000;
+
+/**
+ * `serviceWorker.ready` never settles when the worker could not start, for example in a private
+ * window that blocks it, so waiting on it alone can hang a screen for good.
+ */
+async function readyServiceWorker(): Promise<ServiceWorkerRegistration> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(
+          () => reject(new Error('Notifications are not available in this browser window.')),
+          SERVICE_WORKER_WAIT_MS
+        );
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Detects current browser capabilities for Web Push and notifications.
  */
@@ -96,7 +119,7 @@ export async function getWebPushCapabilityStateAsync(): Promise<WebPushCapabilit
   let endpoint: string | null = null;
 
   try {
-    const reg = await navigator.serviceWorker.ready;
+    const reg = await readyServiceWorker();
     const sub = await reg.pushManager.getSubscription();
     if (sub) {
       isSubscribed = true;
@@ -235,7 +258,7 @@ export async function subscribeWebPushAsync(
     }
 
     // 3. Ensure service worker is ready and subscribe via PushManager
-    const registration = await navigator.serviceWorker.ready;
+    const registration = await readyServiceWorker();
     let subscription = await registration.pushManager.getSubscription();
 
     if (!subscription) {
@@ -284,7 +307,7 @@ export async function unsubscribeWebPushAsync(
 ): Promise<WebPushCapabilityState> {
   try {
     if ('serviceWorker' in navigator) {
-      const reg = await navigator.serviceWorker.ready;
+      const reg = await readyServiceWorker();
       const sub = await reg.pushManager.getSubscription();
       if (sub) {
         const endpoint = sub.endpoint;
@@ -330,8 +353,9 @@ export async function cleanupWebPushOnSignOutAsync(
   setActivePushSession(null);
   try {
     if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-      const reg = await navigator.serviceWorker.ready;
-      const sub = await reg.pushManager.getSubscription();
+      // Without a registration there is nothing to unsubscribe, and sign-out must not wait for one.
+      const reg = await navigator.serviceWorker.getRegistration();
+      const sub = await reg?.pushManager.getSubscription();
       if (sub) {
         const endpoint = sub.endpoint;
         try {
@@ -381,7 +405,7 @@ export async function reconcileWebPushSubscriptionAsync(
   void flushPendingPushDeactivationsAsync(apiClient);
 
   try {
-    const reg = await navigator.serviceWorker.ready;
+    const reg = await readyServiceWorker();
     const sub = await reg.pushManager.getSubscription();
 
     if (Notification.permission === 'denied' && sub) {
@@ -550,7 +574,7 @@ export async function sendLocalTestNotificationAsync(options?: {
 }): Promise<boolean> {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return false;
   try {
-    const reg = await navigator.serviceWorker.ready;
+    const reg = await readyServiceWorker();
     if (!reg.showNotification) return false;
 
     const privacyMode = options?.privacyMode || getPwaPushPrivacyMode();
