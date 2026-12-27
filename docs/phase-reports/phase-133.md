@@ -151,8 +151,7 @@ reload. `vitest run apps/web`: 85 of 85. `vitest run apps/mobile/src`: 185 of 18
 
 **Phone app `preview-2026-12-28-2`,** built from `c133d07` (run 52158795034), signs new people in at once.
 The walk-through (run 52158800004) passed 30 of 30 steps with no logged errors, and now makes a new account
-first. It used an emulator with its own test server, not the hosted one. `vitest run apps/mobile/src`: 187 of
-187. The published download matches the built file
+first. It used an emulator with its own test server, not the hosted one. `vitest run apps/mobile/src`: 187 of 187. The published download matches the built file
 (SHA-256 `868fc5365b172ab103defbd18a6cd3776efc1cff3eb4855cb0cb38676fb24d81`).
 
 ## Not verified
