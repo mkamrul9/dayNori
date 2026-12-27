@@ -281,6 +281,9 @@ await step('Sample Nori', async () => {
   await find('nori-entry-task', 25);
   await back();
   await wait(1500);
+  await find('nori-input');
+  if (screen().some((node) => node.id === 'mobile-nav-bar'))
+    throw new Error('The bottom bar covers the typing box');
 });
 await step('Sample Plan', async () => {
   await home();
@@ -293,6 +296,11 @@ await step('Sample Files', async () => {
   await tap('Files');
   await find(/^Health\./, 40);
   await wait(1500);
+});
+await step('Leave Files with the bottom bar', async () => {
+  await tap('nav-tab-plan');
+  await find('plan-quick-add-input');
+  if (screen().some((node) => node.text === 'New folder')) throw new Error('Files is still open');
 });
 await step('Sample Expenses', async () => {
   await home();
