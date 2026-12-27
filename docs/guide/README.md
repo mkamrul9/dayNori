@@ -33,14 +33,12 @@ The first page can take up to a minute, because the free server sleeps when nobo
 ## 2. Make an account
 
 1. Tap **Create a free account**.
-2. Enter your email and a password.
-3. Open the email you receive and tap the link to confirm.
-4. Come back and tap **Sign in**.
+2. Enter your email and a password. You're signed in right away.
 
 One account works on your phone, tablet and computer, and everything appears on all of them.
 
-> **No email?** Look in spam first. This test server can only email the project team until an email
-> service is connected, so new sign-ups may not get through yet.
+> **Write down your password.** This test server can't send emails yet, so a forgotten password can't be
+> reset. If the Android app says it sent you an email, don't wait for it. Just tap **Sign in**.
 
 Nori then shows a one-minute tour. To see it again, open **Settings** and tap **Show me how it works**.
 
@@ -157,7 +155,7 @@ data. Don't keep passwords or bank PINs in Daynori.
 | What you see                                        | What to do                                                                             |
 | --------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | "Waking up the server…"                             | Wait up to a minute. The free server was asleep.                                       |
-| No confirmation email                               | See [Make an account](#2-make-an-account).                                             |
+| No confirmation email                               | This test server doesn't send one. Just sign in.                                       |
 | An alarm did not ring                               | Allow notifications for Daynori in your phone's settings, and check **quiet hours**.   |
 | "This file is over 10 MB"                           | Make the file smaller, or split it.                                                    |
 | "File storage is full"                              | Delete files you don't need, then try again.                                           |
