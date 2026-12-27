@@ -170,7 +170,7 @@ export function AccountSheet({
       }
 
       setPassword('');
-      if (mode === 'signin') {
+      if (mode === 'signin' || result.requiresVerification === false) {
         // Successful sign-in bumps sessionGeneration itself — capture post-sign-in
         // generation so we only ignore provision results from a *later* transition.
         const generationAfterSignIn =

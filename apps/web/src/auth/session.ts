@@ -319,10 +319,14 @@ export class SupabaseAuthProxy implements WebAuthClientContract {
       const data = await res.json().catch(() => ({}));
 
       if (res.ok) {
+        // The service hands out a session at once only when it does not ask for confirmation.
+        const requiresVerification = typeof data.access_token !== 'string';
         return {
           user: { id: data.id || data.user?.id, email: normalizedEmail },
-          requiresVerification: true,
-          message: 'Please check your email to verify your account.',
+          requiresVerification,
+          message: requiresVerification
+            ? 'Please check your email to verify your account.'
+            : 'Your account is ready.',
         };
       }
 

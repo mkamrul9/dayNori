@@ -84,7 +84,7 @@ export function AuthModal() {
               : 'Your account is ready.'
           );
           if (!res.requiresVerification) {
-            // If auto-confirmed in local mode, automatically sign in
+            // This server does not ask for confirmation, so there is no email to wait for.
             await signIn(email, password);
           }
         }

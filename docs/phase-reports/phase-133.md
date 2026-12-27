@@ -142,6 +142,11 @@ open links by themselves and a link works once. Neither signs anyone in.
 
 Not checked yet: a real email from the hosted server. It needs the owner's email account.
 
+Until then the owner chose to turn off "Confirm email" in the hosted Supabase project (2026-12-28), so
+people outside the team can join. The cost: addresses are not checked, fake accounts are easier, and
+people outside the team cannot reset a password. Sign-up now signs a person in when the service asks for
+no confirmation. The published Android app does not have this yet and still mentions an email.
+
 ## Not verified
 
 - Migrations `00077` to `00081` on the hosted database. Applying them needs the owner's approval.

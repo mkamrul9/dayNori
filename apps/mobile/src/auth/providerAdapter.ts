@@ -577,6 +577,11 @@ export class MobileProviderAuthAdapter {
 
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
+        // A session at once means this server does not ask for confirmation: no email will come.
+        if (typeof data.access_token === 'string') {
+          const signedIn = await this.signInWithPassword(params);
+          return signedIn.success ? { success: true, requiresVerification: false } : signedIn;
+        }
         await this.initiateAuthFlowAsync('signup');
         return {
           success: true,

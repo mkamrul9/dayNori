@@ -54,6 +54,18 @@ describe('links in emails', () => {
     await expect(proxy().resetPassword('abc', 'the same one')).resolves.toBeUndefined();
   });
 
+  it('knows whether a new account has to wait for an email', async () => {
+    provider([200, { id: 'a' }], [200, { access_token: 'now', user: { id: 'b' } }]);
+    expect(await proxy().signUp('a@example.test', 'long enough')).toMatchObject({
+      user: { id: 'a' },
+      requiresVerification: true,
+    });
+    expect(await proxy().signUp('b@example.test', 'long enough')).toMatchObject({
+      user: { id: 'b' },
+      requiresVerification: false,
+    });
+  });
+
   it('tells an old link apart from a service that is down', async () => {
     provider([403, { error_code: 'otp_expired' }]);
     await expect(proxy().confirmEmail('old')).rejects.toBeInstanceOf(EmailLinkError);

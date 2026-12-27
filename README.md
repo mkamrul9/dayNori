@@ -72,9 +72,8 @@ device. It shows the right steps for that device.
 > [!IMPORTANT]
 > This is a test version, so keep a copy of anything important.
 >
-> - **New accounts are limited for now.** Sign-up sends a confirmation email, and this test server can
->   only email the project team until an email service is connected. You can
->   [run your own copy](#run-it-on-your-computer) today.
+> - **Write down your password.** This test server can't email you yet, so a forgotten password can't be
+>   reset. It also doesn't check that an email address is yours.
 > - The free server sleeps when nobody uses it. The first page can take a minute.
 > - Files can be up to 10 MB each. Everyone shares 200 MB. File types are checked, but this is not an
 >   antivirus.

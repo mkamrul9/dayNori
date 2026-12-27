@@ -162,7 +162,8 @@ these limits:
 - There is no background worker, so an alarm rings on the device that set it.
 - `DAYNORI_CORE_PREVIEW=true` only keeps the account-deletion wording honest, because sign-in records
   cannot be erased automatically yet.
-- No email sender is connected, so new people cannot confirm an account yet.
+- No email sender is connected. "Confirm email" is off in Supabase, so anyone can join, with an address
+  nobody has checked, and a forgotten password cannot be reset. Turn it back on once a sender works.
 - Its database was prepared with `scripts/provision-free-preview-management.ts`
   ([ADR 0064](../../docs/decisions/0064-managed-core-preview-provisioning.md)). The normal migration
   runner refuses that history, so each update there needs its own reviewed step.

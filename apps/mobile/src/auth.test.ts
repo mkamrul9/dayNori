@@ -482,6 +482,25 @@ describe('Android Mobile Authentication & Session Lifecycle (Phase 09 Hardened)'
         expect(await secureStore.getItemAsync(SEC_KEY_ACCESS_TOKEN)).toBeNull();
       });
 
+      it('signs a new account in at once when the server asks for no confirmation', async () => {
+        const session = { access_token: jwt(3_600_000), refresh_token: 'refresh-1', user };
+        vi.stubGlobal(
+          'fetch',
+          vi.fn(() => Promise.resolve(json(session)))
+        );
+        const adapter = new MobileProviderAuthAdapter({
+          secureStore,
+          quarantineManager: quarantine,
+          initialAuthenticated: false,
+        });
+        const params = { email: user.email, password: 'long enough' };
+        expect(await adapter.signUp(params)).toEqual({
+          success: true,
+          requiresVerification: false,
+        });
+        expect(adapter.getCurrentUser()?.id).toBe('owner-1');
+      });
+
       it('renews a lapsed token once for several requests and keeps the workspace', async () => {
         const fresh = jwt(3_600_000);
         const fetchMock = vi.fn((url: string, init: RequestInit) => {
