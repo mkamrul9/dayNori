@@ -22,6 +22,8 @@
     "test:e2e:android": "node scripts/test-android-e2e.mjs",
     "test:security": "vitest run tests/security",
     "test:performance": "vitest run tests/performance",
+    "local:setup": "node scripts/local-setup.mjs",
+    "local:start": "node --env-file=.env scripts/dev-local-app.mjs --sample",
     "dev:web": "pnpm --filter @daynori/web dev",
     "dev:api": "pnpm --filter @daynori/api dev",
     "dev:mobile": "pnpm --filter @daynori/mobile dev",

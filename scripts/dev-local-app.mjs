@@ -3,7 +3,9 @@
  * PostgreSQL + the actual Next.js app. For development and visual checks only; the
  * identity server here is a fixture, never evidence about a hosted provider.
  *
- *   node --env-file=.env scripts/dev-local-app.mjs [--production] [--database-files]
+ *   node --env-file=.env scripts/dev-local-app.mjs [--production] [--database-files] [--sample]
+ *
+ * `--sample` (what `pnpm local:start` uses) fills the first account with a made-up day.
  *
  * Accounts are written to the ignored artifacts/local/dev-app/accounts.json.
  */
@@ -26,6 +28,7 @@ import {
   setDefaultMalwareScanner,
 } from '../apps/api/dist/modules/files/scanner.js';
 import { createApiClient } from '../packages/api-client/dist/index.js';
+import { addSampleDay } from './sample-day.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const local = path.join(root, 'artifacts/local/dev-app');
@@ -147,6 +150,7 @@ const api = buildServer({
 });
 await api.listen({ host: '127.0.0.1', port: apiPort });
 
+const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 for (const account of accounts) {
   const issued = await issueSession(account);
   const client = createApiClient({
@@ -155,7 +159,7 @@ for (const account of accounts) {
   });
   const provision = await client.provisionPersonalWorkspace({
     displayName: 'Local tester',
-    timeZone: 'Asia/Dhaka',
+    timeZone,
   });
   account.workspaceId = provision.data.workspace.id;
   const prefs = await client.getUserPreferences();
@@ -174,7 +178,20 @@ for (const account of accounts) {
     },
   });
 }
-fs.writeFileSync(path.join(local, 'accounts.json'), JSON.stringify({ accounts, webPort, apiPort }));
+fs.writeFileSync(
+  path.join(local, 'accounts.json'),
+  JSON.stringify({ accounts, webPort, apiPort, authPort })
+);
+if (process.argv.includes('--sample')) {
+  const apiUrl = `http://127.0.0.1:${apiPort}`;
+  const { access_token: token } = await issueSession(accounts[0]);
+  await addSampleDay({
+    client: createApiClient({ baseUrl: apiUrl, token }),
+    workspaceId: accounts[0].workspaceId,
+    apiUrl,
+    timeZone,
+  });
+}
 
 const next = spawn(
   process.execPath,
@@ -199,6 +216,10 @@ const next = spawn(
   }
 );
 console.log(`Local Daynori starting on http://localhost:${webPort}`);
+if (process.argv.includes('--sample')) {
+  // Made up on every start and only valid on this computer, so it is safe to show.
+  console.log(`Sign in with  ${accounts[0].email}\nPassword      ${accounts[0].password}`);
+}
 
 async function close() {
   next.kill();

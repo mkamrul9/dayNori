@@ -114,6 +114,8 @@ jobs:
           for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
             adb shell settings put global "$scale" 0
           done
+          # Far from UTC, so a time shown in the wrong zone fails a step.
+          adb shell cmd alarm set-timezone Asia/Dhaka
           adb install apps/mobile/android/app/build/outputs/apk/release/app-release.apk
           adb shell am start -W -n com.daynori.app/.MainActivity
           node scripts/android-signed-in-check.mjs screens

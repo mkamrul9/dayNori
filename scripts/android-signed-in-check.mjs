@@ -140,6 +140,11 @@ await step('Meeting is in the plan', async () => {
   await find('plan-quick-add-input');
   await wait(1500);
 });
+await step('Meeting keeps its time on Today', async () => {
+  // The account has no time zone yet and the phone is six hours from UTC.
+  await home();
+  await find(/^Tomorrow, 10:00 AM$/);
+});
 await step('Journal', async () => {
   await tap('nav-tab-journal');
   await wait(3000);
@@ -242,6 +247,60 @@ await step('Every feature opens', async () => {
 await step('Dark mode', async () => {
   shell('cmd uimode night yes');
   await home();
+  await wait(3000);
+});
+
+// The pictures in README.md and docs/guide come from here: the same app with a made-up day in it.
+shell('cmd uimode night no');
+shell('pm grant com.daynori.app android.permission.POST_NOTIFICATIONS');
+shell('settings put global sysui_demo_allowed 1');
+for (const extras of [
+  'enter',
+  'clock -e hhmm 0930',
+  'battery -e level 100 -e plugged false',
+  'network -e wifi show -e level 4 -e mobile hide',
+  'notifications -e visible false',
+])
+  shell(`am broadcast -a com.android.systemui.demo -e command ${extras}`);
+execFileSync(process.execPath, ['scripts/sample-day.mjs'], {
+  stdio: 'inherit',
+  env: { ...process.env, TZ: 'Asia/Dhaka' },
+});
+await step('Sample Today', async () => {
+  await home();
+  await find('Pay the electricity bill', 60);
+  await wait(3000);
+});
+await step('Sample Nori', async () => {
+  await tap('nav-nori');
+  await type('nori-input', 'tomorrow call the bank at 11 am set alarm at 10:45 am');
+  await tap('nori-send');
+  await find(/^nori-entry-/, 25);
+  await back();
+  await wait(1500);
+});
+await step('Sample Plan', async () => {
+  await home();
+  await tap('nav-tab-plan');
+  await find('Renew the passport', 40);
+  await wait(1500);
+});
+await step('Sample Files', async () => {
+  await home();
+  await tap('Files');
+  await find(/^Health\./, 40);
+  await wait(1500);
+});
+await step('Sample Expenses', async () => {
+  await home();
+  await tap('Expenses');
+  await find(/Groceries/, 40);
+  await wait(1500);
+});
+await step('Sample Today at night', async () => {
+  shell('cmd uimode night yes');
+  await home();
+  await find('Pay the electricity bill', 40);
   await wait(3000);
 });
 
