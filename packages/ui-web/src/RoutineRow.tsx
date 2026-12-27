@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useId, useState } from 'react';
+import { Icon } from './Icon.js';
 import {
   colors,
   radii,
@@ -7,12 +8,7 @@ import {
   typography,
   type ThemeMode,
 } from '@daynori/design-tokens';
-import {
-  type RoutineFrequency,
-  type Weekday,
-  type RoutineOccurrenceStatus,
-  explainWhyDueToday,
-} from '@daynori/domain';
+import { type RoutineFrequency, type Weekday, type RoutineOccurrenceStatus } from '@daynori/domain';
 
 export interface RoutineRowItem {
   id: string;
@@ -48,6 +44,17 @@ export interface RoutineRowProps {
   readOnly?: boolean;
 }
 
+const WEEKDAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+function formatScheduledTime(time: string): string {
+  return new Intl.DateTimeFormat(undefined, {
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: 'UTC',
+  }).format(new Date(`2000-01-01T${time.slice(0, 5)}:00Z`));
+}
+
+/** One line per routine. Everything except checking it off waits behind the options button. */
 export const RoutineRow: React.FC<RoutineRowProps> = ({
   routine,
   occurrence,
@@ -62,59 +69,32 @@ export const RoutineRow: React.FC<RoutineRowProps> = ({
   readOnly = false,
 }) => {
   const palette = colors[themeMode];
+  const [isExpanded, setIsExpanded] = useState(false);
+  const actionsId = useId();
   const status: RoutineOccurrenceStatus = occurrence?.status || 'pending';
   const isDone = status === 'done';
   const isSkipped = status === 'skipped';
   const isPaused = Boolean(routine.isPaused);
 
-  const dueExplanation = explainWhyDueToday(
-    {
-      frequency: routine.frequency,
-      weekdays: routine.weekdays,
-      scheduledTime: routine.scheduledTime || null,
-      timezone: routine.timezone,
-      activeFrom: '2000-01-01',
-      activeTo: null,
-      isPaused: isPaused,
-      isArchived: Boolean(routine.isArchived),
-    },
-    viewingDate
-  );
+  const meta = [
+    routine.scheduledTime ? formatScheduledTime(routine.scheduledTime) : null,
+    routine.frequency === 'daily'
+      ? 'Every day'
+      : routine.weekdays.map((d) => WEEKDAY_NAMES[d - 1]).join(', '),
+    isPaused ? 'Paused' : isSkipped ? 'Skipped today' : null,
+  ].filter(Boolean);
 
-  const getStatusBadge = () => {
-    if (isPaused) {
-      return {
-        bg: themeMode === 'dark' ? '#334155' : '#f1f5f9',
-        color: themeMode === 'dark' ? '#94a3b8' : '#64748b',
-        border: themeMode === 'dark' ? '#475569' : '#cbd5e1',
-        label: 'Paused',
-      };
-    }
-    if (isDone) {
-      return {
-        bg: themeMode === 'dark' ? '#064e3b' : '#ecfdf5',
-        color: themeMode === 'dark' ? '#6ee7b7' : '#047857',
-        border: themeMode === 'dark' ? '#059669' : '#a7f3d0',
-        label: 'Done',
-      };
-    }
-    if (isSkipped) {
-      return {
-        bg: themeMode === 'dark' ? '#451a03' : '#fffbeb',
-        color: themeMode === 'dark' ? '#fcd34d' : '#b45309',
-        border: themeMode === 'dark' ? '#d97706' : '#fde68a',
-        label: 'Skipped',
-      };
-    }
-    return {
-      bg: themeMode === 'dark' ? '#1e293b' : '#f8fafc',
-      color: themeMode === 'dark' ? '#cbd5e1' : '#475569',
-      border: themeMode === 'dark' ? '#334155' : '#e2e8f0',
-      label: 'Pending',
-    };
+  const actionStyle: React.CSSProperties = {
+    minHeight: `${touchTargets.webMin}px`,
+    padding: 0,
+    border: 'none',
+    background: 'none',
+    color: palette.action.primary,
+    font: 'inherit',
+    fontSize: '14px',
+    fontWeight: 600,
+    cursor: 'pointer',
   };
-
-  const badge = getStatusBadge();
 
   return (
     <div
@@ -122,261 +102,158 @@ export const RoutineRow: React.FC<RoutineRowProps> = ({
       data-routine-id={routine.id}
       data-occurrence-id={occurrence?.id}
       data-status={status}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        minHeight: `${touchTargets.webMin}px`,
-        padding: `${spacing.sm}px ${spacing.md}px`,
-        borderBottom: `1px solid ${palette.border.subtle}`,
-        backgroundColor: isDone
-          ? themeMode === 'dark'
-            ? '#0f172a80'
-            : '#f8fafc'
-          : isSkipped
-            ? themeMode === 'dark'
-              ? '#1c191780'
-              : '#fffdfa'
-            : palette.surface,
-        gap: `${spacing.sm}px`,
-        opacity: isPaused ? 0.75 : 1,
-        transition: 'background-color 150ms ease, opacity 150ms ease',
-      }}
+      style={{ borderBottom: `1px solid ${palette.border.subtle}` }}
     >
-      {/* Complete checkbox / button */}
-      {!readOnly && occurrence && !isPaused && (
-        <button
-          type="button"
-          role="checkbox"
-          aria-checked={isDone}
-          data-tour-target={isDone ? 'routine.occurrence.undo' : 'routine.occurrence.action'}
-          aria-label={
-            isDone
-              ? `Mark routine "${routine.title}" as pending`
-              : `Mark routine "${routine.title}" as done for ${viewingDate}`
-          }
-          onClick={() => {
-            if (isDone) {
-              onReopen?.(occurrence.id);
-            } else {
-              onComplete?.(occurrence.id);
+      <div style={{ display: 'flex', alignItems: 'center', minHeight: '56px' }}>
+        {!readOnly && occurrence && !isPaused ? (
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={isDone}
+            data-tour-target={isDone ? 'routine.occurrence.undo' : 'routine.occurrence.action'}
+            aria-label={
+              isDone
+                ? `Mark routine "${routine.title}" as pending`
+                : `Mark routine "${routine.title}" as done for ${viewingDate}`
             }
-          }}
-          style={{
-            width: '24px',
-            height: '24px',
-            minWidth: '24px',
-            minHeight: '24px',
-            borderRadius: '6px',
-            border: `2px solid ${isDone ? palette.action.primary : palette.border.strong}`,
-            backgroundColor: isDone ? palette.action.primary : 'transparent',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            cursor: 'pointer',
-            padding: 0,
-            color: '#ffffff',
-            outline: 'none',
-          }}
-        >
-          {isDone && (
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="3"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
+            onClick={() => (isDone ? onReopen?.(occurrence.id) : onComplete?.(occurrence.id))}
+            style={{
+              display: 'grid',
+              placeItems: 'center',
+              flexShrink: 0,
+              width: '52px',
+              minHeight: '52px',
+              padding: 0,
+              border: 'none',
+              background: 'none',
+              cursor: 'pointer',
+            }}
+          >
+            <span
+              style={{
+                display: 'grid',
+                placeItems: 'center',
+                width: '24px',
+                height: '24px',
+                boxSizing: 'border-box',
+                borderRadius: `${radii.pill}px`,
+                border: `2px solid ${isDone ? palette.action.primary : palette.border.strong}`,
+                backgroundColor: isDone ? palette.action.primary : 'transparent',
+                color: palette.action.label,
+              }}
             >
-              <polyline points="20 6 9 17 4 12" />
-            </svg>
-          )}
-        </button>
-      )}
+              {isDone ? <Icon name="check" size={16} /> : null}
+            </span>
+          </button>
+        ) : (
+          <span style={{ width: `${spacing.base}px`, flexShrink: 0 }} />
+        )}
 
-      {/* Routine title and explanation */}
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: `${spacing.xs}px`,
-            flexWrap: 'wrap',
-          }}
-        >
-          <span
+        <div style={{ flex: 1, minWidth: 0, padding: `${spacing.sm}px 0` }}>
+          <div
             style={{
               fontSize: `${typography.webScale.body}px`,
-              fontWeight: 600,
-              color: isDone ? palette.text.secondary : palette.text.primary,
+              fontWeight: 500,
+              lineHeight: 1.35,
+              color: isDone || isPaused ? palette.text.secondary : palette.text.primary,
               textDecoration: isDone ? 'line-through' : 'none',
-              wordBreak: 'break-word',
+              overflowWrap: 'anywhere',
             }}
           >
             {routine.title}
-          </span>
+          </div>
+          <div style={{ fontSize: '14px', color: palette.text.secondary }}>{meta.join(' · ')}</div>
+          {routine.details ? (
+            <div style={{ fontSize: '14px', color: palette.text.secondary }}>{routine.details}</div>
+          ) : null}
+        </div>
 
-          {/* Status Badge */}
-          <span
+        {!readOnly ? (
+          <button
+            type="button"
+            aria-label={`Options for "${routine.title}"`}
+            aria-expanded={isExpanded}
+            aria-controls={actionsId}
+            onClick={() => setIsExpanded((open) => !open)}
             style={{
-              fontSize: '11px',
-              fontWeight: 700,
-              padding: '2px 8px',
-              borderRadius: `${radii.pill}px`,
-              backgroundColor: badge.bg,
-              color: badge.color,
-              border: `1px solid ${badge.border}`,
-            }}
-          >
-            {badge.label}
-          </span>
-
-          {/* Cadence badge */}
-          <span
-            style={{
-              fontSize: '11px',
+              ...actionStyle,
+              width: '52px',
+              minHeight: '52px',
+              flexShrink: 0,
               color: palette.text.secondary,
-              backgroundColor: palette.surfaceRaised,
-              padding: '2px 6px',
-              borderRadius: `${radii.sm}px`,
-              border: `1px solid ${palette.border.subtle}`,
             }}
           >
-            {dueExplanation.cadenceDescription}
-          </span>
-        </div>
-
-        {/* Details or Why due today note */}
-        <div
-          style={{
-            marginTop: '2px',
-            fontSize: '12px',
-            color: palette.text.secondary,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '2px',
-          }}
-        >
-          {routine.details && <span>{routine.details}</span>}
-          <span style={{ fontSize: '11px', fontStyle: 'italic' }}>{dueExplanation.reason}</span>
-        </div>
+            <Icon name={isExpanded ? 'chevron-up' : 'chevron-down'} size={18} />
+          </button>
+        ) : null}
       </div>
 
-      {/* Action Buttons */}
-      {!readOnly && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: `${spacing.xs}px` }}>
-          {/* Skip button (only for pending or done occurrences) */}
-          {occurrence && !isPaused && !isSkipped && (
+      {!readOnly && isExpanded ? (
+        <div
+          id={actionsId}
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: `0 ${spacing.lg}px`,
+            padding: `0 ${spacing.base}px ${spacing.xs}px 52px`,
+          }}
+        >
+          {occurrence && !isPaused && !isSkipped ? (
             <button
               type="button"
               aria-label={`Skip routine "${routine.title}" for ${viewingDate}`}
               onClick={() => onSkip?.(occurrence.id)}
-              style={{
-                fontSize: '12px',
-                padding: '4px 8px',
-                minHeight: '32px',
-                borderRadius: `${radii.sm}px`,
-                border: `1px solid ${palette.border.subtle}`,
-                backgroundColor: palette.surface,
-                color: palette.text.secondary,
-                cursor: 'pointer',
-              }}
+              style={actionStyle}
             >
-              Skip
+              Skip today
             </button>
-          )}
-
-          {/* Reopen button (if skipped) */}
-          {occurrence && isSkipped && (
+          ) : null}
+          {occurrence && isSkipped ? (
             <button
               type="button"
               data-tour-target="routine.occurrence.undo"
               aria-label={`Reopen routine "${routine.title}" for ${viewingDate}`}
               onClick={() => onReopen?.(occurrence.id)}
-              style={{
-                fontSize: '12px',
-                padding: '4px 8px',
-                minHeight: '32px',
-                borderRadius: `${radii.sm}px`,
-                border: `1px solid ${palette.border.subtle}`,
-                backgroundColor: palette.surface,
-                color: palette.action.primary,
-                cursor: 'pointer',
-              }}
+              style={actionStyle}
             >
-              Undo Skip
+              Undo skip
             </button>
-          )}
-
-          {/* History viewer button */}
-          {onViewHistory && (
-            <button
-              type="button"
-              aria-label={`View history for "${routine.title}"`}
-              onClick={() => onViewHistory(routine.id)}
-              style={{
-                fontSize: '12px',
-                padding: '4px 8px',
-                minHeight: '32px',
-                borderRadius: `${radii.sm}px`,
-                border: `1px solid ${palette.border.subtle}`,
-                backgroundColor: palette.surface,
-                color: palette.text.secondary,
-                cursor: 'pointer',
-              }}
-            >
-              History
-            </button>
-          )}
-
-          {/* Edit button */}
-          {onEdit && (
+          ) : null}
+          {onEdit ? (
             <button
               type="button"
               data-tour-target="plan.routine.practice"
               aria-label={`Edit routine "${routine.title}"`}
               onClick={() => onEdit(routine.id)}
-              style={{
-                fontSize: '12px',
-                padding: '4px 8px',
-                minHeight: '32px',
-                borderRadius: `${radii.sm}px`,
-                border: `1px solid ${palette.border.subtle}`,
-                backgroundColor: palette.surface,
-                color: palette.text.secondary,
-                cursor: 'pointer',
-              }}
+              style={actionStyle}
             >
               Edit
             </button>
-          )}
-
-          {/* Pause / Resume button */}
-          {onTogglePause && (
+          ) : null}
+          {onViewHistory ? (
+            <button
+              type="button"
+              aria-label={`View history for "${routine.title}"`}
+              onClick={() => onViewHistory(routine.id)}
+              style={actionStyle}
+            >
+              History
+            </button>
+          ) : null}
+          {onTogglePause ? (
             <button
               type="button"
               aria-label={
                 isPaused ? `Resume routine "${routine.title}"` : `Pause routine "${routine.title}"`
               }
               onClick={() => onTogglePause(routine.id)}
-              style={{
-                fontSize: '12px',
-                padding: '4px 8px',
-                minHeight: '32px',
-                borderRadius: `${radii.sm}px`,
-                border: `1px solid ${palette.border.subtle}`,
-                backgroundColor: palette.surface,
-                color: isPaused ? palette.action.primary : palette.text.secondary,
-                cursor: 'pointer',
-              }}
+              style={actionStyle}
             >
               {isPaused ? 'Resume' : 'Pause'}
             </button>
-          )}
+          ) : null}
         </div>
-      )}
+      ) : null}
     </div>
   );
 };

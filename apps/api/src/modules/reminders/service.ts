@@ -23,7 +23,12 @@ import {
   type QuietHoursConfig,
 } from '@daynori/domain';
 import { insertOutboxIntent } from '../sync/repository.js';
-import { NotFoundError, ValidationError, ConflictError, ForbiddenError } from '../../plugins/errorHandler.js';
+import {
+  NotFoundError,
+  ValidationError,
+  ConflictError,
+  ForbiddenError,
+} from '../../plugins/errorHandler.js';
 
 interface ReminderRuleDbRow {
   id: string;
@@ -295,7 +300,7 @@ export async function loadTargetTiming(
       deleted_at: Date | null;
     }>(
       `
-      SELECT t.status, t.deadline_type, t.deadline_date, t.deadline_time, i.deleted_at
+      SELECT t.status, t.deadline_type, t.deadline_date::text AS deadline_date, t.deadline_time, i.deleted_at
       FROM app.tasks t
       JOIN app.items i ON i.id = t.id AND i.workspace_id = t.workspace_id
       WHERE t.id = $1 AND t.workspace_id = $2;
@@ -331,7 +336,7 @@ export async function loadTargetTiming(
       deleted_at: Date | null;
     }>(
       `
-      SELECT c.all_day, c.start_date, c.start_at, c.is_archived, i.deleted_at
+      SELECT c.all_day, c.start_date::text AS start_date, c.start_at, c.is_archived, i.deleted_at
       FROM app.calendar_events c
       JOIN app.items i ON i.id = c.id AND i.workspace_id = c.workspace_id
       WHERE c.id = $1 AND c.workspace_id = $2;
@@ -364,7 +369,7 @@ export async function loadTargetTiming(
       deleted_at: Date | null;
     }>(
       `
-      SELECT r.scheduled_time, r.active_from, r.active_to, r.weekdays, r.frequency,
+      SELECT r.scheduled_time, r.active_from::text AS active_from, r.active_to::text AS active_to, r.weekdays, r.frequency,
              r.is_archived, r.is_paused, i.deleted_at
       FROM app.routines r
       JOIN app.items i ON i.id = r.id AND i.workspace_id = r.workspace_id
@@ -412,15 +417,31 @@ export async function createReminderRule(
     throw new ValidationError(`INVALID_TIMEZONE: ${input.timezone} is not a valid IANA timezone`);
   }
 
+  if (input.id) {
+    // A retry after a lost response must not ring twice.
+    const existing = await client.query<ReminderRuleDbRow>(
+      `SELECT * FROM app.reminder_rules
+       WHERE id = $1 AND workspace_id = $2 AND target_type = $3 AND target_id = $4;`,
+      [input.id, workspaceId, input.targetType, input.targetId]
+    );
+    if (existing.rows[0]) return mapRowToRule(existing.rows[0]);
+  }
+
   // Verify target entity exists in this workspace
-  const targetTiming = await loadTargetTiming(client, workspaceId, input.targetType, input.targetId);
+  const targetTiming = await loadTargetTiming(
+    client,
+    workspaceId,
+    input.targetType,
+    input.targetId
+  );
 
   const ruleId = input.id || crypto.randomUUID();
   const ruleRevision = 1;
   const timezone = input.timezone || 'UTC';
   const recurrence = input.recurrence || 'none';
   const quietHoursBehavior = input.quietHoursBehavior || 'defer';
-  const channels = input.channels && input.channels.length > 0 ? input.channels : ['in_app', 'push'];
+  const channels =
+    input.channels && input.channels.length > 0 ? input.channels : ['in_app', 'push'];
   const privacyLevel = input.privacyLevel || 'generic';
 
   const insertRes = await client.query<ReminderRuleDbRow>(
@@ -551,11 +572,14 @@ export async function updateReminderRule(
   }
 
   const nextRevision = current.ruleRevision + 1;
-  const nextOffset = input.offsetMinutes !== undefined ? input.offsetMinutes : current.offsetMinutes;
-  const nextScheduleTime = input.scheduleTime !== undefined ? input.scheduleTime : current.scheduleTime;
+  const nextOffset =
+    input.offsetMinutes !== undefined ? input.offsetMinutes : current.offsetMinutes;
+  const nextScheduleTime =
+    input.scheduleTime !== undefined ? input.scheduleTime : current.scheduleTime;
   const nextTz = input.timezone !== undefined ? input.timezone : current.timezone;
   const nextRecurrence = input.recurrence !== undefined ? input.recurrence : current.recurrence;
-  const nextQuiet = input.quietHoursBehavior !== undefined ? input.quietHoursBehavior : current.quietHoursBehavior;
+  const nextQuiet =
+    input.quietHoursBehavior !== undefined ? input.quietHoursBehavior : current.quietHoursBehavior;
   const nextChannels = input.channels !== undefined ? input.channels : current.channels;
   const nextPrivacy = input.privacyLevel !== undefined ? input.privacyLevel : current.privacyLevel;
   const nextActive = input.isActive !== undefined ? input.isActive : current.isActive;
@@ -910,7 +934,9 @@ export async function recordDeliveryReceipt(
       [workspaceId]
     );
     if (ownerRes.rows[0]?.owner_id !== actorUserId) {
-      throw new ForbiddenError(`FORBIDDEN: You cannot record receipts for other recipients' deliveries.`);
+      throw new ForbiddenError(
+        `FORBIDDEN: You cannot record receipts for other recipients' deliveries.`
+      );
     }
   }
 
@@ -988,7 +1014,7 @@ export async function rebuildTargetReminders(
 ): Promise<number> {
   const targetId = arg6 !== undefined ? arg4 : arg3;
   const actorUserId = arg6 !== undefined ? arg5! : arg4;
-  const reason = arg6 !== undefined ? arg6 : (arg5 || 'target_updated');
+  const reason = arg6 !== undefined ? arg6 : arg5 || 'target_updated';
   // 1. Invalidate stale pending instances
   await invalidateTargetReminders(client, workspaceId, targetId, reason);
 
@@ -1087,10 +1113,18 @@ export async function replenishRollingHorizonReminders(
   let query = `
     SELECT * FROM app.reminder_rules
     WHERE is_active = true AND deleted_at IS NULL AND recurrence != 'none'
+      -- Only rules running low, so an ordinary read costs one indexed query.
+      AND NOT EXISTS (
+        SELECT 1 FROM app.reminder_instances i
+        WHERE i.workspace_id = app.reminder_rules.workspace_id
+          AND i.rule_id = app.reminder_rules.id
+          AND i.rule_revision = app.reminder_rules.rule_revision
+          AND i.scheduled_at > now() + make_interval(days => $1)
+      )
   `;
-  const params: unknown[] = [];
+  const params: unknown[] = [Math.floor(horizonDays / 2)];
   if (workspaceId) {
-    query += ` AND workspace_id = $1`;
+    query += ` AND workspace_id = $2`;
     params.push(workspaceId);
   }
 
@@ -1100,7 +1134,12 @@ export async function replenishRollingHorizonReminders(
   for (const row of rulesRes.rows) {
     const rule = mapRowToRule(row);
     try {
-      const targetTiming = await loadTargetTiming(client, rule.workspaceId, rule.targetType, rule.targetId);
+      const targetTiming = await loadTargetTiming(
+        client,
+        rule.workspaceId,
+        rule.targetType,
+        rule.targetId
+      );
       if (targetTiming.isDone || targetTiming.isDeleted) {
         continue;
       }
@@ -1244,10 +1283,7 @@ export async function deactivateDevice(
 /**
  * Lists active registered devices for a user.
  */
-export async function listUserDevices(
-  client: PoolClient,
-  userId: string
-): Promise<Device[]> {
+export async function listUserDevices(client: PoolClient, userId: string): Promise<Device[]> {
   const res = await client.query<DeviceDbRow>(
     `SELECT * FROM app.devices WHERE user_id = $1 AND is_active = true ORDER BY last_seen_at DESC;`,
     [userId]
@@ -1348,7 +1384,9 @@ export function assertValidPushEndpoint(endpoint: string): void {
       throw new ValidationError('Push notification endpoint must use HTTPS');
     }
     if (url.username || url.password) {
-      throw new ValidationError('Push notification endpoint must not contain authentication credentials');
+      throw new ValidationError(
+        'Push notification endpoint must not contain authentication credentials'
+      );
     }
     if (url.port && url.port !== '443') {
       throw new ValidationError('Push notification endpoint must use default HTTPS port 443');
@@ -1380,7 +1418,10 @@ export function assertValidPushEndpoint(endpoint: string): void {
 
     // IPv4 dotted notation (decimal, octal, or hex octets)
     const octetPattern = '(?:0x[0-9a-f]+|0[0-7]+|\\d+)';
-    const ipv4Regex = new RegExp(`^(${octetPattern})\\.(${octetPattern})\\.(${octetPattern})\\.(${octetPattern})$`, 'i');
+    const ipv4Regex = new RegExp(
+      `^(${octetPattern})\\.(${octetPattern})\\.(${octetPattern})\\.(${octetPattern})$`,
+      'i'
+    );
     const ipv4Match = hostname.match(ipv4Regex);
     if (ipv4Match) {
       const parseOctet = (str: string): number => {
@@ -1478,10 +1519,10 @@ export async function registerWebPushSubscription(
   assertValidSubscriptionKeys(input.p256dh, input.auth);
 
   // 1. Deactivate this endpoint for ANY other user account (account rebinding)
-  await client.query(
-    `SELECT app.rebind_web_push_endpoint($1, $2::uuid);`,
-    [input.endpoint, userId]
-  );
+  await client.query(`SELECT app.rebind_web_push_endpoint($1, $2::uuid);`, [
+    input.endpoint,
+    userId,
+  ]);
 
   // 2. Upsert the subscription under the authenticated user
   const upsertRes = await client.query<WebPushSubscriptionDbRow>(

@@ -1,0 +1,18 @@
+# The database for running Daynori on your own computer. `pnpm local:setup` starts it.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${PGDATABASE:-daynori_test}
+      POSTGRES_PASSWORD: ${PGPASSWORD:?Run "pnpm local:setup" first; it creates .env}
+    # Only this computer can reach it.
+    ports: ['127.0.0.1:${PGPORT:-5432}:5432']
+    volumes: ['daynori-db:/var/lib/postgresql/data']
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'postgres', '-d', '${PGDATABASE:-daynori_test}']
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  daynori-db:

@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { UNSET_TIME_ZONE } from '@daynori/domain';
 
 export interface ProfileRecord {
   id: string;
@@ -126,13 +127,20 @@ export async function provisionPersonalWorkspace(
      )
      VALUES ($1, $2, $3, $4, $5, '{"theme": "system", "compactMode": false}'::jsonb, 1, 1)
      ON CONFLICT (id) DO UPDATE
-       SET updated_at = app.profiles.updated_at
+       -- Plain 'UTC' means no device has named a zone yet; a chosen zone is never replaced here.
+       SET time_zone = CASE WHEN app.profiles.time_zone = 'UTC' THEN EXCLUDED.time_zone
+                            ELSE app.profiles.time_zone END,
+           revision = app.profiles.revision +
+             CASE WHEN app.profiles.time_zone = 'UTC' AND EXCLUDED.time_zone <> 'UTC'
+                  THEN 1 ELSE 0 END,
+           updated_at = CASE WHEN app.profiles.time_zone = 'UTC' AND EXCLUDED.time_zone <> 'UTC'
+                             THEN now() ELSE app.profiles.updated_at END
      RETURNING id, display_name, preferred_locale, time_zone, week_start, preferences, preferences_schema_version, revision, created_at, updated_at;`,
     [
       params.userId,
       params.displayName || 'User',
       params.preferredLocale || 'en',
-      params.timeZone || 'UTC',
+      params.timeZone || UNSET_TIME_ZONE,
       params.weekStart || 'monday',
     ]
   );
@@ -293,9 +301,17 @@ export async function getWorkspace(
 }
 
 export async function listWorkspaces(client: PoolClient): Promise<WorkspaceRecord[]> {
+  // Row-level security still decides. The filter only names the same rows up front, because
+  // the policy alone calls a function for every workspace in the system.
   const res = await client.query<WorkspaceRecord>(
     `SELECT id, name, kind, owner_id, created_at, updated_at
      FROM app.workspaces
+     WHERE id = ANY (ARRAY(
+       SELECT workspace_id FROM app.workspace_memberships
+       WHERE user_id = (SELECT app.current_user_id())
+       UNION
+       SELECT id FROM app.workspaces WHERE owner_id = (SELECT app.current_user_id())
+     ))
      ORDER BY created_at DESC;`
   );
   return res.rows;

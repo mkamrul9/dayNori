@@ -21,9 +21,11 @@ import type {
   ExpenseKind,
 } from '@daynori/contracts';
 import { useAuth } from '../../components/AuthContext';
+import { useCreateRequest } from '../../navigation/createRequest';
 import { useShell } from '../../components/ShellContext';
+import { toast } from '../../feedback/toast';
 import { createWebApiClient } from '../../data/webApiClient';
-import { isCorePreview } from '../../config/preview';
+import { useServiceCapabilities } from '../../config/capabilities';
 
 type ExpenseCaptureDraft = {
   kind?: ExpenseKind;
@@ -91,10 +93,11 @@ const MONTH_NAMES = [
 ];
 
 export default function ExpensesPage() {
-  const { workspaceId, isAuthenticated, preferences, savePreferences, loadPreferences } = useAuth();
+  const { workspaceId, isAuthenticated, preferences, savePreferences } = useAuth();
   const { themeMode } = useShell();
   const palette = colors[themeMode] || colors.light;
 
+  const capabilities = useServiceCapabilities();
   const now = useMemo(() => new Date(), []);
   const [currentYear, setCurrentYear] = useState<number>(now.getFullYear());
   const [currentMonth, setCurrentMonth] = useState<number>(now.getMonth() + 1);
@@ -104,6 +107,11 @@ export default function ExpensesPage() {
   const [activeTab, setActiveTab] = useState<'transactions' | 'report' | 'budgets'>('transactions');
   const [isCaptureOpen, setIsCaptureOpen] = useState<boolean>(false);
   const [editingExpense, setEditingExpense] = useState<ExpenseItem | null>(null);
+
+  useCreateRequest('expense', () => {
+    setEditingExpense(null);
+    setIsCaptureOpen(true);
+  });
 
   const [transactions, setTransactions] = useState<ExpenseItem[]>([]);
   const [categories, setCategories] = useState<ExpenseCategory[]>([]);
@@ -149,11 +157,9 @@ export default function ExpensesPage() {
     return createWebApiClient();
   }, []);
 
-  const isModuleEnabled = Boolean(preferences?.expensesEnabled);
-
   // Load all expense data for current month & workspace
   const loadExpenseData = useCallback(async () => {
-    if (!workspaceId || !isAuthenticated || !isModuleEnabled) return;
+    if (!workspaceId || !isAuthenticated) return;
     setIsLoading(true);
     setFeedback(null);
 
@@ -219,7 +225,6 @@ export default function ExpensesPage() {
   }, [
     workspaceId,
     isAuthenticated,
-    isModuleEnabled,
     apiClient,
     currentYear,
     currentMonth,
@@ -232,24 +237,10 @@ export default function ExpensesPage() {
     loadExpenseData();
   }, [loadExpenseData]);
 
-  // Handle opt-in enablement
-  const handleEnableModule = async () => {
-    setIsLoading(true);
-    setFeedback(null);
-    try {
-      await savePreferences({
-        expensesEnabled: true,
-      });
-      await loadPreferences();
-    } catch (err: unknown) {
-      setFeedback({
-        severity: 'danger',
-        message: err instanceof Error ? err.message : 'Failed to enable expenses module.',
-      });
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  // Opening Expenses is what turns it on for the rest of the account, such as custom sections.
+  useEffect(() => {
+    if (preferences?.expensesEnabled === false) void savePreferences({ expensesEnabled: true });
+  }, [preferences?.expensesEnabled, savePreferences]);
 
   // Month navigation
   const handlePrevMonth = () => {
@@ -285,6 +276,7 @@ export default function ExpensesPage() {
   }) => {
     if (!workspaceId) return;
 
+    const wasEditing = Boolean(editingExpense);
     if (editingExpense) {
       await apiClient.updateExpense(workspaceId, editingExpense.id, {
         baseRevision: editingExpense.revision,
@@ -324,6 +316,7 @@ export default function ExpensesPage() {
       }
     }
 
+    toast(wasEditing ? 'Changes saved' : 'Saved to your expenses');
     await loadExpenseData();
   };
 
@@ -361,6 +354,7 @@ export default function ExpensesPage() {
     if (!workspaceId || !confirm('Are you sure you want to delete this expense record?')) return;
     try {
       await apiClient.trashExpense(workspaceId, expenseId);
+      toast('Removed from your expenses');
       await loadExpenseData();
     } catch (err: unknown) {
       setFeedback({
@@ -379,19 +373,26 @@ export default function ExpensesPage() {
   }) => {
     if (!workspaceId) return;
     await apiClient.createExpenseBudget(workspaceId, data);
+    toast('Budget saved');
     await loadExpenseData();
   };
 
   const handleUpdateBudget = async (budgetId: string, amount: string) => {
     if (!workspaceId) return;
     await apiClient.updateExpenseBudget(workspaceId, budgetId, { amount });
+    toast('Budget saved');
     await loadExpenseData();
   };
 
   const handleDeleteBudget = async (budgetId: string) => {
     if (!workspaceId || !confirm('Are you sure you want to delete this budget?')) return;
-    await apiClient.deleteExpenseBudget(workspaceId, budgetId);
-    await loadExpenseData();
+    try {
+      await apiClient.deleteExpenseBudget(workspaceId, budgetId);
+      toast('Budget removed');
+      await loadExpenseData();
+    } catch {
+      toast('The budget couldn’t be removed. Try again.', { tone: 'error' });
+    }
   };
 
   // CSV Export with explicit filtered vs all-records modes
@@ -458,76 +459,6 @@ export default function ExpensesPage() {
       return true;
     });
   }, [transactions, selectedCategoryFilter, selectedKindFilter, searchQuery]);
-
-  // Opt-in gate: If user has not enabled the module, keep it strictly off default views
-  if (!isModuleEnabled) {
-    return (
-      <main
-        style={{
-          padding: spacing.xl,
-          maxWidth: '800px',
-          margin: '0 auto',
-          fontFamily: typography.fontFamily.sans,
-        }}
-      >
-        <Card>
-          <div
-            style={{
-              padding: spacing.xxl,
-              textAlign: 'center',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: spacing.md,
-            }}
-          >
-            <span style={{ fontSize: '3rem' }}>
-              <Icon name="chart" />
-            </span>
-            <h1
-              style={{
-                fontSize: typography.webScale.pageTitle,
-                fontWeight: 'bold',
-                margin: 0,
-                color: palette.text.primary,
-              }}
-            >
-              Personal Expenses & Budgets
-            </h1>
-            <p
-              style={{
-                fontSize: typography.webScale.body,
-                color: palette.text.secondary,
-                maxWidth: '520px',
-                lineHeight: typography.lineHeight.relaxed,
-                margin: 0,
-              }}
-            >
-              Track personal expenses, income, and refunds with exact minor-unit arithmetic,
-              multi-currency isolation, category summaries, and monthly budgets.
-            </p>
-            <p
-              style={{
-                fontSize: typography.webScale.supporting,
-                color: palette.text.secondary,
-                margin: 0,
-              }}
-            >
-              This module is optional and kept separate from your default workspace home.
-            </p>
-
-            {feedback && <Feedback severity={feedback.severity} message={feedback.message} />}
-
-            <div style={{ marginTop: spacing.md }}>
-              <Button variant="primary" onClick={handleEnableModule} disabled={isLoading}>
-                {isLoading ? 'Enabling...' : 'Enable Expenses & Budgets for this Workspace'}
-              </Button>
-            </div>
-          </div>
-        </Card>
-      </main>
-    );
-  }
 
   return (
     <main
@@ -625,11 +556,11 @@ export default function ExpensesPage() {
             </button>
           </div>
 
-          <Button variant="primary" onClick={() => setIsCaptureOpen(true)}>
+          <Button themeMode={themeMode} variant="primary" onClick={() => setIsCaptureOpen(true)}>
             <Icon name="plus" /> Record Transaction
           </Button>
 
-          <Button variant="secondary" onClick={() => handleExportCsv()}>
+          <Button themeMode={themeMode} variant="secondary" onClick={() => handleExportCsv()}>
             <Icon name="download" /> Export CSV
           </Button>
         </div>
@@ -743,8 +674,9 @@ export default function ExpensesPage() {
 
           {/* Transactions List */}
           {filteredTransactions.length === 0 ? (
-            <Card>
+            <Card themeMode={themeMode}>
               <EmptyState
+                themeMode={themeMode}
                 title="No transactions found"
                 description={`No transactions recorded in ${MONTH_NAMES[currentMonth - 1]} ${currentYear} matching your filters.`}
                 actionLabel="Record Transaction"
@@ -900,7 +832,12 @@ export default function ExpensesPage() {
 
           {hasMore && (
             <div style={{ textAlign: 'center', marginTop: spacing.md }}>
-              <Button variant="secondary" onClick={handleLoadMore} disabled={isLoadingMore}>
+              <Button
+                themeMode={themeMode}
+                variant="secondary"
+                onClick={handleLoadMore}
+                disabled={isLoadingMore}
+              >
                 {isLoadingMore ? 'Loading More...' : 'Load More Transactions'}
               </Button>
             </div>
@@ -918,10 +855,18 @@ export default function ExpensesPage() {
               flexWrap: 'wrap',
             }}
           >
-            <Button variant="secondary" onClick={() => handleExportCsv('filtered')}>
+            <Button
+              themeMode={themeMode}
+              variant="secondary"
+              onClick={() => handleExportCsv('filtered')}
+            >
               <Icon name="download" /> Export CSV ({MONTH_NAMES[currentMonth - 1]} {currentYear})
             </Button>
-            <Button variant="secondary" onClick={() => handleExportCsv('all')}>
+            <Button
+              themeMode={themeMode}
+              variant="secondary"
+              onClick={() => handleExportCsv('all')}
+            >
               <Icon name="download" /> Export All Records
             </Button>
           </div>
@@ -957,10 +902,10 @@ export default function ExpensesPage() {
         onSubmit={handleCreateOrUpdateExpense}
         categories={categories}
         availableReceipts={availableReceipts}
-        receiptsEnabled={!isCorePreview}
+        receiptsEnabled={capabilities.files}
         receiptsUnavailableMessage={
-          isCorePreview
-            ? 'Receipt uploads are off in this free testing preview. Record the expense without a new receipt; existing receipt links stay preserved.'
+          !capabilities.files
+            ? 'Receipts aren’t connected on this server yet. Everything else can still be saved.'
             : 'No verified receipt files are available to attach yet. You can still save the transaction.'
         }
         availableOriginalExpenses={eligibleOriginalExpenses}

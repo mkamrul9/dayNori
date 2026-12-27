@@ -1,19 +1,7 @@
+import { toast } from '@daynori/domain';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  Share,
-  StyleSheet,
-  Text,
-  View
-} from 'react-native';
-import {
-  colors,
-  radii,
-  spacing,
-  touchTargets,
-  type ThemeMode
-} from '@daynori/design-tokens';
+import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { colors, radii, spacing, touchTargets, type ThemeMode } from '@daynori/design-tokens';
 import {
   Icon,
   MobileButton,
@@ -23,17 +11,17 @@ import {
   MobileExpenseCaptureSheet,
   MobileExpenseReportView,
   MobileModalSheet,
-  MobileTextField
+  MobileTextField,
 } from '@daynori/ui-mobile';
 import type {
   ExpenseCategory,
   ExpenseItem,
   ExpenseBudget,
-  CurrencyMonthlySummary
+  CurrencyMonthlySummary,
 } from '@daynori/contracts';
 import type { DaynoriApiClient } from '@daynori/api-client';
 import { defaultSecureStorage } from '../auth/secureStorage.js';
-import { isCorePreview } from '../config/runtime.js';
+import { useServiceCapabilities } from '../config/capabilities.js';
 
 export interface ExpensesViewProps {
   themeMode: ThemeMode;
@@ -70,6 +58,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
   const palette = colors[themeMode];
 
   const now = useMemo(() => new Date(), []);
+  const capabilities = useServiceCapabilities(apiClient);
   const [currentYear, setCurrentYear] = useState<number>(now.getFullYear());
   const [currentMonth, setCurrentMonth] = useState<number>(now.getMonth() + 1);
 
@@ -181,7 +170,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
       }
 
       // 6. Candidate receipt files (server still enforces verified same-workspace ownership)
-      if (!isCorePreview) {
+      if (capabilities.files) {
         try {
           const itemsRes = await apiClient.listItems(workspaceId, { kind: 'file' });
           if (itemsRes && Array.isArray(itemsRes.data)) {
@@ -281,6 +270,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
       }
       setIsBudgetSheetOpen(false);
       setEditingBudget(null);
+      toast('Budget saved');
       await loadData();
     } catch (err: unknown) {
       setFeedback({
@@ -294,6 +284,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
     if (!workspaceId || !apiClient) return;
     try {
       await apiClient.deleteExpenseBudget(workspaceId, budgetId);
+      toast('Budget removed');
       await loadData();
     } catch (err: unknown) {
       setFeedback({
@@ -374,6 +365,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
         }
       }
       setIsCaptureOpen(false);
+      toast('Saved to your expenses');
       await loadData();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -401,6 +393,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
     if (!workspaceId || !apiClient) return;
     try {
       await apiClient.trashExpense(workspaceId, id);
+      toast('Removed from your expenses');
       await loadData();
     } catch (err: unknown) {
       setFeedback({
@@ -777,7 +770,13 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                   disabled={isLoadingMore}
                   accessibilityLabel="Load more transactions"
                 >
-                  {isLoadingMore ? (<Icon name='Loading More...' />) : (<><Icon name='arrow-down' /> {'Load More Transactions'}</>)}
+                  {isLoadingMore ? (
+                    <Icon name="Loading More..." />
+                  ) : (
+                    <>
+                      <Icon name="arrow-down" /> {'Load More Transactions'}
+                    </>
+                  )}
                 </MobileButton>
               </View>
             )}
@@ -885,10 +884,10 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
         onSubmit={handleCreateOrUpdateExpense}
         categories={categories}
         availableReceipts={availableReceipts}
-        receiptsEnabled={!isCorePreview}
+        receiptsEnabled={capabilities.files}
         receiptsUnavailableMessage={
-          isCorePreview
-            ? 'Receipt uploads are off in this free testing preview. Save without a new receipt; existing links stay preserved.'
+          !capabilities.files
+            ? 'Receipts aren’t connected on this server yet. Everything else can still be saved.'
             : 'No receipt files are available to attach yet. You can still save the transaction.'
         }
         availableOriginalExpenses={eligibleOriginalExpenses}

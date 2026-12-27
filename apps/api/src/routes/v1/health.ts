@@ -3,6 +3,8 @@ import type { Pool } from 'pg';
 import {
   HealthCheckResponseSchema,
   ReadinessCheckResponseSchema,
+  ServiceCapabilitiesResponseSchema,
+  type ServiceCapabilities,
   type HealthCheckResponse,
   type ReadinessCheckResponse,
 } from '@daynori/contracts';
@@ -11,8 +13,19 @@ import { validateResponse } from '../../plugins/errorHandler.js';
 export function registerHealthRoutes(
   app: FastifyInstance,
   runtimePool: Pool,
-  isAuthConfigured: boolean
+  isAuthConfigured: boolean,
+  capabilities: () => ServiceCapabilities
 ): void {
+  // Public so the apps can hide what is not connected before anyone signs in.
+  app.get('/v1/public/capabilities', async (request, reply) =>
+    reply.status(200).send(
+      validateResponse(ServiceCapabilitiesResponseSchema, {
+        data: capabilities(),
+        meta: { requestId: request.id, serverTime: new Date().toISOString() },
+      })
+    )
+  );
+
   app.get('/v1/health', async (request, reply): Promise<HealthCheckResponse> => {
     const payload: HealthCheckResponse = {
       data: {

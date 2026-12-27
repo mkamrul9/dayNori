@@ -15,20 +15,13 @@ describe('Phase 70 — mobile/PWA layout and Settings groups', () => {
   it('defines six stable Settings subpage routes', () => {
     expect(SETTINGS_GROUPS).toHaveLength(6);
     const ids = SETTINGS_GROUPS.map((g) => g.id);
-    expect(ids).toEqual([
-      'account',
-      'appearance',
-      'notifications',
-      'workspace',
-      'privacy',
-      'help',
-    ]);
+    expect(ids).toEqual(['account', 'appearance', 'notifications', 'workspace', 'privacy', 'help']);
     for (const group of SETTINGS_GROUPS) {
       expect(group.href).toBe(`/settings/${group.id}`);
       expect(group.title.length).toBeGreaterThan(3);
-      expect(fs.existsSync(path.join(repoRoot, 'apps/web/src/app/settings', group.id, 'page.tsx'))).toBe(
-        true
-      );
+      expect(
+        fs.existsSync(path.join(repoRoot, 'apps/web/src/app/settings', group.id, 'page.tsx'))
+      ).toBe(true);
     }
   });
 
@@ -50,7 +43,7 @@ describe('Phase 70 — mobile/PWA layout and Settings groups', () => {
     );
     expect(header).not.toMatch(/overflowX:\s*['"]auto['"]/);
     expect(header).toContain('global-create-btn');
-    expect(header).toContain('global-settings-btn');
+    expect(header).toContain('global-search-btn');
     expect(header).toContain('Create');
   });
 

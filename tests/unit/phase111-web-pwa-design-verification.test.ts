@@ -61,17 +61,13 @@ describe('Phase 111: Web/PWA Design Verification and Hierarchy Inspection', () =
   });
 
   describe('3. Code Inspection of the 5 Refined UI Areas', () => {
-    it('verifies Today view streamlines header actions and hides duplicate create button on mobile', () => {
+    it('verifies Today view leads with one capture box instead of duplicate create buttons', () => {
       const todayFile = path.join(repoRoot, 'apps/web/src/components/TodayView.tsx');
       const content = fs.readFileSync(todayFile, 'utf8');
 
-      // #today-create-btn is secondary and desktop-only to avoid mobile action duplication with AppHeader
-      expect(content).toContain('id="today-create-btn"');
-      expect(content).toContain('className="desktop-only"');
-
-      // #customize-today-btn is primary on Today view
+      expect(content).toContain('<NoriComposer');
+      expect(content).not.toContain('id="today-create-btn"');
       expect(content).toContain('id="customize-today-btn"');
-      expect(content).toMatch(/id="customize-today-btn"[\s\S]*?variant="primary"/);
     });
 
     it('verifies Mobile Menu Drawer in AppModals includes mobile theme toggle with touch target', () => {
@@ -80,36 +76,30 @@ describe('Phase 111: Web/PWA Design Verification and Hierarchy Inspection', () =
 
       expect(content).toContain('id="mobile-menu-theme-toggle"');
       expect(content).toContain('toggleTheme');
-      expect(content).toContain('Switch to Dark Theme');
-      expect(content).toContain('Switch to Light Theme');
+      expect(content).toMatch(/id="mobile-menu-theme-toggle"[\s\S]{0,300}theme/i);
     });
 
-    it('verifies Create Dialog eliminates bulky feedback box and adds crisp dark borders on chips', () => {
+    it('verifies Create Dialog offers one tile for each thing to add', () => {
       const modalsFile = path.join(repoRoot, 'apps/web/src/components/AppModals.tsx');
       const content = fs.readFileSync(modalsFile, 'utf8');
 
       // The bulky 80px Feedback box ("Choose an item below to open its editor...") was removed
       expect(content).not.toContain('Choose an item below to open its editor');
 
-      // Icon badges have dark mode boundary borders
-      expect(content).toMatch(/themeMode === 'dark'[\s\S]*?1px solid \$\{palette\.border\.subtle\}/);
-
-      // All 5 core creation tour targets exist
-      expect(content).toContain('id="create.type.task"');
-      expect(content).toContain('id="create.type.routine"');
-      expect(content).toContain('id="create.type.note"');
-      expect(content).toContain('id="create.type.journal"');
-      expect(content).toContain('id="create.type.file"');
+      // Every choice is one tile, and all core creation tour targets still exist
+      expect(content).toContain('id={`create.type.${choice.kind}`}');
+      for (const kind of ['task', 'routine', 'note', 'journal', 'file', 'expense', 'folder'])
+        expect(content).toContain(`kind: '${kind}'`);
     });
 
-    it('verifies Settings Hub adds focus-visible ring styles and dark icon badge borders', () => {
-      const settingsFile = path.join(repoRoot, 'apps/web/src/app/settings/page.tsx');
-      const content = fs.readFileSync(settingsFile, 'utf8');
+    it('verifies Settings rows keep the shared focus ring and themed icon badges', () => {
+      const read = (file: string) =>
+        fs.readFileSync(path.join(repoRoot, 'apps/web/src/app', file), 'utf8');
 
-      expect(content).toContain('palette.border.focus');
-      expect(content).toContain('outlineOffset');
-      expect(content).toContain("themeMode === 'dark'");
-      expect(content).toContain('palette.border.subtle');
+      // Settings is drawn by classes since Phase 133, so one global rule owns the ring.
+      expect(read('globals.css')).toMatch(/:focus-visible \{\s+outline: [^;]+;/);
+      expect(read('polish.css')).not.toMatch(/\.dn-row[^{]*\{[^}]*outline: (none|0)/);
+      expect(read('settings/page.tsx')).toContain('dn-tone-chip');
     });
 
     it('verifies Ask Nori assistant panel truthfully collapses auxiliary disabled boxes when gated', () => {
@@ -129,8 +119,9 @@ describe('Phase 111: Web/PWA Design Verification and Hierarchy Inspection', () =
       const shellFile = path.join(repoRoot, 'apps/web/src/components/ShellContext.tsx');
       const content = fs.readFileSync(shellFile, 'utf8');
 
-      expect(content).toContain("window.localStorage.getItem('daynori_theme')");
-      expect(content).toContain("window.localStorage.setItem('daynori_theme', themePreference)");
+      expect(content).toContain('readThemePreference()');
+      expect(content).toContain('writeThemePreference(preference)');
+      expect(content).toContain('rememberThemeMode(themeMode)');
       expect(content).toContain('__daynoriShell');
     });
   });

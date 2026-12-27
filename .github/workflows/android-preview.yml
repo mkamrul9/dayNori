@@ -23,7 +23,6 @@ jobs:
       EXPO_PUBLIC_DAYNORI_API_URL: ${{ vars.DAYNORI_PREVIEW_API_URL }}
       EXPO_PUBLIC_SUPABASE_URL: ${{ vars.DAYNORI_PREVIEW_SUPABASE_URL }}
       EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.DAYNORI_PREVIEW_SUPABASE_ANON_KEY }}
-      EXPO_PUBLIC_DAYNORI_CORE_PREVIEW: 'true'
       # Explicit test-only signing; this workflow cannot publish a Play release.
       DAYNORI_ALLOW_DEBUG_RELEASE_SIGNING: 'true'
       CI: 'true'

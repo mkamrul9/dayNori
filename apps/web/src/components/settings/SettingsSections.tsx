@@ -2,15 +2,10 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { OfflineAccess } from '../OfflineAccess';
+import { UNSET_TIME_ZONE } from '@daynori/domain';
 import { colors, radii, spacing, touchTargets, typography } from '@daynori/design-tokens';
-import {
-  Button,
-  Card,
-  Feedback,
-  AccountDeletionDialog,
-  Icon,
-} from '@daynori/ui-web';
-import { corePreviewNotice, isCorePreview } from '../../config/preview';
+import { Button, Card, Feedback, AccountDeletionDialog, Icon } from '@daynori/ui-web';
 import { ReminderAgendaView } from '../ReminderAgendaView';
 import { createWebApiClient } from '../../data/webApiClient';
 import { useShell } from '../ShellContext';
@@ -20,12 +15,17 @@ import { useSettingsPreferences } from './useSettingsPreferences';
 
 type Prefs = ReturnType<typeof useSettingsPreferences>;
 
+/** Every zone the browser knows, always including the saved one so the list never hides it. */
+function timeZoneChoices(saved: string): string[] {
+  const zones = new Set(Intl.supportedValuesOf('timeZone'));
+  if (saved !== UNSET_TIME_ZONE && saved !== 'Etc/UTC') zones.add(saved);
+  return [...zones].filter((zone) => zone !== UNSET_TIME_ZONE && zone !== 'Etc/UTC').sort();
+}
+
 function PrefFeedback({ prefs }: { prefs: Prefs }) {
   const { themeMode } = useShell();
   if (prefs.isLoading) {
-    return (
-      <Feedback severity="info" message="Loading preferences…" themeMode={themeMode} />
-    );
+    return <Feedback severity="info" message="Loading your settings…" themeMode={themeMode} />;
   }
   if (prefs.loadError) {
     return (
@@ -81,8 +81,7 @@ export function AppearanceSettingsSection() {
           Color Theme
         </h2>
         <p style={{ margin: '0 0 16px 0', fontSize: '13px', color: palette.text.secondary }}>
-          Select warm paper light mode or deep ink dark mode. Both meet WCAG 2.2 contrast
-          standards.
+          Select warm paper light mode or deep ink dark mode. Both meet WCAG 2.2 contrast standards.
         </p>
         <div
           role="radiogroup"
@@ -118,10 +117,10 @@ export function AppearanceSettingsSection() {
             color: palette.text.primary,
           }}
         >
-          Text Scaling &amp; Reflow
+          Text size
         </h2>
         <p style={{ margin: '0 0 16px 0', fontSize: '13px', color: palette.text.secondary }}>
-          Adjust base font scaling up to 200% without disabling browser zoom.
+          Make everything easier to read. Browser zoom still works too.
         </p>
         <div
           role="group"
@@ -199,7 +198,12 @@ export function AppearanceSettingsSection() {
           Language &amp; Bangla (বাংলা) Readability
         </h2>
         <div
-          style={{ display: 'flex', gap: `${spacing.sm}px`, marginBottom: `${spacing.base}px`, flexWrap: 'wrap' }}
+          style={{
+            display: 'flex',
+            gap: `${spacing.sm}px`,
+            marginBottom: `${spacing.base}px`,
+            flexWrap: 'wrap',
+          }}
         >
           <Button
             variant={language === 'en' ? 'primary' : 'secondary'}
@@ -243,11 +247,11 @@ export function AppearanceSettingsSection() {
             color: palette.text.primary,
           }}
         >
-          Character Key Shortcuts (WCAG 2.1.4)
+          Keyboard shortcuts
         </h2>
         <p style={{ margin: '0 0 12px 0', fontSize: '13px', color: palette.text.secondary }}>
-          Single-character navigation keys can be disabled for speech-to-text or single-switch
-          assistive technology.
+          Press one key to search, add or move around. Turn this off if you use voice typing or a
+          switch.
         </p>
         <div style={{ display: 'flex', gap: `${spacing.sm}px`, flexWrap: 'wrap' }}>
           <Button
@@ -257,7 +261,7 @@ export function AppearanceSettingsSection() {
             onClick={() => setShortcutsEnabled(true)}
             id="shortcuts-enable-btn"
           >
-            Shortcuts Enabled
+            On
           </Button>
           <Button
             variant={!shortcutsEnabled ? 'primary' : 'secondary'}
@@ -266,7 +270,7 @@ export function AppearanceSettingsSection() {
             onClick={() => setShortcutsEnabled(false)}
             id="shortcuts-disable-btn"
           >
-            Shortcuts Disabled
+            Off
           </Button>
         </div>
       </Card>
@@ -292,12 +296,12 @@ export function AccountSettingsSection() {
             color: palette.text.primary,
           }}
         >
-          Personal Workspace &amp; Account
+          Your account
         </h2>
         {!prefs.isAuthenticated ? (
           <div>
             <p style={{ margin: '0 0 12px 0', fontSize: '14px', color: palette.text.secondary }}>
-              Sign in to activate your dedicated personal workspace and sync preferences.
+              Sign in to open your space on any device.
             </p>
             <Button
               variant="primary"
@@ -306,7 +310,7 @@ export function AccountSettingsSection() {
               onClick={() => prefs.openAuthModal()}
               id="settings-sign-in-btn"
             >
-              Sign In to Access Workspace
+              Sign in
             </Button>
           </div>
         ) : (
@@ -325,8 +329,15 @@ export function AccountSettingsSection() {
               <div className="daynori-break" style={{ fontSize: '14px', fontWeight: 600 }}>
                 {prefs.user?.email ?? prefs.user?.id}
               </div>
-              <div style={{ fontSize: '12px', fontWeight: 700, color: palette.text.secondary, marginTop: 8 }}>
-                Active Personal Workspace
+              <div
+                style={{
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  color: palette.text.secondary,
+                  marginTop: 8,
+                }}
+              >
+                Your space
               </div>
               <div
                 id="active-workspace-id"
@@ -375,11 +386,10 @@ export function AccountSettingsSection() {
               color: palette.status.danger,
             }}
           >
-            Account Deletion &amp; Data Erasure
+            Delete account
           </h2>
           <p style={{ margin: '0 0 16px 0', fontSize: '13px', color: palette.text.secondary }}>
-            Permanently delete your Daynori account and associated personal data. Requires password
-            verification and explicit confirmation.
+            This removes your account and everything in it for good. We ask for your password first.
           </p>
           <Button
             variant="danger"
@@ -424,17 +434,13 @@ export function NotificationsSettingsSection() {
   return (
     <>
       <PrefFeedback prefs={prefs} />
-      {isCorePreview ? (
-        <Feedback severity="info" message={corePreviewNotice} themeMode={themeMode} />
-      ) : (
-        <ReminderAgendaView
-          workspaceId={prefs.workspaceId}
-          isAuthenticated={prefs.isAuthenticated}
-          userId={prefs.user?.id}
-          apiClient={createWebApiClient({ csrfToken })}
-          themeMode={themeMode}
-        />
-      )}
+      <ReminderAgendaView
+        workspaceId={prefs.workspaceId}
+        isAuthenticated={prefs.isAuthenticated}
+        userId={prefs.user?.id}
+        apiClient={createWebApiClient({ csrfToken })}
+        themeMode={themeMode}
+      />
 
       <Card themeMode={themeMode}>
         <h2
@@ -447,8 +453,7 @@ export function NotificationsSettingsSection() {
           Quiet hours
         </h2>
         <p style={{ margin: '0 0 16px 0', fontSize: '13px', color: palette.text.secondary }}>
-          When enabled, reminder delivery defers into the quiet window end. Push delivery phases
-          own platform notification channels.
+          Reminders wait until your quiet time is over.
         </p>
         {!prefs.isAuthenticated ? (
           <Button
@@ -472,15 +477,18 @@ export function NotificationsSettingsSection() {
                 }
                 style={{ width: 18, height: 18 }}
               />
-              <span style={{ fontSize: 14, fontWeight: 500 }}>Enable quiet hours</span>
+              <span style={{ fontSize: 14, fontWeight: 500 }}>Turn on quiet hours</span>
             </label>
             <div
               className="daynori-responsive-grid"
               style={{ opacity: prefs.formQuietHours.enabled ? 1 : 0.55 }}
             >
               <div>
-                <label htmlFor="quiet-hours-start" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
-                  Start (HH:MM)
+                <label
+                  htmlFor="quiet-hours-start"
+                  style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}
+                >
+                  From
                 </label>
                 <input
                   id="quiet-hours-start"
@@ -502,8 +510,11 @@ export function NotificationsSettingsSection() {
                 />
               </div>
               <div>
-                <label htmlFor="quiet-hours-end" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
-                  End (HH:MM)
+                <label
+                  htmlFor="quiet-hours-end"
+                  style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}
+                >
+                  Until
                 </label>
                 <input
                   id="quiet-hours-end"
@@ -572,7 +583,7 @@ export function WorkspaceSettingsSection() {
             color: palette.text.primary,
           }}
         >
-          Workspace defaults
+          Dates and lists
         </h2>
         {!prefs.isAuthenticated ? (
           <Button
@@ -582,7 +593,7 @@ export function WorkspaceSettingsSection() {
             onClick={() => prefs.openAuthModal()}
             id="workspace-sign-in-btn"
           >
-            Sign In to Access Workspace
+            Sign in
           </Button>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: `${spacing.base}px` }}>
@@ -592,7 +603,7 @@ export function WorkspaceSettingsSection() {
                   htmlFor="time-zone-select"
                   style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}
                 >
-                  IANA Time Zone
+                  Time zone
                 </label>
                 <select
                   id="time-zone-select"
@@ -608,16 +619,13 @@ export function WorkspaceSettingsSection() {
                     minHeight: touchTargets.webMin,
                   }}
                 >
-                  <option value="UTC">UTC</option>
-                  <option value="America/New_York">America/New_York</option>
-                  <option value="America/Chicago">America/Chicago</option>
-                  <option value="America/Denver">America/Denver</option>
-                  <option value="America/Los_Angeles">America/Los_Angeles</option>
-                  <option value="Europe/London">Europe/London</option>
-                  <option value="Europe/Paris">Europe/Paris</option>
-                  <option value="Asia/Dhaka">Asia/Dhaka</option>
-                  <option value="Asia/Tokyo">Asia/Tokyo</option>
-                  <option value="Australia/Sydney">Australia/Sydney</option>
+                  <option value={UNSET_TIME_ZONE}>Same as my device</option>
+                  <option value="Etc/UTC">UTC</option>
+                  {timeZoneChoices(prefs.formTimeZone).map((zone) => (
+                    <option key={zone} value={zone}>
+                      {zone.replaceAll('_', ' ')}
+                    </option>
+                  ))}
                 </select>
               </div>
               <div>
@@ -625,7 +633,7 @@ export function WorkspaceSettingsSection() {
                   htmlFor="locale-select"
                   style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}
                 >
-                  Preferred Locale
+                  Language and region
                 </label>
                 <select
                   id="locale-select"
@@ -654,12 +662,14 @@ export function WorkspaceSettingsSection() {
             </div>
 
             <div>
-              <label
-                style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}
-              >
-                Week Starts On
+              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
+                Week starts on
               </label>
-              <div role="radiogroup" aria-label="Week start day" style={{ display: 'flex', gap: spacing.xs, flexWrap: 'wrap' }}>
+              <div
+                role="radiogroup"
+                aria-label="Week start day"
+                style={{ display: 'flex', gap: spacing.xs, flexWrap: 'wrap' }}
+              >
                 {(['monday', 'sunday', 'saturday'] as const).map((day) => {
                   const isSelected = prefs.formWeekStart === day;
                   return (
@@ -698,9 +708,7 @@ export function WorkspaceSettingsSection() {
                 onChange={(e) => prefs.setFormCompactMode(e.target.checked)}
                 style={{ width: 18, height: 18 }}
               />
-              <span style={{ fontSize: 14, fontWeight: 500 }}>
-                Enable Compact Mode (denser list items)
-              </span>
+              <span style={{ fontSize: 14, fontWeight: 500 }}>Tighter lists</span>
             </label>
 
             <label style={{ display: 'flex', alignItems: 'center', gap: spacing.sm }}>
@@ -711,9 +719,7 @@ export function WorkspaceSettingsSection() {
                 onChange={(e) => prefs.setFormExpensesEnabled(e.target.checked)}
                 style={{ width: 18, height: 18 }}
               />
-              <span style={{ fontSize: 14, fontWeight: 500 }}>
-                Enable Expenses &amp; Budgets Module (opt-in)
-              </span>
+              <span style={{ fontSize: 14, fontWeight: 500 }}>Show Expenses</span>
             </label>
 
             <div style={{ display: 'flex', gap: spacing.sm, flexWrap: 'wrap' }}>
@@ -725,7 +731,7 @@ export function WorkspaceSettingsSection() {
                 disabled={prefs.isSaving}
                 id="save-preferences-btn"
               >
-                {prefs.isSaving ? 'Saving Preferences...' : 'Save Preferences'}
+                {prefs.isSaving ? 'Saving…' : 'Save'}
               </Button>
               <Button
                 variant="secondary"
@@ -735,7 +741,7 @@ export function WorkspaceSettingsSection() {
                 disabled={prefs.isSaving}
                 id="reload-preferences-btn"
               >
-                Reload from Server
+                Undo my edits
               </Button>
             </div>
           </div>
@@ -750,11 +756,10 @@ export function WorkspaceSettingsSection() {
             color: palette.text.primary,
           }}
         >
-          Visible features
+          Choose your features
         </h2>
         <p style={{ margin: '0 0 16px 0', fontSize: '13px', color: palette.text.secondary }}>
-          Pin, hide, and restore modules from All features. Hiding never deletes content or cancels
-          reminders.
+          Pin what you use most and hide the rest. Hiding never deletes anything.
         </p>
         <Link href="/features" style={{ textDecoration: 'none' }}>
           <Button variant="primary" size="compact" themeMode={themeMode} id="open-all-features-btn">
@@ -763,7 +768,7 @@ export function WorkspaceSettingsSection() {
         </Link>
       </Card>
 
-      {prefs.isAuthenticated ? (
+      {prefs.isAuthenticated && isOperator ? (
         <Card themeMode={themeMode} id="optional-modules-status">
           <h2
             style={{
@@ -774,20 +779,14 @@ export function WorkspaceSettingsSection() {
           >
             Optional modules
           </h2>
-          <p className="daynori-break" style={{ margin: 0, color: palette.text.secondary, fontSize: 14 }}>
-            Vault, Drive, rooms/chat, live AI, and billing stay behind separate release gates.
-            {isOperator ? (
-              <>
-                {' '}
-                Open{' '}
-                <Link href="/developer" style={{ color: palette.action.primary }}>
-                  Developer tools
-                </Link>{' '}
-                if you are an authorized operator.
-              </>
-            ) : (
-              ' Provisional harnesses are not ordinary Settings.'
-            )}
+          <p
+            className="daynori-break"
+            style={{ margin: 0, color: palette.text.secondary, fontSize: 14 }}
+          >
+            <Link href="/developer" style={{ color: palette.action.primary }}>
+              Developer tools
+            </Link>{' '}
+            for features that are not released.
           </p>
         </Card>
       ) : null}
@@ -811,11 +810,10 @@ export function PrivacySettingsSection() {
             color: palette.text.primary,
           }}
         >
-          Journal preview privacy
+          Journal previews
         </h2>
         <p style={{ margin: '0 0 16px 0', fontSize: '13px', color: palette.text.secondary }}>
-          Suppress body snippets in Journal lists and search. The Journal page toggle stays in sync
-          with the same preference.
+          Hide what you wrote in lists and search, so nobody reads it over your shoulder.
         </p>
         {!prefs.isAuthenticated ? (
           <Button
@@ -875,7 +873,7 @@ export function PrivacySettingsSection() {
             color: palette.text.primary,
           }}
         >
-          Sync &amp; Offline Recovery
+          Sync and offline
         </h2>
         <div style={{ display: 'flex', gap: spacing.sm, flexWrap: 'wrap' }}>
           <Button
@@ -885,7 +883,7 @@ export function PrivacySettingsSection() {
             onClick={() => openModal('sync-diagnostics')}
             id="open-sync-diagnostics-btn"
           >
-            <Icon name="refresh" /> View Sync Diagnostics
+            <Icon name="refresh" /> Check sync
           </Button>
           <Button
             variant="secondary"
@@ -894,9 +892,10 @@ export function PrivacySettingsSection() {
             onClick={() => openModal('recovery-export')}
             id="open-recovery-export-btn"
           >
-            <Icon name="save" /> Export Recovery Drafts
+            <Icon name="save" /> Save unsynced changes
           </Button>
         </div>
+        <OfflineAccess />
       </Card>
 
       <Card themeMode={themeMode} id="workspace-portability">
@@ -907,7 +906,7 @@ export function PrivacySettingsSection() {
             color: palette.text.primary,
           }}
         >
-          Workspace Portability
+          Your data
         </h2>
         <Button
           variant="primary"
@@ -916,7 +915,7 @@ export function PrivacySettingsSection() {
           onClick={() => openModal('workspace-portability')}
           id="open-workspace-portability-btn"
         >
-          <Icon name="archive" /> Export / Import Workspace
+          <Icon name="archive" /> Export or import
         </Button>
       </Card>
 
@@ -928,32 +927,11 @@ export function PrivacySettingsSection() {
             color: palette.text.primary,
           }}
         >
-          Vault
-        </h2>
-        <p style={{ margin: '0 0 12px 0', fontSize: '13px', color: palette.text.secondary }}>
-          Production vault unlock remains gated. Account password recovery cannot open vault
-          ciphertext.
-        </p>
-        <Link href="/vault" style={{ textDecoration: 'none' }}>
-          <Button variant="secondary" size="compact" themeMode={themeMode}>
-            Vault status
-          </Button>
-        </Link>
-      </Card>
-
-      <Card themeMode={themeMode}>
-        <h2
-          style={{
-            margin: '0 0 4px 0',
-            fontSize: `${typography.webScale.sectionHeading}px`,
-            color: palette.text.primary,
-          }}
-        >
-          Storage &amp; Security Notice
+          Where your things are kept
         </h2>
         <Feedback
           severity="info"
-          message="Daynori is offline-first. Private reflections, tasks, and notes reside locally with authorized sync."
+          message="Your tasks, notes and journal are kept on this device and synced to your account."
           themeMode={themeMode}
         />
       </Card>
@@ -975,11 +953,13 @@ export function HelpSettingsSection() {
             color: palette.text.primary,
           }}
         >
-          Beginner guide
+          Quick guide
         </h2>
-        <p className="daynori-break" style={{ margin: '0 0 16px 0', fontSize: '13px', color: palette.text.secondary }}>
-          Replay the short tour of Today, Plan, Library, and Journal. Replay does not reset
-          preferences or create duplicate samples.
+        <p
+          className="daynori-break"
+          style={{ margin: '0 0 16px 0', fontSize: '13px', color: palette.text.secondary }}
+        >
+          A one-minute look around with Nori. Nothing you saved changes.
         </p>
         <Button
           variant="secondary"
@@ -1009,7 +989,12 @@ export function HelpSettingsSection() {
             </Button>
           </Link>
           <Link href="/support" style={{ textDecoration: 'none' }}>
-            <Button variant="secondary" size="compact" themeMode={themeMode} id="settings-open-support">
+            <Button
+              variant="secondary"
+              size="compact"
+              themeMode={themeMode}
+              id="settings-open-support"
+            >
               Feedback and contact
             </Button>
           </Link>

@@ -1,0 +1,28 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- The person grants this in Android settings and can take it back. See ADR 0132. -->
+  <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+  <queries>
+    <intent>
+      <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+    </intent>
+  </queries>
+  <application>
+    <activity
+      android:name=".NoriLaunchActivity"
+      android:excludeFromRecents="true"
+      android:exported="false"
+      android:taskAffinity=""
+      android:theme="@android:style/Theme.NoDisplay" />
+    <receiver
+      android:name=".NoriWidgetProvider"
+      android:exported="false"
+      android:label="@string/daynori_widget_name">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/daynori_nori_widget" />
+    </receiver>
+  </application>
+</manifest>

@@ -17,6 +17,7 @@ export default defineConfig({
       '@daynori/ui-mobile': path.resolve(__dirname, 'packages/ui-mobile/src/index.ts'),
       '@daynori/test-utils': path.resolve(__dirname, 'packages/test-utils/src/index.ts'),
       'react-native': path.resolve(__dirname, 'packages/test-utils/src/mock-react-native.ts'),
+      expo: path.resolve(__dirname, 'packages/test-utils/src/mock-expo.ts'),
       'expo-status-bar': path.resolve(__dirname, 'packages/test-utils/src/mock-expo-status-bar.ts'),
       'expo-file-system': path.resolve(
         __dirname,

@@ -8,3 +8,8 @@ export * from './engine.js';
 export * from './recovery.js';
 export * from './roomRevocation.js';
 export * from './tourCleanup.js';
+export * from './smartCapture.js';
+export * from './captureAnswers.js';
+export * from './noriConversation.js';
+export * from './noriPresentation.js';
+export * from './itemTitle.js';

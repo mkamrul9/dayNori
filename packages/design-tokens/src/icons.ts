@@ -53,6 +53,9 @@ export const iconPaths = {
   lock: ['M6 10h12a2 2 0 0 1 2 2v8H4v-8a2 2 0 0 1 2-2ZM8 10V6a4 4 0 0 1 8 0v4M12 14v3'],
   shield: ['M12 2 3 6v6c0 5 4 8 9 10 5-2 9-5 9-10V6l-9-4ZM8 12l3 3 5-6'],
   bell: ['M6 9a6 6 0 0 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9ZM10 21h4'],
+  'eye-off': [
+    'M3 3l18 18M10 5.2A10 10 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3 3.6M6.5 6.8A16 16 0 0 0 2 12s4 7 10 7a9.6 9.6 0 0 0 4.4-1.1M9.9 9.9a3 3 0 0 0 4.2 4.2',
+  ],
   eye: ['M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z'],
   attachment: ['m9 15 7-7a3 3 0 0 1 4 4l-9 9a5 5 0 0 1-7-7L15 3'],
   link: [
@@ -103,9 +106,7 @@ export const iconPaths = {
   tools: [
     'm3 3 6 6m6 6 6 6M7 3 3 7m14 10 4 4M21 3l-4 4h-3V4l4-3a6 6 0 0 0-8 8L3 16a3 3 0 0 0 4 4l8-8a6 6 0 0 0 6-9Z',
   ],
-  nori: [
-    'M12 3 L18 9 L12 21 L6 9 Z M12 3 L16 3 L12 7 Z M6 9 L12 21 L4 15 Z M18 9 L12 21 L20 15 Z M9.5 10.5 A 1 1 0 1 0 9.5 10.51 M14.5 10.5 A 1 1 0 1 0 14.5 10.51',
-  ],
+  nori: ['M5 4v16M11 4a8 8 0 0 1 0 16V4Z'],
 } as const;
 
 export type IconName = keyof typeof iconPaths;
@@ -121,7 +122,7 @@ const legacyIcons: Readonly<Record<string, IconName>> = {
   '👤': 'user',
   '⚙': 'settings',
   '❓': 'help',
-  'ℹ': 'info',
+  ℹ: 'info',
   '✓': 'check',
   '✅': 'check-circle',
   '✕': 'x',

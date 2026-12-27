@@ -1,10 +1,17 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import type { AuthSession, NoriCompanionPreferences, SignInResponse, SignUpResponse } from '@daynori/contracts';
-import { createWebApiClient } from '../data/webApiClient';
+import type {
+  AuthSession,
+  NoriCompanionPreferences,
+  SignInResponse,
+  SignUpResponse,
+} from '@daynori/contracts';
+import { createWebApiClient, SESSION_ENDED_EVENT } from '../data/webApiClient';
 import { OfflineFileCache } from '../data/offlineFileCache.js';
 import { getTrustedDeviceConsent, IndexedDbLocalRepository } from '../data/indexedDbRepository';
+import { discardSessionWorkspace } from '../data/localWorkspace';
+import { toast } from '../feedback/toast';
 import { cleanupWebPushOnSignOutAsync } from '../notifications/webPushManager';
 
 export interface AuthUser {
@@ -50,6 +57,12 @@ export interface QuarantinedWebDraft {
   payload: Record<string, unknown>;
 }
 
+/** What someone was trying to do when they were asked to sign in. */
+export interface AuthRequest {
+  reason?: string;
+  tab?: 'signin' | 'signup';
+}
+
 export interface AuthContextType {
   user: AuthUser | null;
   isAuthenticated: boolean;
@@ -86,7 +99,14 @@ export interface AuthContextType {
     error?: string;
     updated?: UserPreferencesState;
   }>;
-  openAuthModal: (pendingDestination?: string) => void;
+  openAuthModal: (request?: string | AuthRequest) => void;
+  /** Why the dialog opened and which side of it to show. */
+  authRequest: AuthRequest | null;
+  /** The session could not be checked, so "signed out" is not known to be true. */
+  isSessionUnknown: boolean;
+  retrySession: () => Promise<void>;
+  /** Signed in, but the account's space could not be opened. */
+  isWorkspaceFailed: boolean;
   closeAuthModal: () => void;
   quarantineDraft: (draftType: string, payload: Record<string, unknown>) => void;
   restoreDraft: (draftId: string) => Record<string, unknown> | null;
@@ -165,11 +185,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [csrfToken, setCsrfToken] = useState<string | null>(null);
+  const [csrfToken, setCsrfTokenState] = useState<string | null>(null);
+  // Requests made in the same moment the token arrives must already use it.
+  const csrfTokenRef = useRef<string | null>(null);
+  const setCsrfToken = useCallback((token: string | null) => {
+    csrfTokenRef.current = token;
+    setCsrfTokenState(token);
+  }, []);
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [preferences, setPreferences] = useState<UserPreferencesState | null>(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
   const [pendingDestination, setPendingDestination] = useState<string | null>(null);
+  const [authRequest, setAuthRequest] = useState<AuthRequest | null>(null);
+  const [isSessionUnknown, setIsSessionUnknown] = useState(false);
+  const [isWorkspaceFailed, setIsWorkspaceFailed] = useState(false);
 
   // In-memory quarantined drafts (isolated per user ID)
   const [quarantinedDrafts, setQuarantinedDrafts] = useState<QuarantinedWebDraft[]>([]);
@@ -184,24 +213,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return activeAbortControllerRef.current.signal;
   }, []);
 
+  const openingWorkspace = useRef<Promise<string | null> | null>(null);
   const cancelInFlightRequests = useCallback(() => {
+    openingWorkspace.current = null;
     if (activeAbortControllerRef.current) {
       activeAbortControllerRef.current.abort('Session replaced or logged out');
       activeAbortControllerRef.current = new AbortController();
     }
   }, []);
 
-  const provisionPersonalWorkspace = useCallback(async (): Promise<string | null> => {
+  const openWorkspace = useCallback(async (): Promise<string | null> => {
+    // Signing out replaces this signal, so an answer for the last account is dropped.
+    const signal = getOrCreateAbortSignal();
+    setIsWorkspaceFailed(false);
     try {
       const res = await fetch('/api/workspaces/provision', {
         method: 'POST',
+        signal,
         headers: {
           'Content-Type': 'application/json',
-          ...(csrfToken ? { 'x-csrf-token': csrfToken } : {}),
+          ...(csrfTokenRef.current ? { 'x-csrf-token': csrfTokenRef.current } : {}),
         },
+        // The server keeps this only while the account has no time zone of its own.
+        body: JSON.stringify({
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || undefined,
+        }),
       });
       if (res.ok) {
         const payload = await res.json();
+        if (signal.aborted) return null;
         const wsId = payload.data?.workspace?.id || null;
         if (wsId) {
           setWorkspaceId(wsId);
@@ -214,10 +254,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return wsId;
       }
     } catch {
-      // Ignored: can be retried
+      // Reported below, where every way of failing ends up.
     }
+    if (!signal.aborted) setIsWorkspaceFailed(true);
     return null;
-  }, [csrfToken]);
+  }, [getOrCreateAbortSignal]);
+
+  // One request at a time: a slow refusal must not land on top of another's success.
+  const provisionPersonalWorkspace = useCallback((): Promise<string | null> => {
+    if (openingWorkspace.current) return openingWorkspace.current;
+    const run = openWorkspace().finally(() => {
+      if (openingWorkspace.current === run) openingWorkspace.current = null;
+    });
+    openingWorkspace.current = run;
+    return run;
+  }, [openWorkspace]);
 
   const loadPreferences = useCallback(async (): Promise<UserPreferencesState | null> => {
     try {
@@ -260,8 +311,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (updates.quietHours !== undefined) prefsPatch.quietHours = updates.quietHours;
         if (updates.featurePersonalization !== undefined)
           prefsPatch.featurePersonalization = updates.featurePersonalization;
-        if (updates.noriCompanion !== undefined)
-          prefsPatch.noriCompanion = updates.noriCompanion;
+        if (updates.noriCompanion !== undefined) prefsPatch.noriCompanion = updates.noriCompanion;
 
         const payload: Record<string, unknown> = {
           ...(updates.timeZone ? { timeZone: updates.timeZone } : {}),
@@ -335,6 +385,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Fetch current session from same-origin Route Handler
   const checkSession = useCallback(async () => {
+    let unknown = false;
     try {
       const res = await fetch('/api/auth/session', {
         method: 'GET',
@@ -344,6 +395,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (res.ok) {
         const session: AuthSession = await res.json();
+        if (session.csrfToken) {
+          setCsrfToken(session.csrfToken);
+        }
         if (session.authenticated && session.user) {
           setUser(session.user);
           setIsAuthenticated(true);
@@ -355,25 +409,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setWorkspaceId(null);
           setPreferences(null);
         }
-        if (session.csrfToken) {
-          setCsrfToken(session.csrfToken);
-        }
       } else if (res.status === 401 || res.status === 403) {
         setUser(null);
         setIsAuthenticated(false);
         setWorkspaceId(null);
         setPreferences(null);
+      } else {
+        unknown = true;
       }
       // Other HTTP errors (5xx / cold start): keep last-known session; cookies may still be valid
     } catch (err) {
       // Network / free-server wake failures must not erase a still-valid cookie session
       if ((err as Error)?.name !== 'AbortError') {
+        unknown = true;
         console.warn('[auth] session check deferred (network/temporary):', err);
       }
     } finally {
+      setIsSessionUnknown(unknown);
       setIsLoading(false);
     }
-  }, [getOrCreateAbortSignal, provisionPersonalWorkspace]);
+  }, [getOrCreateAbortSignal, provisionPersonalWorkspace, setCsrfToken]);
+
+  const retrySession = useCallback(async () => {
+    setIsLoading(true);
+    await checkSession();
+  }, [checkSession]);
 
   // Initial session check on mount and multi-tab synchronization listener
   useEffect(() => {
@@ -450,6 +510,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setCsrfToken(signInRes.csrfToken);
       }
       setIsAuthModalOpen(false);
+      setIsSessionUnknown(false);
+      toast(authRequest?.reason ? 'You’re signed in. Carry on.' : 'Welcome back');
       broadcastAuthEvent('LOGIN');
       provisionPersonalWorkspace();
 
@@ -555,12 +617,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     // Reset client state immediately
+    discardSessionWorkspace();
     setUser(null);
     setIsAuthenticated(false);
     setWorkspaceId(null);
     setPreferences(null);
     setQuarantinedDrafts([]);
     broadcastAuthEvent('LOGOUT');
+    toast('You’re signed out');
 
     try {
       await fetch('/api/auth/sign-out', {
@@ -595,10 +659,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const openAuthModal = (destination?: string) => {
-    if (destination) {
-      setPendingDestination(destination);
-    }
+  const openAuthModal = (request?: string | AuthRequest) => {
+    if (typeof request === 'string') setPendingDestination(request);
+    setAuthRequest(typeof request === 'object' ? request : null);
     setIsAuthModalOpen(true);
   };
 
@@ -672,6 +735,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  // Keep the page as it is: there may be unsaved writing on it. Signing in again picks it up.
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const onEnded = () =>
+      toast('You’ve been signed out. Sign in again to save.', {
+        tone: 'error',
+        action: {
+          label: 'Sign in',
+          run: () => {
+            setAuthRequest({ reason: 'Sign in again to carry on where you were.' });
+            setIsAuthModalOpen(true);
+          },
+        },
+      });
+    window.addEventListener(SESSION_ENDED_EVENT, onEnded);
+    return () => window.removeEventListener(SESSION_ENDED_EVENT, onEnded);
+  }, [isAuthenticated]);
+
   // Reload durable auth quarantine when an authorized namespace is available.
   useEffect(() => {
     if (!user?.id || !workspaceId || !getTrustedDeviceConsent()) return;
@@ -711,7 +792,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         closeAuthModal,
       };
     }
-  }, [user, workspaceId, isAuthenticated, signIn, signUp, signOut, recoverPassword, provisionPersonalWorkspace, openAuthModal, closeAuthModal]);
+  }, [
+    user,
+    workspaceId,
+    isAuthenticated,
+    signIn,
+    signUp,
+    signOut,
+    recoverPassword,
+    provisionPersonalWorkspace,
+    openAuthModal,
+    closeAuthModal,
+  ]);
 
   return (
     <AuthContext.Provider
@@ -722,6 +814,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         csrfToken,
         workspaceId,
         preferences,
+        authRequest,
+        isSessionUnknown,
+        retrySession,
+        isWorkspaceFailed,
         isAuthModalOpen,
         pendingDestination,
         quarantinedDrafts: user ? quarantinedDrafts.filter((d) => d.userId === user.id) : [],

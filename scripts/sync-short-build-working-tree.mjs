@@ -32,12 +32,18 @@ const SYNC_GLOBS = [
   'scripts/test-android-e2e.mjs',
 ];
 
+/** Prebuild output is skipped; hand-written native code in apps/mobile/modules is not. */
+function isGenerated(parent, name) {
+  if (name === 'node_modules' || name === '.expo') return true;
+  return (name === 'android' || name === 'ios') && !parent.split(path.sep).includes('modules');
+}
+
 function copyRecursive(src, dst) {
   const st = fs.statSync(src);
   if (st.isDirectory()) {
     fs.mkdirSync(dst, { recursive: true });
     for (const name of fs.readdirSync(src)) {
-      if (name === 'node_modules' || name === 'android' || name === 'ios' || name === '.expo') {
+      if (isGenerated(src, name)) {
         continue;
       }
       copyRecursive(path.join(src, name), path.join(dst, name));
@@ -55,7 +61,7 @@ function fingerprintPaths(root, rels) {
     const st = fs.statSync(abs);
     if (st.isDirectory()) {
       for (const name of fs.readdirSync(abs).sort()) {
-        if (name === 'node_modules' || name === 'android' || name === 'ios' || name === '.expo') {
+        if (isGenerated(abs, name)) {
           continue;
         }
         walk(path.join(abs, name), path.join(rel, name).replace(/\\/g, '/'));

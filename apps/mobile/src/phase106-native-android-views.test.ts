@@ -79,6 +79,7 @@ describe('Phase 106: Native Android Views, Components, and Interaction Verificat
       act(() => {
         renderer = TestRenderer.create(
           React.createElement(CreateSheet, {
+            onOpen: vi.fn(),
             visible: true,
             themeMode: 'light',
             initialDraft: { title: 'My Draft Note', type: 'note', details: '' },
@@ -257,7 +258,7 @@ describe('Phase 106: Native Android Views, Components, and Interaction Verificat
   });
 
   describe('5. MobileHeader & MobileNavigationBar Navigation Chrome', () => {
-    it('wires Assistant button with truthful gated aria-label', () => {
+    it('wires the Nori button', () => {
       let assistantClicked = false;
       let renderer: ReactTestRenderer;
       act(() => {
@@ -279,7 +280,7 @@ describe('Phase 106: Native Android Views, Components, and Interaction Verificat
 
       const assistantBtn = renderer!.root.findByProps({ testID: 'header-assistant-btn' });
       expect(assistantBtn).toBeDefined();
-      expect(assistantBtn.props.accessibilityLabel).toContain('Ask Nori assistant');
+      expect(assistantBtn.props.accessibilityLabel).toBe('Tell Nori');
       act(() => {
         assistantBtn.props.onPress();
       });

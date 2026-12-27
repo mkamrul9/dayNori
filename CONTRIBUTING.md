@@ -1,5 +1,51 @@
 # Contributing
 
+Thank you for helping. Bug reports, fixes, translations and clearer wording are all welcome, and you
+don't need to know the whole project.
+
+## Report a bug or suggest something
+
+[Open an issue](https://github.com/mkamrul9/dayNori/issues/new/choose). Say what you did, what you
+expected, and what happened. Issues are public, so leave out personal details. For a security problem,
+read [SECURITY.md](SECURITY.md) first.
+
+## Change the code
+
+1. For anything bigger than a small fix, open an issue first so nobody does the work twice.
+2. Fork the repository and set it up with the [steps in the README](README.md#run-it-on-your-computer).
+3. Make one change per branch. Keep it small, and add a test for what you changed.
+4. Run the checks below.
+5. Open a pull request to `main`. Add a picture if the change can be seen.
+
+```bash
+pnpm exec prettier --check <files you changed>
+pnpm exec eslint <files you changed>
+pnpm typecheck
+node --env-file=.env node_modules/vitest/vitest.mjs run <tests near your change>
+```
+
+The database tests use the local database from `pnpm local:setup`. GitHub runs the full set of checks
+on your pull request.
+
+What we look for:
+
+- **Easy to use.** Plain words, one main action on a page, and it works with a keyboard and a screen
+  reader.
+- **Safe.** Every request is limited to the signed-in person's own space, and outside input is checked.
+- **Private.** No real names, files, keys or journal text in code, tests, logs or pictures.
+- **Works offline.** Nothing a person typed may be lost.
+
+[Where things live](docs/engineering/repository-layout.md) · [System overview](docs/architecture/system-overview.md) · [Design system](docs/design/design-system.md)
+
+By contributing, you agree that your work is shared under the project's [AGPL-3.0 licence](LICENSE), and
+you follow the [code of conduct](CODE_OF_CONDUCT.md).
+
+---
+
+# For maintainers and coding agents
+
+Larger work is planned in phases. Outside contributors don't need this part.
+
 Start with [the handoff](docs/engineering/handoff.md), the selected [phase specification](docs/roadmap/README.md), and its prerequisite reports. The owner wants small, documented phases that another contributor can resume without conversation history.
 
 ## Work cycle

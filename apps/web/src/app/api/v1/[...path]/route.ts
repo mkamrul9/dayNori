@@ -89,19 +89,9 @@ async function handleProxy(req: Request, pathSegments: string[]): Promise<NextRe
 
   let body: BodyInit | undefined = undefined;
   if (isMutating && req.body) {
-    const reqContentType = req.headers.get('content-type') || '';
-    if (
-      reqContentType.includes('application/zip') ||
-      reqContentType.includes('application/octet-stream') ||
-      reqContentType.includes('application/x-zip-compressed')
-    ) {
-      body = await req.arrayBuffer();
-    } else {
-      const rawBody = await req.text();
-      if (rawBody.length > 0) {
-        body = rawBody;
-      }
-    }
+    // Bytes, not text: decoding would corrupt photos and documents on their way to storage.
+    const bytes = await req.arrayBuffer();
+    if (bytes.byteLength > 0) body = bytes;
   }
 
   try {

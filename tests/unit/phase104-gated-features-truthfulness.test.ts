@@ -67,20 +67,22 @@ describe('Phase 104: Gated Features Truthfulness and Barrier Verification', () =
     const termsContent = fs.readFileSync(termsPath, 'utf8');
 
     // Both files must explicitly state that optional modules remain disabled and cannot be marketed as available
-    expect(privacyContent).toMatch(/vault, rooms\/chat, live AI, production billing/i);
-    expect(termsContent).toMatch(/vault, rooms\/chat/i);
+    const disclosure =
+      /Not part of Daynori today: the document vault, shared rooms and chat, an AI chat service,\s+paid plans, and Google Drive/;
+    expect(privacyContent).toMatch(disclosure);
+    expect(termsContent).toMatch(disclosure);
   });
 
-  it('verifies AssistantPanel and AppHeader truthfully present gated status', () => {
+  it('verifies the provider assistant stays gated and Nori says where text is read', () => {
     const panelPath = path.join(root, 'apps/web/src/components/AssistantPanel.tsx');
-    const headerPath = path.join(root, 'apps/web/src/components/AppHeader.tsx');
+    const noriPath = path.join(root, 'apps/web/src/nori/NoriChat.tsx');
 
     const panelContent = fs.readFileSync(panelPath, 'utf8');
-    const headerContent = fs.readFileSync(headerPath, 'utf8');
+    const noriContent = fs.readFileSync(noriPath, 'utf8');
 
     expect(panelContent).toContain('assistant-gated-banner');
     expect(panelContent).toContain('DEF-V2-008');
-    expect(panelContent).toContain('cursor: isGated ? \'not-allowed\' : \'text\'');
-    expect(headerContent).toContain('aria-label="Ask Nori assistant (Gated under DEF-V2-008)"');
+    expect(panelContent).toContain("cursor: isGated ? 'not-allowed' : 'text'");
+    expect(noriContent).toContain('Nori reads this on your device. No AI service sees it.');
   });
 });

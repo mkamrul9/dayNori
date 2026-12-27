@@ -16,6 +16,8 @@ export interface ItemRecord {
   is_archived: boolean;
   is_pinned: boolean;
   security_scope: 'standard' | 'vault';
+  /** Only a file has one; other kinds keep their title in their own table. */
+  file_name?: string | null;
 }
 
 interface RawItemRow {
@@ -34,6 +36,8 @@ interface RawItemRow {
   is_archived: boolean;
   is_pinned: boolean;
   security_scope: 'standard' | 'vault';
+  /** Only a file has one; other kinds keep their title in their own table. */
+  file_name?: string | null;
 }
 
 function mapRowToItem(r: RawItemRow): ItemRecord {
@@ -53,6 +57,7 @@ function mapRowToItem(r: RawItemRow): ItemRecord {
     is_archived: Boolean(r.is_archived),
     is_pinned: Boolean(r.is_pinned),
     security_scope: r.security_scope || 'standard',
+    file_name: r.file_name ?? null,
   };
 }
 
@@ -156,7 +161,9 @@ export async function listItems(
 
   const query = `
     SELECT id, workspace_id, folder_id, kind, created_by, updated_by, created_at, updated_at, deleted_at,
-           display_order, revision, rank, is_archived, is_pinned, security_scope
+           display_order, revision, rank, is_archived, is_pinned, security_scope,
+           (SELECT f.file_name FROM app.file_items f
+            WHERE f.workspace_id = items.workspace_id AND f.id = items.id) AS file_name
     FROM app.items
     WHERE ${conditions.join(' AND ')}
     ORDER BY created_at DESC, id DESC

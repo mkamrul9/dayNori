@@ -1,5 +1,9 @@
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
-import { getDefaultStorageProvider, type StorageProviderContract } from './storageAdapter.js';
+import {
+  getDefaultStorageProvider,
+  StorageFullError,
+  type StorageProviderContract,
+} from './storageAdapter.js';
 
 export interface StorageTransferOptions {
   storageProvider?: StorageProviderContract;
@@ -97,13 +101,16 @@ export const storageTransferPlugin: FastifyPluginAsync<StorageTransferOptions> =
       const contentType = request.headers['content-type'] || 'application/octet-stream';
 
       if (provider.storeAuthorizedUpload) {
-        const result = await provider.storeAuthorizedUpload(
-          token,
-          bucket,
-          objectPath,
-          bytes,
-          contentType
-        );
+        const result = await provider
+          .storeAuthorizedUpload(token, bucket, objectPath, bytes, contentType)
+          .catch((error: unknown) => {
+            if (error instanceof StorageFullError) return 'full' as const;
+            throw error;
+          });
+        if (result === 'full')
+          return reply
+            .status(507)
+            .send({ error: 'Insufficient Storage', message: new StorageFullError().message });
         if (result === 'invalid')
           return reply.status(403).send({ error: 'Upload capability is no longer valid' });
         if (result === 'too_large')

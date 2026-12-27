@@ -488,7 +488,7 @@ describe('UI Web Primitives Accessibility & Interaction Contracts', () => {
   });
 
   describe('RoutineRow, RoutineDetailEditor & RoutineHistoryViewer Accessibility', () => {
-    it('renders RoutineRow with checkbox role, cadence note, and why-due description', () => {
+    it('renders RoutineRow with checkbox role, time and cadence, and folded options', () => {
       const html = renderToString(
         React.createElement(RoutineRow, {
           routine: {
@@ -514,10 +514,12 @@ describe('UI Web Primitives Accessibility & Interaction Contracts', () => {
       expect(html).toContain('role="listitem"');
       expect(html).toContain('role="checkbox"');
       expect(html).toContain('Morning Meditation (15 min)');
-      expect(html).toContain('Repeats every day at 06:30');
-      expect(html).toContain('Due today');
-      expect(html).toContain('Pending');
-      expect(html).toContain('Skip');
+      expect(html).toContain('6:30');
+      expect(html).toContain('Every day');
+      expect(html).toContain('aria-checked="false"');
+      // Skip, edit, history and pause stay folded away until asked for.
+      expect(html).toContain('aria-expanded="false"');
+      expect(html).toContain('Options for');
       expect(html).toContain('data-routine-id="routine-test-1"');
     });
 
@@ -777,7 +779,9 @@ describe('UI Web Primitives Accessibility & Interaction Contracts', () => {
 
       expect(html).toContain('role="dialog"');
       expect(html).toContain('architecture-diagram.png');
-      expect(html).toContain('Verified Clean');
+      expect(html).toContain('Checked');
+      // Some deployments run type checks only, so the label must not promise a virus scan.
+      expect(html).not.toContain('Verified Clean');
       expect(html).toContain('data-icon="check"');
       expect(html).toContain('512 KB');
     });
@@ -940,7 +944,8 @@ describe('UI Web Primitives Accessibility & Interaction Contracts', () => {
             affectedRecordCount: 5,
             hasIncompatibleChanges: true,
             canMigrateSafely: true,
-            summary: '1 field type changed. 5 existing record(s) will be migrated to the new schema.',
+            summary:
+              '1 field type changed. 5 existing record(s) will be migrated to the new schema.',
           },
           onConfirmMigration: async () => {},
         })

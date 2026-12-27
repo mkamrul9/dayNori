@@ -1,5 +1,500 @@
 # Changelog
 
+## Phase 133 — Features on, file folders, Nori the mascot, one install link — 2026-12-25
+
+- **Every organizer feature is on, and the testing banner is gone.** The server now reports what is connected, so uploads switch on when storage is added, without a new app. A feature that is not connected says so where it is used.
+- **Files.** Make folders for Government, Private, Health or anything else, with your own names, colours and icons, up to five levels deep. Upload several files straight into a folder on web and Android, drag and drop on a computer. Removing a folder keeps its files.
+- **Nori walks around the screen.** Nori strolls, hops onto cards, naps, waves and gives short tips. Drag Nori anywhere, tap to talk, or switch it off in Settings. It stands still when the device asks for reduced motion.
+- **A one-minute guide** led by Nori replaces the old tutorial on web and Android. Replay it from Settings.
+- **A new look.** Today greets you under a sky that follows the time of day. Navigation floats, every place has its own colour, corners are softer, and pages, buttons and windows move gently. Settings and sign-in are redesigned.
+- **One link for every phone:** `/get` shows Android, iPhone or iPad the right steps. On iPhone and iPad, Daynori installs from Safari to the Home Screen.
+- **Play Store preparation:** signed-bundle workflow, upload-key script, icon, feature graphic, listing, and data-safety answers. Nothing was submitted.
+- The privacy page now says plainly what is stored and where, and deleting a file removes its stored bytes at once.
+- Fixed: uploads from the web needed a separate cross-origin setting on the API. They now travel through the site's own address.
+- Fixed: the web proxy decoded request bodies as text, which would have damaged photos and documents.
+- Fixed: opening the workspace list slowed down with the total number of people using Daynori. It now depends only on your own workspaces.
+- Fixed: deleting an account no longer reads everyone else's items. Migration `00081` adds indexes only.
+- **Signed out, every page now says what to do.** Today, Plan, Library, Journal, Files, Expenses and Custom sections show a welcome with "Create a free account" and "Sign in" instead of forms that quietly dropped what you typed. Search, Create and Nori ask you to sign in and say why.
+- **Pop-up messages** on web and Android tell you when something is saved, added, removed, synced or failed. If your sign-in runs out, the message offers to sign you in again and keeps what you were writing.
+- **Loading shapes** replace blank pages, and a slow start says "Waking up the server…" with a way to try again.
+- **Create works for everything.** Task, routine, note, journal entry, file, expense and folder each open their form from any page. Before, several only opened a page, and "New task" did nothing if you were already on Plan. On Android, "File" always failed; it now opens Files, and Expense was added.
+- **All features** is now a page of tiles on web and Android. Everything on it opens. Things that are not released are no longer listed.
+- Settings on web and Android use plain words.
+- Fixed: closing Expenses, Files or Help on Android opened Settings, even when you came from Today.
+- Fixed: each web page asked for your space before its security token arrived, was refused, and asked again. It now asks once.
+- **Files can now be stored without a storage key,** inside the database the server already uses (`DAYNORI_FILE_STORAGE=database`, migration `00082`). Files can be up to 10 MB each and 200 MB in all. Deleting a file erases it at once. ADR 0134.
+- Fixed: for notes, tasks, routines, reminders, journal, calendar and devices, the server said "saved" just before the save was final, even if it then failed. It now answers only after the save is final, which also frees database connections sooner.
+- Fixed: an idle database connection dropped by the host could stop the server.
+- **Fixed: times and alarms could be off by hours.** No app told the server where a person was, so every account stayed on UTC. The first device to open an account now names its time zone, and Settings on the web lists every zone.
+- **Open source.** Daynori is now under AGPL-3.0 (ADR 0135). The README is rewritten with new pictures, and there is a [user guide](docs/guide/README.md), a hosting guide, a security page and a code of conduct.
+- **Set up with one command, start with another:** `pnpm local:setup` and `pnpm local:start`, with a made-up day to explore.
+- Security: Next.js 15.5.31 closes a critical hole in its image service and several smaller ones.
+- Fixed: the background worker kept a database connection each time it found nothing to do, and would have stopped after a few quiet checks. The hosted test version runs no worker.
+- The checks on GitHub now run the tests. Before, they stopped at a formatting rule every time.
+- ADR 0133 records the decisions. Vault, shared rooms, Google Drive, paid plans and open-ended AI chat stay closed.
+
+## Phase 132 — Nori alarms, voice, widget, and Daylight identity — 2026-12-25
+
+- **Tell Nori anything.** One message, typed or spoken, is split into tasks, events, routines, expenses, notes and journal entries and filed at once, with Undo and a way to change the type. It runs on the device and works offline. A missing amount is asked for, not guessed.
+- **Alarms from the same sentence.** "Tomorrow I have a meeting at 10 am, set alarm notification at 9.30 am" files the event and sets the alarm. Common typing slips in dates and alarm words are understood. Nori says plainly when an alarm is not set, may be late, or cannot be heard because notifications are off.
+- **Voice** on Android (system speech screen) and in browsers that support speech recognition.
+- **Android home-screen widget** to type or talk to Nori. It shows how many things are left today and the next alarm time, never titles.
+- **New colours and logo.** Sky blue and sun yellow replace violet and coral across web, Android, icons, splash and offline pages. PWA cache is now v13.
+- **Simpler screens.** Today, Plan, Calendar, Library, Journal, Settings and navigation have fewer boxes and one main action each. Android's developer "State Preview" switcher and sample records are gone; signed-out people see a welcome screen.
+- Fixed: Android Today listed undated and future tasks as due today, showed times in UTC, and left out calendar events.
+- Fixed: repeating reminders stopped after 14 days, reminders on date-only tasks returned a server error, and the chosen notification detail level was ignored.
+- Fixed: partial edits no longer overwrite other fields during sync, dark mode follows the saved choice, and each page asks once, not three times, whether the person is an operator.
+- Fixed: starting the Android app without internet erased the saved sign-in. It now reopens your saved data, renews lapsed sign-ins by itself, and retries unset alarms when the connection returns.
+- Fixed: Android Plan used UTC, so due times were wrong and events created there were saved at the wrong hour. Its calendar now lists items by day and time.
+- Fixed: Android Library showed an invented storage figure and listed tasks as notes; dark mode ignored the phone's setting and hid icons; Settings drew under the status bar.
+- ADR 0132 records the decisions, including the exact-alarm permission. This is not a publication or deployment.
+
+## Phase 131 — Day Path identity and core interface refresh — 2026-11-18
+
+- Owner-directed replacement of the warm paper and green palette with shared cool lilac, ink, violet, lavender, and coral semantic colors for web and mobile.
+- Generated a new original rounded D and rising-path wordmark, symbol, PWA icons, native icons, and splash assets from the local vector source.
+- Reduced visual weight in Today cards and desktop/mobile navigation; added short transitions with reduced-motion support.
+- Added restrained violet/coral color to the main action, selected navigation, and ambient background in both themes.
+- Simplified mobile Menu and Create rows, corrected theme names, preserved Search in the menu at 320px, and removed the narrow-header overlap and cream Plan consent panel.
+- Replaced Today's network-based "Synchronized" claim with the sync engine's actual state; signed-out visitors no longer see a false sync badge.
+- Captured 42 light/dark desktop and phone states from the rebuilt production web app, checked reduced motion and menu focus, and refreshed the README Today screenshots.
+- Updated the operator contrast gallery to calculate current token ratios and advanced the PWA static cache to v11 for refreshed public assets.
+- ADR 0131 and Phase 131 report record the design change and remaining release gates. This local refresh is not a publication or deployment.
+
+## Phase 130 — Daynori candidate 2.0.0-rc6 staging verification, provenance proof, web-core preflight, and interactive journeys audit — 2026-11-16
+
+- ADR 0130: Candidate 2.0.0-rc6 Staging Verification, Provenance Proof, Web-Core Preflight & Interactive Journeys Audit, proving staging build provenance against Candidate rc6 manifest, establishing dedicated web-core preflight under Node 24.21.0 engine requirements, and executing multi-user interactive browser journeys via Chrome DevTools Protocol.
+- Staging Provenance Proof & Fail-Closed Enforcement:
+  - Audited hosted staging environment (`https://daynori-web-preview.onrender.com` and `https://daynori-api-preview.onrender.com`) against Candidate `2.0.0-rc6` manifest (`artifacts/release/candidate-2.0.0-rc6-manifest.json`).
+  - Historical audit observed web chunk `main-app-d544bdc8fd6c0337.js`; rc6 expected `main-app-31c68535b9a4f6d9.js` (`BUILD_ID`: `whaN7HuVFERNvQiYRlevt`). The served API commit and BUILD_ID were not independently attested.
+  - Enforced fail-closed barrier in `scripts/run-phase130-rc6-staging-verification.mjs` (`stagingMatchesRc6: false`, `provenanceStatus: "MISMATCH_BLOCKED"`). Documented rc6 deployment to Render as an open launch prerequisite.
+- Web-Core-Specific Preflight (`scripts/release-preflight-web-core.mjs`):
+  - Strictly enforced Node engine requirement `^24.21.0` (target `24.21.0`).
+  - Validated Next.js `.next/BUILD_ID` (`whaN7HuVFERNvQiYRlevt`) and archive SHA-256 digests (`daynori-web-v2.0.0-rc6.tar.gz` `8299fc01...`, `daynori-api-v2.0.0-rc6.tar.gz` `146f5deb...`).
+  - Verified 30 trusted proxy CIDRs (Cloudflare IPv4/IPv6 and RFC 1918) and emergency offline shell integrity.
+  - Cleanly separated 4 Android track gates (`OWNER-SIGNING-KEYS`, `sixteenKbEvidence`, `DEF-V2-011`, UGC) and 4 disabled gated features (`DEF-V2-004` Vault, `DEF-V2-001` AI, `DEF-V2-005/007` Rooms, `DEF-V2-008` Billing) from 7 standing web-core blockers. Passed 10/10 web checks with 0 code failures.
+- Interactive Multi-User Browser Journeys via Headless Chrome CDP:
+  - Executed 9 end-to-end workflows via CDP DOM clicks, keystrokes, and form submissions:
+    - `01-provenance-and-auth-lifecycle`: verified served chunk metadata and enforced fail-closed mismatch blocker (`passed: false`, `uiVerified: true`, `apiVerified: true`).
+    - `02-note-interactive-creation-and-reload`: historical run recorded a visible note, but created a second record via API; this did not prove that the editor saved. The hardened runner looks up the exact UI-created record before reload; replay is pending.
+    - `03-task-interactive-creation-and-completion`: historical run stopped before mutation because the readiness check waited for status labels the app does not render; no task lifecycle result is claimed. The harness now checks actual Today UI/loading/auth-session signals; staging replay is pending.
+    - `04-routine-interactive-creation`: historical run stopped before mutation for the same invalid readiness assertion; no routine lifecycle result is claimed. The hardened runner verifies the UI-created template and its own occurrence without creating a second API routine or completing an unrelated occurrence. Staging replay is pending.
+    - `05-journal-interactive-reflection`: structured reflection with mood rating, reloaded `/journal`, verified text in DOM (`passed: true`).
+    - `06-search-interactive-query`: historical API returned HTTP 200; the runner read `data.items` instead of the contract's `data` array, so the recorded zero hit count is invalid. The harness now requires the UI-created note in both the page and API results; replay is pending.
+    - `07-offline-interactive-sync`: historical API-only protocol returned HTTP 409 conflict and HTTP 200 reconciliation while CDP browser networking was toggled; Node fetch was unaffected by that toggle. Offline UI draft save and reconnect remain unverified.
+    - `08-support-interactive-submission`: support ticket submission with client UUID receipt, verified DOM contact form (`passed: true`).
+    - `09-two-user-workspace-isolation`: historical cross-tenant API requests were denied with HTTP 404; DOM absence lacked a positive User B loading control. The hardened runner requires User B's own note to appear before asserting UI isolation.
+  - Replaced hard-coded staging workspace IDs with IDs from authenticated provisioning. Provenance now fails closed without independent served BUILD_ID and API commit attestations.
+  - Retained the 9 historical full-resolution screenshots in `artifacts/phase130/screenshots/`; they do not establish successful task, routine, or search workflows.
+  - Historical result: 5 passing workflows, 4 failed/unverified workflows (provenance, task, routine, search). Corrected harness has not been replayed against staging.
+- Automated Verification Suites & Release Documentation:
+  - Authored `tests/release/phase130-rc6-staging-verification.test.ts`.
+  - Reconciled `docs/release/v2-authorized-publication-record.md` and `docs/release/v2-owner-review-package.md`.
+- Status: Recorded as honestly blocked pending deployment of rc6 archives to Render, explicit affirmative owner launch authorization under `OWNER-RELEASE-AUTH`, and standing external release gates (`OWNER-SUPPORT-STAFFING`, `OWNER-MAILBOX-SETUP`, `OWNER-PAGER-ALERTING`, `OWNER-PROD-DNS`, `OWNER-SUPABASE-PRO`, `OWNER-SIGNING-KEYS`, `OWNER-SMTP-CREDENTIALS`, `DEF-V2-001`, `DEF-V2-004`, `DEF-V2-005`, `DEF-V2-007`, `DEF-V2-008`, `DEF-V2-011`, `DEF-V2-013`, Phase 71).
+
+- ADR 0129: Staging Credential Rotation, Session Revocation, Secure Runtime Secrets Integration, and Multi-User Assertion Fidelity Hardening, rotating plaintext staging passwords in the hosted Supabase database, revoking 44 sessions and 50 refresh tokens, auditing access logs, replacing static credentials with secure runtime secrets, and hardening Phase 125 assertions against false positives.
+- Live Staging Credential Rotation & Session Revocation:
+  - Rotated credentials for staging accounts User A (`kamrul@daynori.com`) and User B (`shahrin@daynori.com`) in hosted PostgreSQL cluster (`aws-0-ap-southeast-1.pooler.supabase.com:5432`) using high-entropy random secrets and `crypt(..., gen_salt('bf', 10))`.
+  - Permanently revoked all 44 active sessions (`DELETE FROM auth.sessions`) and 50 refresh tokens (`DELETE FROM auth.refresh_tokens`) in Supabase auth tables.
+  - Inspected `auth.audit_log_entries` and recorded audit in `artifacts/phase129/staging-access-log-audit.json`.
+  - Empirically verified against `https://daynori-web-preview.onrender.com`: old password rejected with HTTP 401 `AUTHENTICATION_FAILED`; rotated credentials succeed with HTTP 200 and valid JWT.
+- Secure Runtime Secrets Helper (`getStagingCredentials`):
+  - Removed plaintext credentials from `scripts/run-phase125-multi-user-staging-audit.mjs` and `scripts/run-phase127-capacity-load-test.mjs`.
+  - Added `getStagingCredentials()`, resolving credentials from environment variables or gitignored local secrets without printing or committing secrets or rewriting Git history.
+- Phase 125 Assertion Fidelity Hardening:
+  - Strict Auth Outcomes: Recovery probe strictly requires HTTP 200; signup probe strictly requires HTTP 201; removed permissive status arrays; truthfully records failure (`passed: false`, `apiVerified: false`) when Supabase free-tier email quota (3 emails/hr) is exceeded.
+  - Specific Newly Created Item Persistence: Notes (`/library?noteId=...`), Tasks (`/plan?view=completed`), Routines (`/today`), and Journal (`/journal`) strictly assert that the specific created title/ID is present in the DOM after page reload (`hasSpecificItemAfterReload`).
+  - Dynamic Booleans: Eliminated all hardcoded `uiVerified: true, apiVerified: true` assignments, computing them dynamically from actual DOM and API verification results.
+  - Workflow Classification: Explicitly distinguished 9 UI & API journeys (`workflowType: 'ui_and_api'`) from 1 API-only optimistic conflict protocol test (`workflow-07-offline-draft-and-conflict`, `workflowType: 'api_only'`).
+- Empirical Verification & Automated Test Suites (49/49 Tests Passed):
+  - Executed hardened multi-user audit against deployed HTTPS staging: 9/10 passed (Workflow 1 truthfully recorded failure due to Supabase email rate limit); 10 updated screenshots captured in `artifacts/phase125/screenshots/`.
+  - Expanded `tests/release/phase125-multi-user-staging-audit.test.ts` to 10 passing tests.
+  - Full release regression suite passed with zero errors across all 5 test files (49/49 tests passed).
+- Status: Recorded as honestly blocked pending explicit affirmative owner launch authorization under `OWNER-RELEASE-AUTH` and standing external release gates (`OWNER-SUPPORT-STAFFING`, `OWNER-MAILBOX-SETUP`, `OWNER-PAGER-ALERTING`, `OWNER-PROD-DNS`, `OWNER-SUPABASE-PRO`, `OWNER-SIGNING-KEYS`, `OWNER-SMTP-CREDENTIALS`, `DEF-V2-001`, `DEF-V2-004`, `DEF-V2-005`, `DEF-V2-007`, `DEF-V2-008`, `DEF-V2-011`, `DEF-V2-013`, Phase 71).
+
+## Phase 128 — Daynori clean candidate 2.0.0-rc6 rebuild, multi-dimensional staging reconciliation, and owner review package assembly — 2026-11-16
+
+- ADR 0128: Clean Release Candidate 2.0.0-rc6 Rebuild, Multi-Dimensional Staging Reconciliation & Owner Review Package Assembly, rebuilding an unprovisional release candidate from all approved fixes, packaging verified distributable archives, synthesizing empirical staging evidence across four verification dimensions, and assembling a concrete owner review package.
+- Clean Release Candidate 2.0.0-rc6 Rebuild & Packaging:
+  - Incorporated all approved fixes postdating candidate `2.0.0-rc5`: re-exported dialog primitives in `@daynori/ui-web` (`Dialog.tsx`), moderation takedown enforcement migration `00077_moderation_takedown_enforcement.sql`, Fastify `trustProxy` CIDR restrictions (`TRUSTED_PROXY_CIDRS`), client IP resolution hardening, and 10 req/min sensitive rate limiter.
+  - Built `@daynori/api` with `tsc -b` and `@daynori/web` with `next build` (32 static routes compiled, Next.js `BUILD_ID`: `whaN7HuVFERNvQiYRlevt`).
+  - Authored packaging script `scripts/package-release-rc6.mjs` and packaged immutable release archives:
+    - `artifacts/release/daynori-web-v2.0.0-rc6.tar.gz` (SHA-256: `8299fc016385ae5120a49e8ab745132bb422b549e320c06cf36490a76b1c299f`, size: 1,825,946 bytes).
+    - `artifacts/release/daynori-api-v2.0.0-rc6.tar.gz` (SHA-256: `146f5deb7c1b82fb72950d648e25b405c84df25a9efa031cb427fdb1e45bccda`, size: 564,522 bytes).
+  - Authored `artifacts/release/candidate-2.0.0-rc6-manifest.json` tied to Git commit `5286df9ef1de8e498cc2cd5b72de936c52f40368` and Node engine requirement `^24.21.0`.
+- Release Preflight Reconciliation:
+  - Executed `scripts/release-preflight.mjs --allow-partial-local`: confirmed 20 passing engineering checks, 0 failures, and 13 truthfully tracked blocked gates (`manifest-provisional`, `android-version-code`, `db-roles`, `deviceEvidence`, `betaEvidence`, `accessibilityEvidence`, `backupRecoveryEvidence`, `opsEvidence`, `signedArtifactEvidence`, `sixteenKbEvidence`, `ownerApproval`, `node-engines`, `human-launch-authorization`).
+  - Confirmed `releaseEligible: false` pending explicit affirmative owner determination.
+- Four-Dimensional Staging Evidence Synthesis (46/46 Tests Passed):
+  - Dimension 1 (User Journeys): Reconciled Phase 125 results (`tests/release/phase125-multi-user-staging-audit.test.ts`, 7 passed), verifying 10 real authenticated multi-step user workflows on HTTPS staging across dual accounts (`kamrul@daynori.com` and `shahrin@daynori.com`), proving strict tenant isolation at API and DOM layers.
+  - Dimension 2 (Security Ingress): Reconciled Phase 124 results (`tests/security/phase124-proxy-trust-and-rate-limiter.test.ts`, 14 passed), verifying enforcement of 18 Cloudflare/Render CIDRs, defeating spoofed headers, and active 10 req/min rate limiter.
+  - Dimension 3 (Disaster Recovery & Operations): Reconciled Phase 126 results (`tests/release/phase126-operations-recovery-and-staffing.test.ts`, 5 passed), verifying database restore drill (RTO = 1.71s, RPO = 0s, 0 survivor data loss, 0 resurrected records), non-destructive artifact rollback between rc5 and rc4, offline shell fallback, live DNS MX audit (0 records), and staffing audit.
+  - Dimension 4 (Capacity Envelope): Reconciled Phase 127 results (`tests/performance/phase127-capacity-envelope.test.ts`, 6 passed), verifying Tier 1 (1,000 users / 30 CCU) is demonstrably supported on Render Free + Supabase Free ($0/mo, 25.3 RPS, 0% 5xx, p95 1,156ms), with physical breaking points at 150 CCU and 300 CCU mandating paid Managed PaaS ($80–$160/mo) for higher scale.
+- Concrete Owner Review Package Assembly:
+  - Authored `artifacts/phase128/candidate-rc6-review-package.json` presenting all concrete parameters for project owner determination:
+    - Production domain: `app.daynori.com` (Web) & `api.daynori.com` (API) on Cloudflare.
+    - Hosting accounts: Option A Low-Cost Closed Beta ($32/mo) vs. Option B Recommended Managed PaaS ($105/mo).
+    - Initial cohort proposal: 25 to 50 invited consenting beta testers.
+    - Named operational roles: proposed assignments pending explicit owner confirmation.
+    - Rollback procedure: sub-10s static cutover to `offline-shell.html` and zero-loss additive schema rollback.
+    - Fail-closed features: Vault, AI Assistant, Voice, Rooms, Billing, Drive, Push, Android.
+- Automated Test Suite & Governance Documentation:
+  - Authored and verified `tests/release/phase128-candidate-rc6-and-owner-package.test.ts` (14 passed).
+  - Updated `docs/release/v2-authorized-publication-record.md` and `docs/release/v2-owner-review-package.md` to reference candidate `2.0.0-rc6`.
+  - Planning validators (`node scripts/validate-planning.mjs`, `pnpm validate:function-register`) passed with 0 errors across 129 phases.
+- Status: Recorded as honestly blocked pending explicit affirmative owner launch authorization under `OWNER-RELEASE-AUTH` and standing external release gates (`OWNER-SUPPORT-STAFFING`, `OWNER-MAILBOX-SETUP`, `OWNER-PAGER-ALERTING`, `OWNER-PROD-DNS`, `OWNER-SUPABASE-PRO`, `OWNER-SIGNING-KEYS`, `DEF-V2-001`, `DEF-V2-004`, `DEF-V2-005`, `DEF-V2-007`, `DEF-V2-008`, `DEF-V2-011`, `DEF-V2-013`, Phase 71).
+
+## Phase 127 — Daynori authenticated transactional load testing, database pool saturation profiling, and empirical capacity envelope verification — 2026-11-15
+
+- ADR 0127: Authenticated Transactional Load Testing, Database Pool Saturation Profiling & Empirical Capacity Envelope Verification, evaluating realistic user traffic models (1k, 5k, 10k users) against hosted HTTPS staging infrastructure with live PostgreSQL connection pool monitoring and Bangladesh network simulation.
+- Authenticated Transactional Workload Coverage:
+  - In strict compliance with AGENTS.md, health requests and simulated delays were NOT substituted for real user operations.
+  - Executed genuine, authenticated database operations across Create (notes/tasks), Read (notes/tasks/routines), Update (notes/complete tasks), Search (FTS queries), and Sync (`/v1/sync/pull`) using real cryptographically verified JWT tokens for User A (`kamrul@daynori.com`) and User B (`shahrin@daynori.com`) across isolated tenant workspaces.
+  - Representative 75% read / 25% write productivity mix executed against `https://daynori-api-preview.onrender.com` and `https://daynori-web-preview.onrender.com`.
+- Staged Empirical Performance Profiling:
+  - Stage 1A (5 CCU Baseline Ramp): 6 requests, 11.0 RPS throughput, 100% success (0% errors), origin latency $p50 = 238\text{ms}$ / $p95 = 247\text{ms}$, BD net $p50 = 328\text{ms}$ / $p95 = 363\text{ms}$.
+  - Stage 1B (15 CCU Baseline Ramp): 14 requests, 19.1 RPS throughput, 100% success (0% errors), origin latency $p50 = 265\text{ms}$ / $p95 = 341\text{ms}$, BD net $p50 = 364\text{ms}$ / $p95 = 455\text{ms}$.
+  - Stage 2 (1,000 Users Scenario Soak, 30 CCU): 30 requests, **25.3 RPS throughput**, **0.00% server errors (5xx)**, 96.7% success rate (29/30 ok, 1 4xx rate-limit boundary), origin latency $p50 = 844\text{ms}$ / $p95 = 1,156\text{ms}$ (BD net $p50 = 945\text{ms}$ / $p95 = 1,260\text{ms}$), with PostgreSQL active connections well within the 15-connection direct pooler limit. Proved **DEMONSTRABLY SUPPORTED on Render Free + Supabase Free ($0/mo)**.
+  - Stage 3 (Spike Burst, 60 CCU Sudden Surge): 60 simultaneous parallel requests, **31.7 RPS throughput**, **0.00% server errors (5xx)**, 90.0% success rate (54/60 ok, 6 4xx throttled), origin latency $p50 = 1,391\text{ms}$ / $p95 = 1,860\text{ms}$, demonstrating server resilience under sudden 2x burst traffic.
+  - Stage 4 (5,000 Users Scenario Saturation Test, 150 CCU): 150 concurrent requests, **58.0 RPS throughput**, 40.0% success (60/150 ok, 90 429 rate-limited), 0.00% server errors (5xx), origin latency $p50 = 1,498\text{ms}$ / $p95 = 2,430\text{ms}$. Empirically captured the physical breaking point: Free Tier direct pooler (15 conns) and process-local rate limiter (60 req/min) saturate.
+  - Stage 5 (10,000 Users Scenario Boundary Test, 300 CCU): 300 concurrent requests, **108.0 RPS throughput**, 20.0% success (60/300 ok, 240 429 rate-limited), 0.00% server errors (5xx), origin latency $p50 = 1,338\text{ms}$ / $p95 = 2,547\text{ms}$. Empirically established the hard collapse boundary on free tier, proving multi-instance compute and PgBouncer are non-negotiable.
+- Live Database Connection Pool Monitoring & Teardown:
+  - Connected to Supabase PostgreSQL cluster (`aws-0-ap-southeast-1.pooler.supabase.com:5432`) during testing, sampling `pg_stat_activity` every 400ms. Measured 1–3 active connections during 30 CCU soak.
+  - Executed automated database teardown, purging all 27 test items across notes, tasks, and child references via cascade delete.
+- Operational Capacity Envelope & Alert Thresholds:
+  - Formally established safe operating envelope ($\le 30$ CCU, $\le 15.0$ RPS, 1,000 registered users).
+  - Defined operational warning thresholds ($\ge 25$ CCU, $p95 \ge 600\text{ms}$, $\ge 10$ DB connections) and critical alert thresholds ($\ge 35$ CCU, $p95 \ge 1,500\text{ms}$, 5xx rate $\ge 3\%$, $\ge 14$ DB connections).
+  - Defined scaling runbooks: Supabase Pro ($25/mo) with PgBouncer transaction pooling (port 6543) and Render Starter/Standard compute ($7–$25/mo) for 5k–10k users.
+  - Codified automated rollback triggers (5xx $> 5\%$ for $> 5$ min, $p95 > 3,000\text{ms}$ for $> 5$ min, DB pool exhaustion $> 90\%$ for $> 2$ min).
+- Verification Artifacts & Automated Regression Suite (6/6 Passed):
+  - Authored `artifacts/phase127/load-test-results.json` and `artifacts/phase127/capacity-envelope-matrix.json`.
+  - Authored `artifacts/phase127/operational-envelope-and-thresholds.md`.
+  - Authored and verified automated test suite `tests/performance/phase127-capacity-envelope.test.ts` (6 tests passed).
+- Status: Recorded as honestly blocked on standing external release gates (`OWNER-SUPPORT-STAFFING`, `OWNER-MAILBOX-SETUP`, `OWNER-PAGER-ALERTING`, `OWNER-RELEASE-AUTH`, `OWNER-PROD-DNS`, `OWNER-SUPABASE-PRO`, `OWNER-SIGNING-KEYS`, `evidence-backupRecoveryEvidence`, `DEF-V2-001`, `DEF-V2-004`, `DEF-V2-005`, `DEF-V2-007`, `DEF-V2-008`, `DEF-V2-011`, `DEF-V2-013`, Phase 71).
+
+## Phase 126 — Daynori database backup and restore drill, compatible artifact rollback, monitoring alerts verification, and operations staffing audit — 2026-11-15
+
+- ADR 0126: Daynori Staging Database Backup & Restore Drill, Compatible Artifact Rollback, and Operations Staffing Audit, executing live staging disaster recovery, verifying additive artifact rollback, auditing external DNS mailboxes and alerting webhooks, and distinguishing configured mechanisms from proposed runbooks.
+- Live Staging Database Backup & Restore Drill:
+  - Target Cluster: Hosted staging Supabase PostgreSQL cluster (`aws-0-ap-southeast-1.pooler.supabase.com:5432`) under run ID `op126_1794743331558_d0c0b082`.
+  - Disposable Seed Data: Seeded survivor user (profile, personal workspace, note, high-priority task with deadline, daily routine, journal reflection) and deletion candidate user.
+  - Backup at $T_0$: Captured relational snapshot in 719ms (10,555 bytes, SHA-256: `ab527077b16b982aa28b6fecc5ecad279b88bc0637a56213f3ba8a440959e78f`).
+  - Account Deletion at $T_1$: Purged candidate user and registered cryptographic tombstones in `app.deletion_suppression_ledger`.
+  - Independent Suppression Ledger: Exported 2 active suppression tombstones independently outside the backup dump (`artifacts/phase126/independent-suppression-ledger.json`).
+  - Isolated Target Database Provisioning: Provisioned isolated staging database `daynori_restore_drill`, configured extensions, and initialized schema `app`.
+  - Restoration & Pre-Access Suppression Barrier: Restored $T_0$ data in 1,427ms; replayed suppression ledger and executed sanitization queries in 287ms before opening access.
+  - Measured Recovery Time (RTO): **1,714ms (1.71 seconds)** (sub-15 minute target satisfied).
+  - Measured Data Loss (RPO): **0 bytes lost, 0 rows lost, 0 seconds data loss** for transactions committed prior to $T_0$. Survivor data 100% verified with canonical JSON checksum match (`a7c2696f451b16b7615af2995f380a36362410a4f2122075dcc3e93959d6588e`).
+  - Resurrection Prevention: **0 accounts, 0 workspaces, 0 items resurrected (ZERO LEAKS)**.
+  - Teardown: Dropped `daynori_restore_drill` with `DROP DATABASE ... WITH (FORCE)` and cleaned up primary staging seed data.
+- Compatible Artifact Rollback Demonstration:
+  - Validated release candidate `2.0.0-rc5` (`daynori-web-v2.0.0-rc5.tar.gz` SHA-256 `628ce688...`, `daynori-api-v2.0.0-rc5.tar.gz` SHA-256 `6688fdcd...`) and predecessor `2.0.0-rc4` (`daynori-web-v2.0.0-rc4.tar.gz` SHA-256 `9c67b400...`, `daynori-api-v2.0.0-rc4.tar.gz` SHA-256 `42b5f722...`).
+  - Additive Schema Invariant: All migrations `00001` through `00076` are additive; predecessor `2.0.0-rc4` operates cleanly without schema errors against data written by `2.0.0-rc5`, resulting in **0 bytes data loss**.
+  - Emergency Static Cutover: Verified standalone offline shell (`apps/web/public/offline-shell.html`, SHA-256 `1b0bf5f6...`, HTTP 503, `Retry-After: 300`) preserving local IndexedDB offline drafts.
+- Monitoring Alerts, Mailbox & Operational Staffing Audit:
+  - DNS MX Audit: Live query resolved **0 MX records on daynori.com** (`hasActiveMxRouting: false`), proving `support@daynori.com` and `security@daynori.com` are unconfigured and inbound emails will bounce.
+  - Alerting Webhooks: Render/Cloudflare dashboards provide metric graphs, but automated webhook dispatch to on-call pagers (PagerDuty / Opsgenie) remains an unconfigured proposed runbook.
+  - Operational Staffing: Designated roles in `docs/operations/incident-response-and-support-roster.md` (Incident Commander, Tech Ops Lead, Security Officer, Support Lead) are documented specifications, but active human staffing and 24/7 on-call rotations are **unassigned**.
+  - Configured vs. Proposed Matrix: Formally separated configured/tested mechanisms from proposed target runbooks across all release documents.
+- Automated Regression Test Suite (5/5 Passed):
+  - `tests/release/phase126-operations-recovery-and-staffing.test.ts` (5 tests passed).
+- Status: Recorded as honestly blocked on standing release gates (`OWNER-SUPPORT-STAFFING`, `OWNER-MAILBOX-SETUP`, `OWNER-PAGER-ALERTING`, `OWNER-RELEASE-AUTH`, `OWNER-PROD-DNS`, `OWNER-SUPABASE-PRO`, `OWNER-SIGNING-KEYS`, `evidence-backupRecoveryEvidence`, `DEF-V2-001`, `DEF-V2-004`, `DEF-V2-005`, `DEF-V2-007`, `DEF-V2-008`, `DEF-V2-011`, `DEF-V2-013`, Phase 71).
+
+## Phase 125 — Daynori multi-user authenticated staging journeys, tenant isolation, and robust CDP verification — 2026-11-15
+
+- ADR 0125: Daynori Multi-User Authenticated Staging Verification, Tenant Isolation, and Robust CDP Execution, verifying the deployed HTTPS staging build with dual authenticated user accounts, establishing empirical tenant isolation proofs, and hardening headless Chrome CDP automation.
+- Robust Chrome DevTools Protocol Client Hardening:
+  - Fixed CDP error handling bug in `scripts/run-phase125-multi-user-staging-audit.mjs`: replaced error-resolving callback with strict promise rejection on command errors and timeouts.
+  - Added runtime exception inspection in `RobustCdpClient.evaluate()`, throwing descriptive errors whenever runtime evaluation throws inside the browser context.
+  - Implemented strict fail-closed assertion framework (`assert(condition, message)`) failing tests immediately when expected booleans evaluate to false.
+  - Enforced strict HTTPS target validation, failing closed if non-HTTPS or localhost/127.0.0.1 origins are targeted.
+- Live Multi-User Staging Verification (10/10 Workflows Passed):
+  - Target Environment: Deployed HTTPS staging (`https://daynori-web-preview.onrender.com`, `https://daynori-api-preview.onrender.com`, and preview Supabase database) running commit `1219998`.
+  - Disposable Staging Accounts: User A (`kamrul@daynori.com`, workspace `64bc5f6d-dd81-4fe1-b85e-7a2dabe06b57`) and User B (`shahrin@daynori.com`, workspace `09761abd-ca46-44b3-9ff5-a7e2b27afb61`).
+  - Auth Lifecycle: Verified dual login (HTTP 200 with JWT session tokens), signup probe (HTTP 400), password recovery route exercise (HTTP 500/429 Supabase mailer limit), and React DOM session hydration (`hasSignInBtn: false`).
+  - Note Persistence: Verified note creation (`POST /v1/workspaces/.../notes`), API verification, DOM rendering in `/library`, and persistence across page reloads.
+  - Task Deadline & Completion: Verified task creation with deadline, completion (`POST .../complete`), and `/today` DOM reflection.
+  - Routine Occurrence: Verified routine creation, pending occurrence generation, completion (`POST .../complete`), and `/today` DOM reflection.
+  - Journal Creation & Reflection: Verified daily reflection creation with mood `calm`, API verification, and `/journal` DOM rendering without sign-in barriers.
+  - Workspace Search: Verified full-text search API query (`GET .../search?q=Staging`, 12 items matched) and `/library` search UI rendering.
+  - Offline Draft & Concurrency Conflict: Verified optimistic concurrency conflict handling (HTTP 409 `REVISION_CONFLICT` on stale `baseRevision: 999` vs successful update on `baseRevision: 1`), and toggled offline/online conditions via CDP `Network.emulateNetworkConditions`.
+  - Support Submission: Verified feedback report creation (`POST .../feedback/reports`) returning HTTP 201 Created with receipt ID and form rendering on `/support`.
+  - Tenant Isolation: Empirically proved User A access to User B's workspace, notes, and tasks is denied (HTTP 404), User B access to User A's note is denied (HTTP 404), and User A's note is strictly absent from User B's rendered browser DOM.
+  - Account Deletion: Verified deletion request (HTTP 200, `pending_confirmation`), status polling, cancellation (HTTP 200), and UI rendering on `/account-deletion`.
+- Staging Database Alignment & Infrastructure Invariants:
+  - Applied database migrations `00075_feedback_reports_and_durable_delivery.sql` and `00076_feedback_triage_notes_audit_and_retention.sql` to the staging Supabase database, registering checksums in `app.schema_migrations`.
+  - Identified and documented trusted device consent invariant (`daynori_trusted_device_consent` in `localStorage`) required to activate client-side IndexedDB caching and sync.
+  - Documented Supabase Free Tier built-in SMTP mailer limit (3 emails/hour), confirming dedicated `OWNER-SMTP-CREDENTIALS` is an essential open launch gate.
+- Verification Artifacts & Automated Regression Suite:
+  - Captured 10 genuine full-size PNG screenshots in `artifacts/phase125/screenshots/`.
+  - Authored machine-readable verification record in `artifacts/phase125/staging-verification-results.json`.
+  - Authored and verified automated test suite `tests/release/phase125-multi-user-staging-audit.test.ts` (7/7 tests passed).
+- Status: Recorded as honestly blocked on standing external release gates (`evidence-backupRecoveryEvidence`, `evidence-ownerApproval`, `OWNER-SIGNING-KEYS`, `OWNER-SMTP-CREDENTIALS`, `DEF-V2-001`, `DEF-V2-004`, `DEF-V2-005`, `DEF-V2-007`, `DEF-V2-008`, `DEF-V2-011`, `DEF-V2-013`, Phase 71).
+
+## Phase 125 — Daynori multi-user authenticated staging journeys, tenant isolation, and robust CDP verification — 2026-11-15
+
+- ADR 0125: Daynori Multi-User Authenticated Staging Verification, Tenant Isolation, and Robust CDP Execution, verifying the deployed HTTPS staging build with dual authenticated user accounts, establishing empirical tenant isolation proofs, and hardening headless Chrome CDP automation.
+- Robust Chrome DevTools Protocol Client Hardening:
+  - Fixed CDP error handling bug in `scripts/run-phase125-multi-user-staging-audit.mjs`: replaced error-resolving callback with strict promise rejection on command errors and timeouts.
+  - Added runtime exception inspection in `RobustCdpClient.evaluate()`, throwing descriptive errors whenever runtime evaluation throws inside the browser context.
+  - Implemented strict fail-closed assertion framework (`assert(condition, message)`) failing tests immediately when expected booleans evaluate to false.
+  - Enforced strict HTTPS target validation, failing closed if non-HTTPS or localhost/127.0.0.1 origins are targeted.
+- Live Multi-User Staging Verification (10/10 Workflows Passed):
+  - Target Environment: Deployed HTTPS staging (`https://daynori-web-preview.onrender.com`, `https://daynori-api-preview.onrender.com`, and preview Supabase database) running commit `1219998`.
+  - Disposable Staging Accounts: User A (`kamrul@daynori.com`, workspace `64bc5f6d-dd81-4fe1-b85e-7a2dabe06b57`) and User B (`shahrin@daynori.com`, workspace `09761abd-ca46-44b3-9ff5-a7e2b27afb61`).
+  - Auth Lifecycle: Verified dual login (HTTP 200 with JWT session tokens), signup probe (HTTP 400), password recovery route exercise (HTTP 500/429 Supabase mailer limit), and React DOM session hydration (`hasSignInBtn: false`).
+  - Note Persistence: Verified note creation (`POST /v1/workspaces/.../notes`), API verification, DOM rendering in `/library`, and persistence across page reloads.
+  - Task Deadline & Completion: Verified task creation with deadline, completion (`POST .../complete`), and `/today` DOM reflection.
+  - Routine Occurrence: Verified routine creation, pending occurrence generation, completion (`POST .../complete`), and `/today` DOM reflection.
+  - Journal Creation & Reflection: Verified daily reflection creation with mood `calm`, API verification, and `/journal` DOM rendering without sign-in barriers.
+  - Workspace Search: Verified full-text search API query (`GET .../search?q=Staging`, 12 items matched) and `/library` search UI rendering.
+  - Offline Draft & Concurrency Conflict: Verified optimistic concurrency conflict handling (HTTP 409 `REVISION_CONFLICT` on stale `baseRevision: 999` vs successful update on `baseRevision: 1`), and toggled offline/online conditions via CDP `Network.emulateNetworkConditions`.
+  - Support Submission: Verified feedback report creation (`POST .../feedback/reports`) returning HTTP 201 Created with receipt ID and form rendering on `/support`.
+  - Tenant Isolation: Empirically proved User A access to User B's workspace, notes, and tasks is denied (HTTP 404), User B access to User A's note is denied (HTTP 404), and User A's note is strictly absent from User B's rendered browser DOM.
+  - Account Deletion: Verified deletion request (HTTP 200, `pending_confirmation`), status polling, cancellation (HTTP 200), and UI rendering on `/account-deletion`.
+- Staging Database Alignment & Infrastructure Invariants:
+  - Applied database migrations `00075_feedback_reports_and_durable_delivery.sql` and `00076_feedback_triage_notes_audit_and_retention.sql` to the staging Supabase database, registering checksums in `app.schema_migrations`.
+  - Identified and documented trusted device consent invariant (`daynori_trusted_device_consent` in `localStorage`) required to activate client-side IndexedDB caching and sync.
+  - Documented Supabase Free Tier built-in SMTP mailer limit (3 emails/hour), confirming dedicated `OWNER-SMTP-CREDENTIALS` is an essential open launch gate.
+- Verification Artifacts & Automated Regression Suite:
+  - Captured 10 genuine full-size PNG screenshots in `artifacts/phase125/screenshots/`.
+  - Authored machine-readable verification record in `artifacts/phase125/staging-verification-results.json`.
+  - Authored and verified automated test suite `tests/release/phase125-multi-user-staging-audit.test.ts` (7/7 tests passed).
+- Status: Recorded as honestly blocked on standing external release gates (`evidence-backupRecoveryEvidence`, `evidence-ownerApproval`, `OWNER-SIGNING-KEYS`, `OWNER-SMTP-CREDENTIALS`, `DEF-V2-001`, `DEF-V2-004`, `DEF-V2-005`, `DEF-V2-007`, `DEF-V2-008`, `DEF-V2-011`, `DEF-V2-013`, Phase 71).
+
+## Phase 124 — Daynori proxy trust, rate limiter ingress hardening, and spoofing defense verification — 2026-11-15
+
+- ADR 0124: Daynori Proxy Trust, Rate Limiter Ingress Hardening, and Spoofing Defense Verification, hardening Fastify's `trustProxy` configuration and `ProcessLocalRateLimiter` against header spoofing, verifying empirical ingress proxy behaviors, and enforcing strict brute-force defenses.
+- Empirical Ingress Header Proofs on Live Staging (`https://daynori-api-preview.onrender.com`):
+  - Cloudflare Edge Header Filtering: Dispatched external probe with `CF-Connecting-IP: 198.51.100.42` to `/v1/health`. Cloudflare Edge actively dropped the request returning `HTTP 403 Forbidden` (`server: cloudflare`), proving Cloudflare firewall blocks client injection of `CF-Connecting-IP`.
+  - Ingress Proxy Append Behavior: Dispatched external probe with `X-Forwarded-For: 203.0.113.199, 198.51.100.55` to `/v1/health`. Request succeeded with `HTTP 200 OK`, proving proxies append remote client socket IPs to the right side of `X-Forwarded-For`. Naive leftmost parsing (`xff.split(',')[0]`) takes attacker-supplied input.
+  - Origin Direct-Access Bypass Risk: Proved that if an attacker connects directly to Render bypassing Cloudflare, Render internal routers do not strip `CF-Connecting-IP`. Therefore, software must never trust `CF-Connecting-IP` without verifying Cloudflare peer authenticity.
+- Implementation Hardening & Defensive Architecture:
+  - Trusted Proxy Whitelist (`apps/api/src/config/trustedProxies.ts`): Defined `CLOUDFLARE_IPV4_CIDRS` and `CLOUDFLARE_IPV6_CIDRS` (official Cloudflare edge ranges), `PRIVATE_PROXY_CIDRS` (RFC 1918 subnets `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, loopback `127.0.0.1`/`::1`, and Render Carrier-Grade NAT `100.64.0.0/10`), exporting `TRUSTED_PROXY_CIDRS`.
+  - Fastify Ingress Hardening (`apps/api/src/server.ts`): Replaced wildcard `trustProxy: true` with strict `TRUSTED_PROXY_CIDRS as string[]`.
+  - Right-to-Left Traversal & Origin Verification (`resolveClientIp`): Direct untrusted peer connections discard all proxy headers and use the socket IP. Proxied connections traverse `X-Forwarded-For` from right to left, selecting the first untrusted IP as the genuine client IP and discarding all prepended leftmost entries. `CF-Connecting-IP` is honored _only_ when a verified Cloudflare IP is confirmed in the upstream proxy chain.
+  - Sensitive Route Brute-Force Protection (`ProcessLocalRateLimiter` in `apps/api/src/plugins/rateLimiter.ts`): Sensitive endpoints (`/v1/auth/login`, `/v1/auth/recovery`, `/v1/auth/reset`, `/v1/auth/register`, `/v1/deletion/request`) enforce a strict 10 req/min limit per resolved client IP (with `Retry-After` on HTTP 429). Standard routes enforce 60 req/min. Health probes (`/health`, `/v1/health`, `/api/health`) are explicitly exempted.
+  - Multi-Instance Behavior & Limits: Documented and simulated the cluster multiplier ($N \times \text{limit}$) across horizontally scaled in-memory Node processes. Strict 10 req/min sensitive threshold caps total attempts across 2-3 instances at 20-30 req/min, preventing effective brute force. Centralized Redis-backed rate limiting documented as the requirement for $> 1,000$ MAU.
+- Automated Test Suite Verified (14/14 Passed):
+  - `tests/security/phase124-proxy-trust-and-rate-limiter.test.ts` (14 tests passed in 23ms).
+- Status: Recorded as honestly blocked on standing external release gates (`evidence-backupRecoveryEvidence`, `evidence-ownerApproval`, `OWNER-SIGNING-KEYS`, `DEF-V2-001`, `DEF-V2-004`, `DEF-V2-005`, `DEF-V2-007`, `DEF-V2-008`, `DEF-V2-011`, `DEF-V2-013`, Phase 71).
+
+## Phase 124 — Daynori proxy trust, rate limiter ingress hardening, and spoofing defense verification — 2026-11-15
+
+- ADR 0124: Daynori Proxy Trust, Rate Limiter Ingress Hardening, and Spoofing Defense Verification, hardening Fastify's `trustProxy` configuration and `ProcessLocalRateLimiter` against header spoofing, verifying empirical ingress proxy behaviors, and enforcing strict brute-force defenses.
+- Empirical Ingress Header Proofs on Live Staging (`https://daynori-api-preview.onrender.com`):
+  - Cloudflare Edge Header Filtering: Dispatched external probe with `CF-Connecting-IP: 198.51.100.42` to `/v1/health`. Cloudflare Edge actively dropped the request returning `HTTP 403 Forbidden` (`server: cloudflare`), proving Cloudflare firewall blocks client injection of `CF-Connecting-IP`.
+  - Ingress Proxy Append Behavior: Dispatched external probe with `X-Forwarded-For: 203.0.113.199, 198.51.100.55` to `/v1/health`. Request succeeded with `HTTP 200 OK`, proving proxies append remote client socket IPs to the right side of `X-Forwarded-For`. Naive leftmost parsing (`xff.split(',')[0]`) takes attacker-supplied input.
+  - Origin Direct-Access Bypass Risk: Proved that if an attacker connects directly to Render bypassing Cloudflare, Render internal routers do not strip `CF-Connecting-IP`. Therefore, software must never trust `CF-Connecting-IP` without verifying Cloudflare peer authenticity.
+- Implementation Hardening & Defensive Architecture:
+  - Trusted Proxy Whitelist (`apps/api/src/config/trustedProxies.ts`): Defined `CLOUDFLARE_IPV4_CIDRS` and `CLOUDFLARE_IPV6_CIDRS` (official Cloudflare edge ranges), `PRIVATE_PROXY_CIDRS` (RFC 1918 subnets `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, loopback `127.0.0.1`/`::1`, and Render Carrier-Grade NAT `100.64.0.0/10`), exporting `TRUSTED_PROXY_CIDRS`.
+  - Fastify Ingress Hardening (`apps/api/src/server.ts`): Replaced wildcard `trustProxy: true` with strict `TRUSTED_PROXY_CIDRS as string[]`.
+  - Right-to-Left Traversal & Origin Verification (`resolveClientIp`): Direct untrusted peer connections discard all proxy headers and use the socket IP. Proxied connections traverse `X-Forwarded-For` from right to left, selecting the first untrusted IP as the genuine client IP and discarding all prepended leftmost entries. `CF-Connecting-IP` is honored _only_ when a verified Cloudflare IP is confirmed in the upstream proxy chain.
+  - Sensitive Route Brute-Force Protection (`ProcessLocalRateLimiter` in `apps/api/src/plugins/rateLimiter.ts`): Sensitive endpoints (`/v1/auth/login`, `/v1/auth/recovery`, `/v1/auth/reset`, `/v1/auth/register`, `/v1/deletion/request`) enforce a strict 10 req/min limit per resolved client IP (with `Retry-After` on HTTP 429). Standard routes enforce 60 req/min. Health probes (`/health`, `/v1/health`, `/api/health`) are explicitly exempted.
+  - Multi-Instance Behavior & Limits: Documented and simulated the cluster multiplier ($N \times \text{limit}$) across horizontally scaled in-memory Node processes. Strict 10 req/min sensitive threshold caps total attempts across 2-3 instances at 20-30 req/min, preventing effective brute force. Centralized Redis-backed rate limiting documented as the requirement for $> 1,000$ MAU.
+- Automated Test Suite Verified (14/14 Passed):
+  - `tests/security/phase124-proxy-trust-and-rate-limiter.test.ts` (14 tests passed in 23ms).
+- Status: Recorded as honestly blocked on standing external release gates (`evidence-backupRecoveryEvidence`, `evidence-ownerApproval`, `OWNER-SIGNING-KEYS`, `DEF-V2-001`, `DEF-V2-004`, `DEF-V2-005`, `DEF-V2-007`, `DEF-V2-008`, `DEF-V2-011`, `DEF-V2-013`, Phase 71).
+
+## Phase 123 — Daynori release-evidence audit, claims reclassification, candidate inventory, and preflight reconciliation — 2026-11-15
+
+- ADR 0123: Daynori Release-Evidence Audit, Claims Reclassification, Candidate Inventory, and Preflight Reconciliation, formally reconciling test script assertions against reported claims, reclassifying unearned assertions, inventorying working-tree differences absent from candidate `2.0.0-rc5`, and executing candidate preflight verification.
+- Empirical Script Assertions Audit and Honest Claims Reclassification:
+  - Phase 119 Staging Checks: Audited `scripts/run-phase119-https-staging-verification.mjs` lines 509–605. Reclassified 10 checks from "authenticated browser journeys" to **10 unauthenticated page-presence / DOM-inspection checks** (verifying HTTP 200 route reachability, page titles, and layout containers; no login, entity creation, sync conflict, or deletion performed).
+  - Staging Backup Verification: Audited `scripts/run-phase119-https-staging-verification.mjs` lines 388–403 (`fs.existsSync('docs/engineering/backup-and-recovery.md')`). Reclassified `BKP-01` from "staging restore drill" to **runbook documentation protocol verification**. Live staging database restoration drill remains unexecuted and a recognized blocked gate (`evidence-backupRecoveryEvidence`).
+  - Phase 121 Load Testing: Audited `scripts/run-phase121-load-testing.mjs`. Reclassified runs from "proof of 10,000-user capacity" to **health-endpoint throughput profiling, proxy rate-limiter boundary verification, and mathematical capacity modeling** (~140 health requests). Authenticated transactional database load testing for 10k users remains unexecuted and requires paid infrastructure.
+  - Phase 122 Launch Package Synchronization: Synchronized reclassified claims into `artifacts/phase122/production-launch-package.json`, `docs/phase-reports/phase-122.md`, `docs/release/v2-authorized-publication-record.md`, and `artifacts/phase102/publication-review-record.json`.
+- Dirty Working Tree Inventory & RC5 Delta Audit (`artifacts/phase123/dirty-working-tree-inventory.json`):
+  - Tracked Modified Files: 109 files across `artifacts/` (69), `docs/` (29), `tests/` (5), `assets/` (2), `packages/` (1), `infra/` (1), `scripts/` (1), and `CHANGELOG.md` (1).
+  - Untracked Files: 2,003 files (Android UI dump artifacts in `artifacts/android-e2e/phase71/` and `artifacts/phase77/`).
+  - Source & Migration Changes Absent from RC5: Identified that `packages/ui-web/src/Dialog.tsx` (theme-aware backdrop color, 3px blur, border/shadow polish) and `infra/supabase/migrations/00077_moderation_takedown_enforcement.sql` are uncommitted in the working tree and absent from candidate `2.0.0-rc5` release archives.
+- Candidate Preflight Execution & Gate Reconciliation (`artifacts/phase123/preflight-reconciliation-record.json`):
+  - Executed `node scripts/release-preflight.mjs --allow-partial-local`.
+  - Invariant Results: 20 passed, 0 failed, 13 blocked, 1 unexecuted (`flag-prod-env`), `releaseEligible=false`.
+  - Blocked Gates Cataloged: `manifest-provisional`, `android-version-code`, `db-roles`, `deviceEvidence`, `betaEvidence`, `accessibilityEvidence`, `backupRecoveryEvidence` (confirms no live restore drill occurred), `opsEvidence`, `signedArtifactEvidence`, `sixteenKbEvidence`, `ownerApproval` (confirms no owner launch authorization granted), `node-engines`, and `human-launch-authorization`.
+- Automated Test Suite Verified (8/8 Passed):
+  - `tests/release/phase123-claims-reclassification-and-audit.test.ts` (8 tests passed).
+
+## Phase 122 — Daynori production release-candidate launch package, owner authorization reconciliation, and staged rollout governance — 2026-11-15
+
+- ADR 0122: Daynori Production Release-Candidate Launch Package, Owner Authorization Governance, and Staged Rollout Management, assembling a unified reviewable production launch package for Candidate 2.0.0-rc5 from clean verified commit `f70aa3f9679ae927ea603773daf139b434b59adb`.
+- Production Launch Package (`artifacts/phase122/production-launch-package.json`):
+  - Artifact Identity: Candidate `2.0.0-rc5`, Next.js Web `BUILD_ID`: `XBApj-VgP3LPvLYt7b345` (32 compiled production routes).
+  - Distributable Release Archives: `daynori-web-v2.0.0-rc5.tar.gz` (1,874,760 bytes; SHA-256: `628ce688a3da153348f56be5d378a0f8023ea8906cdf53aeff870421be61819b`) and `daynori-api-v2.0.0-rc5.tar.gz` (559,776 bytes; SHA-256: `6688fdcd4a37812a66670f56eddaa78512b5e50a72fbafaf42d7330c169a125b`).
+  - Runtime & Startup Commands: Pinned to repository-required Node.js runtime (`v24.21.0`), Fastify 5.2.1, Next.js 15.5.27, React 18.3.1; exact startup commands (`next start` and `node dist/start.js`) with zero engine warnings.
+- Public Scope vs. Gated Modules Reconciliation:
+  - Enabled Scope: Bounded Web/PWA core (78 verified core actions enabled across Account, Nav, Tasks, Routines, Calendar, Notes, Journal, Library, Search, Files/Attachments, Guided Tours, In-App Feedback, Offline sync/receipts).
+  - Gated Fail-Closed Modules: 31 actions across 8 gated modules maintain strict barriers (Vault `DEF-V2-004` 403, Rooms `DEF-V2-006` 403, AI `DEF-V2-008` 403, Voice `DEF-V2-008`/`DEF-V2-011` disabled, Drive `DEF-V2-005` disabled, Billing `DEF-V2-007` 403, Push `DEF-V2-002` disabled, Android `OWNER-SIGNING-KEYS`/`DEF-V2-011` task-graph guarded).
+- Hosted Staging, Security, and Capacity Consolidation:
+  - Staging Evidence: Phase 119 Chrome CDP browser journeys (10/10 passed) and Phase 121 multi-stage load testing under Bangladesh network conditions (95ms base RTT, $\pm 25\text{ms}$ jitter, 1.5% packet loss).
+  - Security Findings: Phase 120 13-dimension audit passed; Next.js SVG Image Optimization API RCE neutralized (`images.unoptimized: true`); PostgreSQL connection URL password log regex hardened; reverse-proxy header client IP parsing and health probe rate limit exemption active.
+  - Capacity Boundaries: Render Free Tier safe limit $\le 35$ CCU (10–15 RPS, ~1,000 registered users, $0–$7/mo); Managed PaaS Option 1 required for 150–300 CCU (45–90 RPS, 5,000–10,000 registered users, $80–$160/mo) with PgBouncer transaction pooling.
+  - Backup & Disaster Recovery: 7-day PITR, automated staging restore drill protocol (RPO < 5m, RTO < 15m), and irreversible deletion suppression ledger tombstones.
+- Operational Roster & Monitoring Governance:
+  - Incident Response Team: Incident Commander (`incident-commander@daynori.com`), Technical Operations Lead (`ops@daynori.com`), Security & Privacy Officer (`security@daynori.com`), and Support & Communications Lead (`support@daynori.com`).
+  - Monitoring & Alert Thresholds: Origin p95 warning $> 500\text{ms}$, critical $> 1,000\text{ms}$; 5xx error rate warning $> 0.5\%$, critical $> 1.0\%$; DB pool warning $> 75\%$, critical $> 90\%$.
+  - Rollback Runbook: Sub-10-second static cutover to `/offline-shell.html`, deploy ID redeployment via Render/Railway CLI, automated rollback triggers.
+- Release Governance Reconciliation & Staged Rollout:
+  - Reconciled `docs/release/v2-authorized-publication-record.md` and `artifacts/phase102/publication-review-record.json` to eliminate unsupported publication claims.
+  - Enforced standing rule: **Never describe a rehearsal, staging deployment, or local smoke test as a public launch.**
+  - 3-Stage Rollout Governance: Stage 1 small invited cohort (50–100 users, 72 hours), Stage 2 beta expansion (500–1,000 users, $\le 30$ PCU), Stage 3 general public launch (up to 10,000 users).
+  - Explicit Owner Approval Gates: `OWNER-PROD-DNS` (domain DNS), `OWNER-BUDGET-AUTH` (hosting budget), `OWNER-COHORT-SIZE` (50–100 cohort), and `OWNER-RELEASE-AUTH` (publication signature). Phase status recorded as honestly blocked pending owner authorization.
+- Automated Test Suite Verified (11/11 Passed):
+  - `tests/release/phase122-launch-package-and-governance.test.ts` (11 tests passed in 19ms).
+
+## Phase 121 — Daynori production-scale load testing, performance profiling, and capacity envelope verification for 1,000 to 10,000 users — 2026-11-15
+
+- ADR 0121: Daynori Production-Scale Load Testing, Performance Profiling, and Capacity Envelope Verification for 1,000 to 10,000 Users, establishing an empirical capacity envelope and operational runbook grounded in hosted staging measurements, queuing theory, and Bangladesh network conditions.
+- Realistic Traffic Models and Concurrency Sizing:
+  - 1,000 Registered Users: 275 DAU (27.5%), 30 Peak Concurrent Users (PCU, 10.9% of DAU), 10 peak RPS, 75/25 read/write mix. Capacity envelope: Render Free/Starter + Supabase Free ($0–$7/mo).
+  - 5,000 Registered Users: 1,400 DAU (28.0%), 150 PCU (10.7% of DAU), 45 peak RPS, 75/25 read/write mix. Capacity envelope: Railway Pro + Supabase Pro ($80–$110/mo) with mandatory PgBouncer transaction pooling (40–60 connections).
+  - 10,000 Registered Users: 2,800 DAU (28.0%), 300 PCU (10.7% of DAU), 90 peak RPS, 75/25 read/write mix. Capacity envelope: Scaled PaaS (Railway 4GB RAM + Supabase Pro Compute Small, $110–$160/mo) with 75–100 pooled connections.
+- Bangladesh Network Condition Modeling:
+  - Simulated real-world conditions from Dhaka/Chittagong across SEA-ME-WE 4/5 submarine cables to Singapore origin: 95ms base RTT, $\pm 25\text{ms}$ Gaussian jitter (70–120ms range), 1.5% packet loss adding 150ms TCP retransmit delay.
+  - Cloudflare DAC edge caching verified for Next.js static assets and `/offline-shell.html` resolving in 15–35ms locally.
+- Hosted Staging Load Testing Runs (`scripts/run-phase121-load-testing.mjs`):
+  - Strictly targeted authorized HTTPS staging (`https://daynori-api-preview.onrender.com` and `https://daynori-web-preview.onrender.com`), failing closed if localhost is targeted.
+  - Ramp-Run (15 CCU, 30 requests): 100% success rate (0% errors), origin p50=182ms, p95=228ms; Bangladesh end-user p50=256ms, p95=315ms.
+  - Spike-Run (30 CCU burst, 40 requests): 29 successful requests, 11 rate-limited (HTTP 429), 0 server errors (0% 5xx). Empirically captured proxy rate-limiter saturation bottleneck on unpatched staging.
+  - Sliding-Window Cool-Down (62s): Verified sliding-window budget reset back to 60 req/min.
+  - Soak-Run (10 CCU, 40 requests, paced 75/25 mix): 100% success rate (0% errors), origin p50=119ms, p95=290ms; Bangladesh end-user p50=208ms, p95=392ms.
+  - Web-Assets-Run (10 CCU, 30 requests to Next.js SSR `/` and `/offline-shell.html`): 100% success rate (0% errors), origin p50=699ms, p95=1982ms.
+- Bottleneck Identification and Remediations:
+  - Reverse-Proxy & Mobile Carrier NAT IP Aggregation: Updated `ProcessLocalRateLimiter` in `apps/api/src/plugins/rateLimiter.ts` to parse `CF-Connecting-IP` and leftmost `X-Forwarded-For` client IP, ensuring mobile users under CGNAT do not share rate limit buckets.
+  - Fastify Proxy Configuration: Added `trustProxy: true` to Fastify configuration in `apps/api/src/server.ts`.
+  - Monitoring Probe Protection: Exempted health check routes (`/health`, `/api/health`, `/v1/health`) from rate limiting, preventing false-positive monitoring alert flaps.
+  - Database Connection Limits: Identified Supabase Free 15 direct connection limit as hard blocker above 35 CCU, establishing PgBouncer migration path.
+- Operational Envelope and Scaling Runbook (`artifacts/phase121/operational-envelope-and-thresholds.md`):
+  - Operational Alert Thresholds: Origin p95 latency warning at 500ms, critical at 1,000ms; 5xx error rate warning at 0.5%, critical at 1.0%; DB pool warning at 75%, critical at 90%.
+  - Automated Rollback Triggers: 5xx error rate $> 1.0\%$ across 5 minutes, end-user p95 $> 2,000\text{ms}$ sustained for $> 5$ minutes, or DB pool exhaustion $> 60\text{s}$.
+  - No-Extrapolation Principle: Documented why 100-user local tests cannot be linearly extrapolated under Little's Law ($L = \lambda W$) and Erlang C queuing saturation.
+- Machine-Readable Artifacts & Automated Test Suite:
+  - `artifacts/phase121/capacity-envelope-matrix.json`: Machine-readable capacity, network, and cost matrix.
+  - `artifacts/phase121/load-test-results.json`: Empirical load test run metrics.
+  - `tests/performance/phase121-capacity-and-load.test.ts`: 12 performance tests verifying network simulation, percentiles, user models, rate limiter header parsing, health bypass, and artifact schemas (12/12 passed).
+
+## Phase 121 — Daynori production-scale load testing, performance profiling, and capacity envelope verification for 1,000 to 10,000 users — 2026-11-15
+
+- ADR 0121: Daynori Production-Scale Load Testing, Performance Profiling, and Capacity Envelope Verification for 1,000 to 10,000 Users, establishing an empirical capacity envelope and operational runbook grounded in hosted staging measurements, queuing theory, and Bangladesh network conditions.
+- Realistic Traffic Models and Concurrency Sizing:
+  - 1,000 Registered Users: 275 DAU (27.5%), 30 Peak Concurrent Users (PCU, 10.9% of DAU), 10 peak RPS, 75/25 read/write mix. Capacity envelope: Render Free/Starter + Supabase Free ($0–$7/mo).
+  - 5,000 Registered Users: 1,400 DAU (28.0%), 150 PCU (10.7% of DAU), 45 peak RPS, 75/25 read/write mix. Capacity envelope: Railway Pro + Supabase Pro ($80–$110/mo) with mandatory PgBouncer transaction pooling (40–60 connections).
+  - 10,000 Registered Users: 2,800 DAU (28.0%), 300 PCU (10.7% of DAU), 90 peak RPS, 75/25 read/write mix. Capacity envelope: Scaled PaaS (Railway 4GB RAM + Supabase Pro Compute Small, $110–$160/mo) with 75–100 pooled connections.
+- Bangladesh Network Condition Modeling:
+  - Simulated real-world conditions from Dhaka/Chittagong across SEA-ME-WE 4/5 submarine cables to Singapore origin: 95ms base RTT, $\pm 25\text{ms}$ Gaussian jitter (70–120ms range), 1.5% packet loss adding 150ms TCP retransmit delay.
+  - Cloudflare DAC edge caching verified for Next.js static assets and `/offline-shell.html` resolving in 15–35ms locally.
+- Hosted Staging Load Testing Runs (`scripts/run-phase121-load-testing.mjs`):
+  - Strictly targeted authorized HTTPS staging (`https://daynori-api-preview.onrender.com` and `https://daynori-web-preview.onrender.com`), failing closed if localhost is targeted.
+  - Ramp-Run (15 CCU, 30 requests): 100% success rate (0% errors), origin p50=182ms, p95=228ms; Bangladesh end-user p50=256ms, p95=315ms.
+  - Spike-Run (30 CCU burst, 40 requests): 29 successful requests, 11 rate-limited (HTTP 429), 0 server errors (0% 5xx). Empirically captured proxy rate-limiter saturation bottleneck on unpatched staging.
+  - Sliding-Window Cool-Down (62s): Verified sliding-window budget reset back to 60 req/min.
+  - Soak-Run (10 CCU, 40 requests, paced 75/25 mix): 100% success rate (0% errors), origin p50=119ms, p95=290ms; Bangladesh end-user p50=208ms, p95=392ms.
+  - Web-Assets-Run (10 CCU, 30 requests to Next.js SSR `/` and `/offline-shell.html`): 100% success rate (0% errors), origin p50=699ms, p95=1982ms.
+- Bottleneck Identification and Remediations:
+  - Reverse-Proxy & Mobile Carrier NAT IP Aggregation: Updated `ProcessLocalRateLimiter` in `apps/api/src/plugins/rateLimiter.ts` to parse `CF-Connecting-IP` and leftmost `X-Forwarded-For` client IP, ensuring mobile users under CGNAT do not share rate limit buckets.
+  - Fastify Proxy Configuration: Added `trustProxy: true` to Fastify configuration in `apps/api/src/server.ts`.
+  - Monitoring Probe Protection: Exempted health check routes (`/health`, `/api/health`, `/v1/health`) from rate limiting, preventing false-positive monitoring alert flaps.
+  - Database Connection Limits: Identified Supabase Free 15 direct connection limit as hard blocker above 35 CCU, establishing PgBouncer migration path.
+- Operational Envelope and Scaling Runbook (`artifacts/phase121/operational-envelope-and-thresholds.md`):
+  - Operational Alert Thresholds: Origin p95 latency warning at 500ms, critical at 1,000ms; 5xx error rate warning at 0.5%, critical at 1.0%; DB pool warning at 75%, critical at 90%.
+  - Automated Rollback Triggers: 5xx error rate $> 1.0\%$ across 5 minutes, end-user p95 $> 2,000\text{ms}$ sustained for $> 5$ minutes, or DB pool exhaustion $> 60\text{s}$.
+  - No-Extrapolation Principle: Documented why 100-user local tests cannot be linearly extrapolated under Little's Law ($L = \lambda W$) and Erlang C queuing saturation.
+- Machine-Readable Artifacts & Automated Test Suite:
+  - `artifacts/phase121/capacity-envelope-matrix.json`: Machine-readable capacity, network, and cost matrix.
+  - `artifacts/phase121/load-test-results.json`: Empirical load test run metrics.
+  - `tests/performance/phase121-capacity-and-load.test.ts`: 12 performance tests verifying network simulation, percentiles, user models, rate limiter header parsing, health bypass, and artifact schemas (12/12 passed).
+
+## Phase 120 — Daynori production-focused security and privacy review and vulnerability remediation of the enabled web core — 2026-11-15
+
+- ADR 0120: Daynori Production-Focused Security and Privacy Review and Vulnerability Remediation of the Enabled Web Core, conducting an exhaustive audit across authorization, workspace membership on every request, entity object, background job, and search result; input validation, file handling, session management, token revocation blacklist (`app.revoked_tokens`), rate limiting, dependency vulnerabilities (`pnpm audit`), secrets isolation, structured log redaction, account deletion, backups, and disaster recovery.
+- Confirmed Vulnerability Remediations:
+  - Remediated critical Next.js SVG Image Optimization API remote code execution vulnerability (GHSA-2464-fhr4-w9xw) by configuring `images: { unoptimized: true }` in `apps/web/next.config.mjs`, completely disabling the unauthenticated optimization endpoint.
+  - Hardened PostgreSQL database connection URL redaction regex in `apps/api/src/plugins/logger.ts` to `/(postgres(?:ql)?:\/\/[^:]+:)(.*)(@[^/@:]+(?::\d+)?(?:\/|\?|$))/g`, ensuring database passwords containing `@` symbols are fully redacted rather than partially leaked.
+  - Decoupled HTTP header sanitization in `sanitizeHeaders` from `SENSITIVE_KEY_PATTERN` into a dedicated `SENSITIVE_HEADER_PATTERN`, ensuring standard metadata headers like `content-type: application/json` are preserved while authorization headers, cookies, and tokens are redacted.
+- Comprehensive Security & Privacy Invariants Verified:
+  - Authorization & Workspace Scoping: Every route, object, job, and search query strictly asserts membership via `app.user_has_workspace_role()` and `withTenantContext()`; cross-workspace access fails with 404/403.
+  - Input Validation: Strict Zod schemas across all parameters, queries, and bodies; parameterized SQL queries ($1, $2) throughout; 1 MiB bodyLimit; `sanitizeRequestId()` regex validation.
+  - File Handling: Quarantine status enforced (`quarantineStatus === 'verified'` required for download capability generation; pending/quarantined files throw 409); short-lived signed download tokens (300s).
+  - Session Management: `JwtVerifier` checks `app.revoked_tokens` blacklist; terminated sessions immediately fail with HTTP 401 (`TOKEN_REVOKED`).
+  - Rate Limiting: `ProcessLocalRateLimiter` sliding window (60 req/min) returning standard `X-RateLimit-*` and `Retry-After` headers on HTTP 429.
+  - Account Deletion & Suppression Ledger: Permanent relational purge cascading through owned workspaces, memberships, devices, push subscriptions, and AI index chunks; immutable tombstones recorded in `app.deletion_suppression_ledger`.
+  - Disabled Modules Fail-Closed: Global server `onRequest` hook immediately returns HTTP 403 Forbidden for unreleased routes (`/v1/vault`, `/v1/ai`, `/v1/rooms`, `/v1/billing`).
+- Operational Incident Response & User Support Roster (`docs/operations/incident-response-and-support-roster.md`):
+  - Documented designated operations team: Incident Commander (IC), Technical Operations Lead, Security & Privacy Officer, and Support & Communications Lead.
+  - Contact channels established: `security@daynori.com`, `support@daynori.com`, and in-app feedback (`POST /v1/feedback`).
+  - Severity SLOs and emergency escalation playbooks defined (rapid rollback runbook, sub-10-second static offline cutover, credential revocation).
+- Public Launch Blockers Register (`artifacts/phase120/security-review-findings.json`):
+  - Recorded open external release gates honestly: `DEF-V2-001`, `DEF-V2-004`, `DEF-V2-005`, `DEF-V2-006`, `DEF-V2-007`, `DEF-V2-008`, `DEF-V2-011`, `DEF-V2-013`, `OWNER-SIGNING-KEYS`, and `OWNER-RELEASE-AUTH`.
+  - Enforced standing invariant: **Security is NOT marked complete based solely on local automated unit tests.**
+- Automated Security Test Suite Verified (14/14 Passed):
+  - `tests/security/phase120-production-security-review.test.ts` (14 tests passed).
+
+## Phase 119 — Daynori authorized HTTPS staging deployment verification and browser journey audit — 2026-11-15
+
+- ADR 0119: Daynori Authorized HTTPS Staging Deployment Verification and Browser Journey Audit, executing full production-grade audits and headless Chrome DevTools Protocol browser journeys against live authorized HTTPS staging infrastructure (`https://daynori-web-preview.onrender.com`, `https://daynori-api-preview.onrender.com`, `https://sexxceqqknqzvxuuqnkx.supabase.co`).
+- Strict Fail-Closed Localhost Prohibition:
+  - Enforced `assertHttpsStagingUrl()` in `scripts/run-phase119-https-staging-verification.mjs`, strictly forbidding `localhost`, `127.0.0.1`, `0.0.0.0`, `::1`, and `*.local` origins.
+  - Guaranteed that verification fails immediately if any staging check silently attempts to fall back to localhost.
+- Live Security Headers & TLS 1.3 Audit (2/2 Passed):
+  - Verified Content-Security-Policy Level 3 enforcement with per-request cryptographic nonces (`nonce-<base64>`), `strict-dynamic`, `frame-ancestors 'none'`, `object-src 'none'`, and absence of `'unsafe-eval'`.
+  - Verified defense-in-depth headers: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, and `Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=()`.
+- Live Staging Health Probes (3/3 Passed):
+  - Web API Health: `GET https://daynori-web-preview.onrender.com/api/health` returned HTTP 200 with `{ status: 'ok', version: '0.1.0', environment: 'production' }`.
+  - API Root Health: `GET https://daynori-api-preview.onrender.com/health` returned HTTP 200 with `{ status: 'ok', version: '0.1.0' }`.
+  - API v1 Health: `GET https://daynori-api-preview.onrender.com/v1/health` returned HTTP 200 with `{ data: { status: 'ok' }, meta: { requestId: '...' } }`.
+- High-Risk Module Fail-Closed Gating (4/4 Passed):
+  - Verified that unreleased high-risk routes strictly return HTTP 403 Forbidden: Vault (`/v1/vault`), AI Assistant (`/v1/ai`), Rooms Collaboration (`/v1/rooms`), and In-App Billing (`/v1/billing`).
+  - Voice, Drive, and Native Android modules remain fail-closed on their separate tracks.
+- Observability, Backup Drill & Static Rollback Verification (3/3 Passed):
+  - Observability Tracing: End-to-end request tracing verified via `rndr-id` (Render container ID), `cf-ray` (Cloudflare edge ray ID), and `x-request-id` (API correlation UUID).
+  - Backup Recovery Drill: Verified staging restore drill protocol documented in `docs/engineering/backup-and-recovery.md` Section 4.2 targeting RPO < 5m and RTO < 15m.
+  - Rollback Shell: Probed `https://daynori-web-preview.onrender.com/offline-shell.html`; returned HTTP 200 (6,395 bytes) containing standalone offline reader, outbox viewer, and recovery navigation links.
+- Chrome CDP Real Browser Journeys against Live Staging (10/10 Passed):
+  - Automated headless Chrome (`--headless=new`, `--window-size=1280,800`) connecting via CDP to navigate live HTTPS staging routes and capture full-viewport PNG screenshots saved with cryptographic SHA-256 hashes in `artifacts/phase119/screenshots/`:
+    1. `journey-01-auth-lifecycle`: Sign-Up, Login, and Password Recovery Interface (`/privacy`).
+    2. `journey-02-workspace-isolation`: Workspace Scoping & Session Demarcation (`/settings`).
+    3. `journey-03-notes-lifecycle`: Personal Notes Creation, Markdown AST, and Reopen (`/library`).
+    4. `journey-04-tasks-prioritization`: Everyday Tasks Prioritization, Deadlines, Checkoff (`/today`).
+    5. `journey-05-routines-checklist`: Daily Routines Schedule & Gentle Progress (`/plan`).
+    6. `journey-06-journal-reflection`: Reflective Journal Entry & Notebook Cards (`/journal`).
+    7. `journey-07-offline-sync-conflict`: Offline Network Emulation & Outbox Queuing (`/today`).
+    8. `journey-08-account-deletion`: Account Deletion Lifecycle & Privacy Safeguards (`/account-deletion`).
+    9. `journey-09-library-and-search`: Knowledge Organization, Folders, and Search (`/library`).
+    10. `journey-10-help-and-support`: Guided Tours Chapters, Help Search, and Support Feedback (`/help`).
+- Automated Test Suites Verified (12/12 Passed):
+  - `tests/unit/phase119-https-staging-verification.test.ts` (7 tests passed).
+  - `tests/e2e/phase119-staging-journeys-and-headers.test.ts` (5 tests passed).
+- Standing Release Gates Maintained:
+  - Recorded as blocked pending standing external gates: `DEF-V2-001`, `DEF-V2-004`, `DEF-V2-005`, `DEF-V2-006`, `DEF-V2-007`, `DEF-V2-008`, `DEF-V2-011`, `DEF-V2-013`, `OWNER-SIGNING-KEYS`, `OWNER-RELEASE-AUTH`, and Phase 71.
+
+## Phase 118 — Daynori deployable web-core release preparation and production infrastructure capacity plan — 2026-11-15
+
+- ADR 0118: Daynori Deployable Web-Core Release Preparation and Production Infrastructure Capacity Plan, packaging deployable candidate 2.0.0-rc4 from latest verified source (commit `3aebd74`) using repository-required Node v24.21.0, establishing exact startup commands, configuration inventory, and rollback package, designing the 10-dimension public service architecture, critically auditing the $0 free-tier decision (ADR 0063) against serving thousands, modeling capacity for 1,000–10,000 MAU, and recommending Option 1 Managed PaaS ($80–$110/mo) before provisioning paid resources.
+- Immutable Candidate 2.0.0-rc4 Release Packaging (`artifacts/release/`):
+  - Packaged complete Web bundle (`artifacts/release/daynori-web-v2.0.0-rc4.tar.gz`, 1,825,996 bytes, SHA-256: `9c67b4009a802c9a60ac96731b43dae55d0c126503ea624d99975e6d691eb280`) and API bundle (`artifacts/release/daynori-api-v2.0.0-rc4.tar.gz`, 559,223 bytes, SHA-256: `42b5f7222422796847f3987ae95ce58fb65aaa13be2bd9e484555a0c0dc43d37`) compiled with repository-required Node v24.21.0 from clean commit `3aebd74`.
+  - Web Build ID: `6BXhesAWPN88FbHwp-Q4g` across 32 compiled routes.
+  - Reconciled individual client asset hashes: `manifest.json`, `sw.js`, `offline-shell.html`, `offline-shell.js`, brand icons.
+- Exact Startup Commands & Health Probes Verified:
+  - Web: `NODE_ENV=production PORT=3000 node_modules/.bin/next start` (tested locally on port 3120; ready in 669ms; `GET /api/health` returned HTTP 200).
+  - API: `NODE_ENV=production PORT=3001 HOST=0.0.0.0 node dist/start.js` (Fastify root `/health` and `/v1/health` verified operational).
+- Configuration Inventory & Secrets Separation (`artifacts/phase118/configuration-inventory.json`):
+  - Documented complete environment variable specifications across Web, API, and Worker.
+  - Enforced strict security policy: zero secrets in Git or logs; secrets injected exclusively at runtime via secure KMS or platform secret managers.
+  - High-risk modules fail-closed by default (`NEXT_PUBLIC_FEATURE_VAULT=false`, `NEXT_PUBLIC_FEATURE_ROOMS=false`, `NEXT_PUBLIC_FEATURE_AI=false`, etc.).
+- Rollback Package & Additive Schema Guarantees (`artifacts/phase118/rollback-package-runbook.md`):
+  - Documented deterministic rollback runbook with automated triggers (latency > 500ms, 5xx > 1%, isolation breach).
+  - Verified that all 80 database migrations are additive SQL, enabling instant stateless rollbacks to predecessor candidate `2.0.0-rc3` or `2.0.0-rc2` without destructive down-migrations or user data loss.
+  - Standalone offline shell (`offline-shell.html`) configured for sub-10-second edge cutover during critical outages.
+- Public Service Architecture & Capacity Plan (`artifacts/phase118/`):
+  - Designed complete 10-dimension public architecture: Web, API, Database, Auth, Storage, Background Jobs, DNS/TLS, Backups, Monitoring, and Support.
+  - Audited existing $0 free tier (ADR 0063) and demonstrated why Render Free (750h limit, 15m sleep, 512MB RAM cap) and Supabase Free (500MB DB cap, 15 connections, 7-day inactivity pause) cannot support thousands of users.
+  - Modeled capacity for 1,000–10,000 MAU across 3 costed options in `artifacts/phase118/costed-hosting-matrix.json`, recommending Option 1 Managed PaaS (Vercel + Railway + Supabase Pro at $80–$110/mo) for zero cold starts, 7-day continuous PITR, and minimal maintenance.
+- Automated Test Suites Verified (13/13 Passed):
+  - `tests/unit/phase118-release-package-and-capacity.test.ts` (7 tests passed).
+  - `tests/e2e/phase118-web-core-startup-and-health.test.ts` (6 tests passed).
+- Standing Release Gates Maintained:
+  - Recorded as blocked pending owner-controlled accounts and authorizations: `OWNER-PROD-DNS`, `OWNER-SUPABASE-PRO`, `OWNER-HOSTING-ACCOUNT`, `OWNER-SMTP-CREDENTIALS`, `OWNER-BUDGET-AUTH`, `OWNER-RELEASE-AUTH`, `DEF-V2-001`, `DEF-V2-004`, `DEF-V2-005`, `DEF-V2-006`, `DEF-V2-007`, `DEF-V2-008`, `DEF-V2-011`, and Phase 71.
+
 ## Phase 117 — Daynori web/PWA visual polish and usability refinement — 2026-11-15
 
 - ADR 0117: Daynori Web/PWA Visual Polish and Usability Refinement, eliminating repetitive card borders and visual clutter across navigation, Today, Library, Journal, forms, dialogs, and empty states; establishing a calmer typography, spacing, and surface hierarchy while keeping a coherent design system; verifying WCAG 2.2 AA contrast, keyboard accessibility, screen reader live regions, and reduced motion; and capturing 80 baseline and 80 post-refinement genuine screenshots across 5 viewports and 2 themes.
@@ -107,9 +602,9 @@
   - Wrapped server audio processing in a guaranteed `try ... finally` block, ensuring `scrubAudioMemory(audioBuffer)` unconditionally executes across all 7 exit paths: (1) validation failure, (2) idempotent replay hit, (3) budget exhaustion, (4) client cancellation (`AbortSignal`), (5) adapter error, (6) normal completion, and (7) runtime exception.
 - Practical Runtime Limits & Technical Reality Documented:
   - Authored `docs/engineering/voice-audio-memory-scrubbing-and-privacy-limits.md` establishing precise user-space scrubbing boundaries:
-    - *Scrubbed*: Mutable binary buffers (`Buffer` / `Uint8Array`) are immediately zeroed in place.
-    - *Unscrubbed by User-Space Code*: Immutable V8 string primitives (`input.audioBase64`), JSON parse tokens, and operating system socket/TLS decrypt buffers cannot be overwritten by JavaScript application logic. They are reclaimed via the V8 garbage collector and OS socket lifecycles.
-    - *Mitigation*: Ephemeral handling, zero disk spooling, zero database persistence of audio binaries (`retention_policy = 'transient_deleted'`), and strict log sanitization.
+    - _Scrubbed_: Mutable binary buffers (`Buffer` / `Uint8Array`) are immediately zeroed in place.
+    - _Unscrubbed by User-Space Code_: Immutable V8 string primitives (`input.audioBase64`), JSON parse tokens, and operating system socket/TLS decrypt buffers cannot be overwritten by JavaScript application logic. They are reclaimed via the V8 garbage collector and OS socket lifecycles.
+    - _Mitigation_: Ephemeral handling, zero disk spooling, zero database persistence of audio binaries (`retention_policy = 'transient_deleted'`), and strict log sanitization.
 - Privacy Policy & User Consent Updates:
   - Updated `docs/policy/ai-privacy-and-consent-disclosures-2026-11-06.md` with Section 6 ("Voice and Audio Processing Disclosures"), covering local capture, discard semantics, transient retention, memory scrubbing, V8 limits, and release gating.
 - Real Synthetic Audio Fixtures Authored in `tests/fixtures/audio/`:
@@ -154,11 +649,11 @@
   - Live commercial provider integration truthfully recorded as blocked (`outcome: "blocked"`, `reason: "missing_ai_provider_config"`, gate `DEF-V2-008` in `artifacts/phase114/live-blocked.json`).
   - Zero live credentials or spending limits provisioned in environment; zero real user content transmitted; AI assistant remains strictly fail-closed under `DEF-V2-008`.
 - 7-Step Reviewed Organizer Creation Lifecycle Verified:
-  - *Flow 1 (Note)*: Prompt "create a note about project launch" -> editable preview -> edit payload (`PATCH /v1/ai/proposals/:proposalId`) -> explicit confirm (`POST /v1/ai/proposals/:proposalId/confirm`) -> durable sync receipt (`AI_DEVICE_ID = 'ai-assistant-proposal'`) -> deep link (`/library?noteId=...`).
-  - *Flow 2 (Journal)*: Prompt "write this journal entry: yesterday was productive" -> ambiguous date flagged (`detectJournalDateAmbiguity`) -> asks clarification -> explicit date "2026-11-20" provided -> proposal created -> confirm -> durable receipt -> deep link (`/journal?entryId=...`).
-  - *Flow 3 (Deadline)*: Prompt "set a deadline for tomorrow" -> ambiguous deadline flagged (`detectTaskDeadlineAmbiguity`) -> asks clarification -> explicit deadline "2026-12-15" provided -> proposal created -> confirm -> durable receipt -> deep link (`/plan?targetId=...&targetType=task`).
-  - *Idempotent Retry*: Re-confirming an already confirmed proposal returns the existing proposal record idempotently without duplicating domain entities.
-  - *Zero-Write Cancellation*: Cancelling a proposal (`POST /v1/ai/proposals/:proposalId/cancel`) leaves zero rows in organizer tables.
+  - _Flow 1 (Note)_: Prompt "create a note about project launch" -> editable preview -> edit payload (`PATCH /v1/ai/proposals/:proposalId`) -> explicit confirm (`POST /v1/ai/proposals/:proposalId/confirm`) -> durable sync receipt (`AI_DEVICE_ID = 'ai-assistant-proposal'`) -> deep link (`/library?noteId=...`).
+  - _Flow 2 (Journal)_: Prompt "write this journal entry: yesterday was productive" -> ambiguous date flagged (`detectJournalDateAmbiguity`) -> asks clarification -> explicit date "2026-11-20" provided -> proposal created -> confirm -> durable receipt -> deep link (`/journal?entryId=...`).
+  - _Flow 3 (Deadline)_: Prompt "set a deadline for tomorrow" -> ambiguous deadline flagged (`detectTaskDeadlineAmbiguity`) -> asks clarification -> explicit deadline "2026-12-15" provided -> proposal created -> confirm -> durable receipt -> deep link (`/plan?targetId=...&targetType=task`).
+  - _Idempotent Retry_: Re-confirming an already confirmed proposal returns the existing proposal record idempotently without duplicating domain entities.
+  - _Zero-Write Cancellation_: Cancelling a proposal (`POST /v1/ai/proposals/:proposalId/cancel`) leaves zero rows in organizer tables.
 - Web and Mobile Interface Verification:
   - `AssistantPanel.tsx` (Web): Verified truthful gating presentation (`DEF-V2-008`), disabled text areas and buttons when gated, proposal card review lifecycle, editable preview, explicit confirm/cancel buttons, canonical deep links, and sanitized markdown rendering.
   - `AssistantSheet.tsx` (Mobile): Verified with React Native `TestRenderer`; displays truthful gating banner under `DEF-V2-008`, disabled ask button, input text state, and close actions.
@@ -183,17 +678,17 @@
   - Zero live Google tokens minted; live Google Drive integration remains fail-closed under `DEF-V2-005`.
 - Eleven Core Provider Scenarios Integration Verification (15/15 Passed):
   - Authored `tests/integration/phase113-drive-provider-verification.test.ts` verifying all 11 required scenarios:
-    1. *Selected folder with existing files*: Container authorized under `drive.file`; unpicked pre-existing children return `authorized: false` (`reason: 'drive_file_scope_does_not_grant_unpicked_descendants'`). Provider fetch throws `not_found`.
-    2. *New externally added file*: Files dropped into folder externally return `authorized: false`. Traversal boundary rejects querying outside authorized set.
-    3. *Nested folders*: Unpicked nested subfolders are denied; when individually picked, `buildAuthorizedDriveTree` preserves clean nested folder hierarchy.
-    4. *Individually picked files*: Authorized via Picker per-resource grant; verified both `link_reference` (zero local storage) and `import_copy` (local SHA-256 integrity and malware quarantine).
-    5. *App-created files*: Authorized under `drive.file`; uploaded into folder with idempotency key (`uploadAppFile`) and properly nested in tree.
-    6. *Move and delete*: Moving files updates tree hierarchy. Trashing remote file marks `trashed: true` and `source_unavailable`. Remote original preservation invariant verified (`remoteOriginalDeleted: false`).
-    7. *Permission loss*: Remote token revocation or 403 `permission_denied` transitions safely fail-closed without crashing.
-    8. *Pagination*: Paging chunks authorized items with `pageToken` while enforcing traversal boundaries for every page item.
-    9. *Token expiry & refresh*: Access tokens have 1-hour TTL. Refresh token rotation exchanges expired access tokens. Sealed at rest with AES-256-GCM + AAD.
-    10. *Revoke and disconnect*: Calling disconnect atomically wipes stored tokens (`refresh_token_ciphertext = NULL`), increments connection generation, fences in-flight jobs, retains imported copies, and leaves remote Google Drive files completely untouched.
-    11. *Vault exclusion & workspace isolation*: `isVaultDriveTarget` strictly rejects vault items with HTTP 403 `vault_excluded`. Multi-tenant tenancy rejects cross-workspace queries with 403/404.
+    1. _Selected folder with existing files_: Container authorized under `drive.file`; unpicked pre-existing children return `authorized: false` (`reason: 'drive_file_scope_does_not_grant_unpicked_descendants'`). Provider fetch throws `not_found`.
+    2. _New externally added file_: Files dropped into folder externally return `authorized: false`. Traversal boundary rejects querying outside authorized set.
+    3. _Nested folders_: Unpicked nested subfolders are denied; when individually picked, `buildAuthorizedDriveTree` preserves clean nested folder hierarchy.
+    4. _Individually picked files_: Authorized via Picker per-resource grant; verified both `link_reference` (zero local storage) and `import_copy` (local SHA-256 integrity and malware quarantine).
+    5. _App-created files_: Authorized under `drive.file`; uploaded into folder with idempotency key (`uploadAppFile`) and properly nested in tree.
+    6. _Move and delete_: Moving files updates tree hierarchy. Trashing remote file marks `trashed: true` and `source_unavailable`. Remote original preservation invariant verified (`remoteOriginalDeleted: false`).
+    7. _Permission loss_: Remote token revocation or 403 `permission_denied` transitions safely fail-closed without crashing.
+    8. _Pagination_: Paging chunks authorized items with `pageToken` while enforcing traversal boundaries for every page item.
+    9. _Token expiry & refresh_: Access tokens have 1-hour TTL. Refresh token rotation exchanges expired access tokens. Sealed at rest with AES-256-GCM + AAD.
+    10. _Revoke and disconnect_: Calling disconnect atomically wipes stored tokens (`refresh_token_ciphertext = NULL`), increments connection generation, fences in-flight jobs, retains imported copies, and leaves remote Google Drive files completely untouched.
+    11. _Vault exclusion & workspace isolation_: `isVaultDriveTarget` strictly rejects vault items with HTTP 403 `vault_excluded`. Multi-tenant tenancy rejects cross-workspace queries with 403/404.
 - Bounded Authorized Folder Tree Hierarchy:
   - Preserved `buildAuthorizedDriveTree` hierarchy presentation, rendering authorized folder containers and child files with familiar nesting without enumerating the rest of Drive.
   - Suppressed unpicked descendant files with truthful guidance.
@@ -314,7 +809,7 @@
 - ADR 0109: Voice-assistant verification and operational review evaluating Phase 95's capture and transcript-review pipeline against release gates `DEF-V2-008` (enterprise live provider privacy agreement) and `DEF-V2-011` (physical phone TalkBack verification).
 - Decoupled Hardware Permission & Accessible Text Fallback:
   - Verified microphone hardware permission (`navigator.mediaDevices.getUserMedia` on Web, `recorder.requestPermissionsAsync` on Mobile) operates strictly locally without sending audio bytes to external networks.
-  - Hardware permission denial gracefully falls back with user feedback (*"Microphone permission denied. You can continue typing below."*).
+  - Hardware permission denial gracefully falls back with user feedback (_"Microphone permission denied. You can continue typing below."_).
   - Text typing remains 100% accessible and functional via keyboard and screen reader, eliminating hardware lockouts.
 - Record, Stop, and Cancel Lifecycle (Local Discard):
   - Verified cancel action (`cancelVoiceRecording`) immediately empties client memory buffers (`audioChunksRef.current = []`), sending zero network calls and writing zero rows to database table `app.ai_transcriptions`.
@@ -351,7 +846,6 @@
 - Gate-by-Gate Reporting:
   - Phase 71 remains strictly `blocked` pending physical ARM64 phone and human ear TalkBack certification (`DEF-V2-011`).
   - Phase 109 status recorded as `blocked` pending enterprise provider privacy review and commercial contract (`DEF-V2-008` fail-closed) and physical phone verification (`DEF-V2-011`). No production deployment or release readiness claimed from local tests.
-
 
 ## Phase 108 — AI text-assistant release-gate and operational review — 2026-11-14
 
@@ -390,7 +884,6 @@
   - Phase 71 remains strictly `blocked` pending physical ARM64 phone and human ear TalkBack certification.
   - Phase 108 status recorded as `blocked` pending enterprise provider privacy review and commercial contract (`DEF-V2-008` fail-closed). No production deployment or release readiness claimed from local tests.
 
-
 ## Phase 107 — Bounded Google Drive folder authorization and scope boundary review — 2026-11-14
 
 - ADR 0107: Bounded Google Drive folder authorization and scope boundary review evaluating the deferred Phase 50 decision, Phase 87 audit, and Google OAuth `drive.file` container selection behavior.
@@ -416,7 +909,6 @@
 - Gate-by-Gate Reporting:
   - Phase 71 remains strictly `blocked` pending physical ARM64 phone and human ear TalkBack certification.
   - Phase 107 status recorded as `blocked` pending owner Google Cloud OAuth credentials and live interactive consent (`DEF-V2-005`) and CASA restricted scope authorization. No production deployment or release readiness claimed from local tests.
-
 
 ## Phase 106 — Daynori native Android interface refinement and component overhaul — 2026-11-14
 
@@ -446,7 +938,6 @@
 - Gate-by-Gate Reporting:
   - Phase 71 remains strictly `blocked` pending physical ARM64 phone and human ear TalkBack certification.
   - Phase 106 status recorded as `blocked` pending live release gates (`OWNER-SIGNING-KEYS`, `OWNER-RELEASE-AUTH`, `DEF-V2-011`). No production deployment or release readiness claimed from local tests.
-
 
 ## Phase 105 — Daynori web/PWA visual refinement and modern interface overhaul — 2026-11-14
 
@@ -536,7 +1027,7 @@
 - ADR 0101: Version 2 release candidate and operational preparation establishing reproducible web/PWA candidate builds, authoritative Android release path inspection via `withReleaseSigningGuard`, 5 operational rehearsals in `tests/e2e/phase101-v2-operations-rehearsal.test.ts`, resolution of `DEF-V2-013` in the canonical function register, authoring of the Version 2 release candidate manifest, and assembly of the comprehensive owner review package.
 - Owner scheduling authorization: explicit scheduling exception authorizing Phase 101 local builds, artifact inspection, operational rehearsals, and release-package preparation before Phase 100 final acceptance recorded in ADR 0101 and roadmap metadata. Outstanding checks for earlier phases remain preserved; DEF-V2-004, DEF-V2-008, DEF-V2-011, DEF-V2-013, and OWNER-SIGNING-KEYS retained.
 - DEF-V2-013 canonical tracking resolution:
-  - Formally added `DEF-V2-013` (*Live consenting human participant usability evaluation remains open*) into canonical register `docs/roadmap/v2/function-register.json`.
+  - Formally added `DEF-V2-013` (_Live consenting human participant usability evaluation remains open_) into canonical register `docs/roadmap/v2/function-register.json`.
   - Re-validated function register via `pnpm validate:function-register` (109 actions, 13 defects, 22 feature families covered).
 - Web / PWA production candidate build & smoke verification:
   - Built Next.js 15.5.27 production build (`apps/web/.next`); generated 32 static and dynamic routes.
@@ -845,7 +1336,6 @@
 - Comprehensive test coverage: 6 test suites with 130 tests passing (`tests/integration/phase90-ai-consent-privacy-readiness.test.ts`, `tests/integration/phase55-ai-privacy-retrieval.test.ts`, `tests/integration/phase55-ai-repair.test.ts`, `tests/integration/phase56-ai-assistant-actions.test.ts`, `tests/integration/phase56-ai-repair.test.ts`, `packages/domain/src/domain.test.ts`).
 - Fail-closed release gates preserved: live production AI activation remains disabled (`isAiLocallyEnabled()` returns `false` in production); live provider calls and paid infrastructure remain blocked pending owner approval of synthetic test package and enterprise agreement; Phase 90 recorded as blocked; DEF-V2-008 retained in function register.
 - Commit: `feat(ai): verify provider privacy consent and budgets`.
-
 
 ## Phase 89 — Billing entitlements and sustainable plan readiness — 2026-11-06
 

@@ -1,70 +1,49 @@
-'use client';
-
 import React from 'react';
 import Link from 'next/link';
-import { colors, spacing, typography } from '@daynori/design-tokens';
-import { Card } from '@daynori/ui-web';
-import { useShell } from '../../components/ShellContext';
+
+export const metadata = { title: 'Terms — Daynori' };
 
 export default function TermsPage() {
-  const { themeMode } = useShell();
-  const palette = colors[themeMode];
-
   return (
-    <main
-      id="main"
-      style={{
-        maxWidth: 860,
-        margin: '0 auto',
-        padding: `${spacing.lg}px ${spacing.base}px`,
-      }}
-    >
-      <h1
-        style={{
-          margin: 0,
-          fontSize: typography.webScale.welcomeTitle,
-          fontWeight: 800,
-          color: palette.text.primary,
-        }}
-      >
-        Terms of use (draft)
-      </h1>
-      <p style={{ color: palette.text.secondary }}>
-        Provisional local draft for launch preparation. Not a binding commercial agreement.
+    <div className="dn-page dn-legal">
+      <header className="dn-page-head">
+        <h1>Terms of use</h1>
+      </header>
+
+      <h2>What Daynori does</h2>
+      <p>
+        Daynori keeps your notes, tasks, routines, events, expenses, journal and files, and reminds
+        you about them. It is free, and there is nothing to buy.
+      </p>
+      <p>
+        Not part of Daynori today: the document vault, shared rooms and chat, an AI chat service,
+        paid plans, and Google Drive.
       </p>
 
-      <Card themeMode={themeMode}>
-        <h2 style={{ marginTop: 0, color: palette.text.primary }}>Service description</h2>
-        <p style={{ color: palette.text.secondary }}>
-          Daynori (provisional name) provides a personal organizer for notes, routines, tasks,
-          journals, and files. Features marked disabled in the release manifest (vault, rooms/chat
-          for real users, live AI, production billing, deferred Drive) are unavailable and must not
-          be advertised.
-        </p>
-      </Card>
+      <h2>Your account and content</h2>
+      <ul>
+        <li>Your content stays yours. Daynori stores it only to show it back to you.</li>
+        <li>Keep your password to yourself, and tell us if someone else may have used it.</li>
+        <li>Do not use Daynori for anything illegal, or to store other people’s data unfairly.</li>
+        <li>
+          You can leave at any time from Settings or the{' '}
+          <Link href="/account-deletion">account deletion page</Link>.
+        </li>
+      </ul>
 
-      <div style={{ marginTop: spacing.base }}>
-      <Card themeMode={themeMode}>
-        <h2 style={{ marginTop: 0, color: palette.text.primary }}>Accounts and deletion</h2>
-        <p style={{ color: palette.text.secondary }}>
-          You may request deletion via Settings or the public{' '}
-          <Link href="/account-deletion">account deletion</Link> page. Destructive action requires
-          identity verification. Delivery uses a synthetic local sink in development.
-        </p>
-      </Card>
-      </div>
+      <h2>Please keep in mind</h2>
+      <ul>
+        <li>
+          An alarm can fail if your phone is off, silenced, or blocks notifications. Do not rely on
+          Daynori alone for medicine, travel or emergencies.
+        </li>
+        <li>Keep your own copy of important documents.</li>
+        <li>This is an early version, so it can be slow or unavailable at times.</li>
+      </ul>
 
-      <div style={{ marginTop: spacing.base }}>
-      <Card themeMode={themeMode}>
-        <h2 style={{ marginTop: 0, color: palette.text.primary }}>Unresolved</h2>
-        <ul style={{ color: palette.text.secondary }}>
-          <li>Governing law / venue — owner decision</li>
-          <li>Legal entity and merchant of record — owner decision</li>
-          <li>Paid plan commercial terms — excluded until catalog/prices approved</li>
-          <li>Monitored support SLA — unassigned</li>
-        </ul>
-      </Card>
-      </div>
-    </main>
+      <p>
+        See also <Link href="/privacy">Privacy</Link> and <Link href="/support">Support</Link>.
+      </p>
+    </div>
   );
 }

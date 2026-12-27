@@ -150,7 +150,28 @@ export class IndexedDbLocalRepository implements LocalRepositoryPort {
   private isClosed = false;
   private coordinationChannel: BroadcastChannel | null = null;
 
-  constructor(private customIndexedDb?: IDBFactory) {
+  private readonly sessionOnly: boolean;
+
+  /**
+   * `sessionOnly` runs the same storage code against an in-memory factory for people who have
+   * not trusted this device. Consent guards persistence, so it may only be skipped when the
+   * caller supplies a factory that never reaches the browser's own database.
+   */
+  constructor(
+    private customIndexedDb?: IDBFactory,
+    options: { sessionOnly?: boolean } = {}
+  ) {
+    this.sessionOnly = options.sessionOnly === true;
+    if (this.sessionOnly) {
+      const nativeFactory = typeof indexedDB !== 'undefined' ? indexedDB : undefined;
+      if (!customIndexedDb || customIndexedDb === nativeFactory) {
+        throw new TrustedDeviceConsentRequiredError(
+          'Session-only storage needs an in-memory database.'
+        );
+      }
+      // Another tab revoking consent or clearing the device has nothing to close here.
+      return;
+    }
     this.setupCoordination();
   }
 
@@ -196,7 +217,7 @@ export class IndexedDbLocalRepository implements LocalRepositoryPort {
   }
 
   async initialize(namespace: AccountNamespace): Promise<void> {
-    if (!getTrustedDeviceConsent()) {
+    if (!this.sessionOnly && !getTrustedDeviceConsent()) {
       throw new TrustedDeviceConsentRequiredError(
         'Persistent local browser storage requires explicit trusted-device consent.'
       );
@@ -378,7 +399,7 @@ export class IndexedDbLocalRepository implements LocalRepositoryPort {
     if (this.isClosed || !this.db) {
       throw new StorageUnavailableError('Local storage is closed or uninitialized.');
     }
-    if (!getTrustedDeviceConsent()) {
+    if (!this.sessionOnly && !getTrustedDeviceConsent()) {
       throw new TrustedDeviceConsentRequiredError(
         'Trusted-device consent was revoked. Local operations are disabled.'
       );

@@ -120,16 +120,6 @@ function offsetDateIso(dateIso: string, dayOffset: number): string {
   }
 }
 
-function offsetMonthIso(dateIso: string, monthOffset: number): string {
-  try {
-    const [y, m, d] = dateIso.split('-').map(Number);
-    const date = new Date(Date.UTC(y!, m! - 1 + monthOffset, d!));
-    return date.toISOString().slice(0, 10);
-  } catch {
-    return dateIso;
-  }
-}
-
 /**
  * Updates or creates a NoteDocument while strictly preserving untouched blocks,
  * block IDs, and formatting AST rather than destructively flattening the document.
@@ -177,6 +167,16 @@ function updateNoteDocumentPreservingAst(
     };
   }
   return createNoteDocumentFromPlainText(newPlainText);
+}
+
+function describeDay(date: string): string {
+  return new Intl.DateTimeFormat(undefined, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(`${date}T00:00:00Z`));
 }
 
 export const JournalView: React.FC<JournalViewProps> = ({
@@ -1411,42 +1411,6 @@ export const JournalView: React.FC<JournalViewProps> = ({
         </View>
       )}
 
-      {/* Header Row */}
-      <View style={styles.headerRow}>
-        <View style={{ flex: 1 }}>
-          <Text accessibilityRole="header" style={[styles.title, { color: palette.text.primary }]}>
-            Journal Timeline
-          </Text>
-          <Text style={[styles.subtitle, { color: palette.text.secondary }]}>
-            Private space for reflection and daily thoughts
-          </Text>
-        </View>
-
-        {!isWriting && (
-          <View style={{ flexDirection: 'row', gap: 6 }}>
-            {onOpenContextualHelp ? (
-              <MobileButton
-                variant="subtle"
-                themeMode={themeMode}
-                testID="journal-contextual-help"
-                onPress={() => onOpenContextualHelp('help.journal-privacy')}
-                accessibilityLabel="Contextual Help"
-              >
-                Help
-              </MobileButton>
-            ) : null}
-            <MobileButton
-              variant="primary"
-              themeMode={themeMode}
-              onPress={handleOpenNewEntry}
-              accessibilityLabel="Write new reflection"
-            >
-              <Icon name="edit" /> Write
-            </MobileButton>
-          </View>
-        )}
-      </View>
-
       {/* View Mode Stepper (Active vs Trash) */}
       {!isWriting && (
         <View style={styles.viewModeRow}>
@@ -1467,7 +1431,7 @@ export const JournalView: React.FC<JournalViewProps> = ({
                 color: viewMode === 'active' ? palette.action.primary : palette.text.secondary,
               }}
             >
-              Active Entries
+              Entries
             </Text>
           </Pressable>
           <Pressable
@@ -1488,9 +1452,18 @@ export const JournalView: React.FC<JournalViewProps> = ({
                 color: viewMode === 'trash' ? palette.action.primary : palette.text.secondary,
               }}
             >
-              <Icon name="trash" /> Trash
+              Trash
             </Text>
           </Pressable>
+          <View style={{ marginLeft: 'auto', paddingBottom: spacing.xs }}>
+            <MobileButton
+              themeMode={themeMode}
+              onPress={handleOpenNewEntry}
+              accessibilityLabel="Write new reflection"
+            >
+              Write
+            </MobileButton>
+          </View>
         </View>
       )}
 
@@ -1649,7 +1622,10 @@ export const JournalView: React.FC<JournalViewProps> = ({
                       ]}
                     >
                       <Text style={{ fontSize: 13 }}>
-                        <Icon name={m.icon} />
+                        <Icon
+                          name={m.icon}
+                          color={isSelected ? palette.action.label : palette.text.primary}
+                        />
                       </Text>
                       <Text
                         style={{
@@ -1808,17 +1784,6 @@ export const JournalView: React.FC<JournalViewProps> = ({
           {/* Day Stepper & Navigation */}
           <View style={[styles.dayNavRow, { borderColor: palette.border.subtle }]}>
             <Pressable
-              onPress={() => setSelectedDate((d) => offsetMonthIso(d, -1))}
-              accessibilityRole="button"
-              accessibilityLabel="Previous month"
-              style={[styles.navArrowBtn, { backgroundColor: palette.surfaceRaised }]}
-            >
-              <Text style={{ fontSize: 12, color: palette.text.primary }}>
-                <Icon name="chevron-left" /> Mo
-              </Text>
-            </Pressable>
-
-            <Pressable
               onPress={() => setSelectedDate((d) => offsetDateIso(d, -1))}
               accessibilityRole="button"
               accessibilityLabel="Previous day"
@@ -1831,13 +1796,8 @@ export const JournalView: React.FC<JournalViewProps> = ({
 
             <View style={{ alignItems: 'center' }}>
               <Text style={{ fontSize: 15, fontWeight: '700', color: palette.text.primary }}>
-                {selectedDate === todayIso ? 'Today' : selectedDate}
+                {selectedDate === todayIso ? 'Today' : describeDay(selectedDate)}
               </Text>
-              {isEntryBackdated(selectedDate, new Date(), userTimezone) && (
-                <Text style={{ fontSize: 11, color: palette.accent.label, fontWeight: '600' }}>
-                  Past date
-                </Text>
-              )}
             </View>
 
             <Pressable
@@ -1847,35 +1807,26 @@ export const JournalView: React.FC<JournalViewProps> = ({
               style={[styles.navArrowBtn, { backgroundColor: palette.surfaceRaised }]}
             >
               <Text style={{ fontSize: 16, color: palette.text.primary }}>
-                <Icon name="play" />
+                <Icon name="chevron-right" />
               </Text>
             </Pressable>
 
-            <Pressable
-              onPress={() => setSelectedDate((d) => offsetMonthIso(d, 1))}
-              accessibilityRole="button"
-              accessibilityLabel="Next month"
-              style={[styles.navArrowBtn, { backgroundColor: palette.surfaceRaised }]}
-            >
-              <Text style={{ fontSize: 12, color: palette.text.primary }}>
-                Mo <Icon name="play" />
-              </Text>
-            </Pressable>
-
-            <MobileButton
-              variant={selectedDate === todayIso ? 'subtle' : 'secondary'}
-              themeMode={themeMode}
-              onPress={() => setSelectedDate(todayIso)}
-              accessibilityLabel="Jump to today"
-            >
-              Today
-            </MobileButton>
+            {selectedDate !== todayIso && (
+              <MobileButton
+                variant="secondary"
+                themeMode={themeMode}
+                onPress={() => setSelectedDate(todayIso)}
+                accessibilityLabel="Jump to today"
+              >
+                Today
+              </MobileButton>
+            )}
           </View>
 
           {/* Journal-Scoped Search Bar */}
           <View style={styles.searchSection}>
             <TextInput
-              placeholder="Search Journal reflections..."
+              placeholder="Search your journal"
               placeholderTextColor={palette.text.muted}
               value={searchQuery}
               onChangeText={setSearchQuery}
@@ -1889,14 +1840,6 @@ export const JournalView: React.FC<JournalViewProps> = ({
               ]}
             />
             <View style={styles.scopeRow}>
-              <Text
-                style={[
-                  styles.scopeBadge,
-                  { backgroundColor: palette.action.subtle, color: palette.action.subtleText },
-                ]}
-              >
-                Scope: Journal only
-              </Text>
               <Pressable
                 onPress={handleToggleSnippets}
                 accessibilityRole="button"
@@ -1906,11 +1849,11 @@ export const JournalView: React.FC<JournalViewProps> = ({
                 <Text style={{ fontSize: 12, color: palette.text.secondary }}>
                   {suppressSnippets ? (
                     <>
-                      <Icon name="eye" /> {'Show Snippets'}
+                      <Icon name="eye" /> {'Show previews'}
                     </>
                   ) : (
                     <>
-                      <Icon name="lock" /> {'Hide Snippets'}
+                      <Icon name="lock" /> {'Hide previews'}
                     </>
                   )}
                 </Text>
@@ -1921,7 +1864,7 @@ export const JournalView: React.FC<JournalViewProps> = ({
           {/* Timeline Entries List */}
           <View style={styles.timelineSection}>
             <Text style={[styles.sectionTitle, { color: palette.text.primary }]}>
-              {viewMode === 'trash' ? 'Trash Entries' : 'Entries'} ({filteredEntries.length})
+              {viewMode === 'trash' ? 'In the trash' : 'Entries'}
             </Text>
 
             {filteredEntries.length === 0 ? (
@@ -1931,14 +1874,14 @@ export const JournalView: React.FC<JournalViewProps> = ({
                     ? 'Trash is empty'
                     : searchQuery.trim()
                       ? 'No matching reflections'
-                      : `No entries for ${selectedDate}`
+                      : 'Nothing written yet'
                 }
                 description={
                   viewMode === 'trash'
                     ? 'Deleted reflections will appear here.'
-                    : 'Take a moment to record your daily reflections.'
+                    : 'Take a quiet moment to write about your day.'
                 }
-                actionLabel={viewMode === 'trash' ? undefined : 'Write First Entry'}
+                actionLabel={viewMode === 'trash' ? undefined : 'Write'}
                 onAction={viewMode === 'trash' ? undefined : handleOpenNewEntry}
                 themeMode={themeMode}
               />
@@ -2054,21 +1997,6 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 16,
     borderBottomWidth: 2,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: spacing.base,
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: '800',
-    marginBottom: 4,
-  },
-  subtitle: {
-    fontSize: 14,
-    lineHeight: 20,
   },
   writeContainer: {
     marginBottom: spacing.base,
@@ -2196,13 +2124,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginTop: 6,
-  },
-  scopeBadge: {
-    fontSize: 11,
-    fontWeight: '700',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: radii.pill,
   },
   snippetToggle: {
     paddingVertical: 4,

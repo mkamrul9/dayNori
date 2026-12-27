@@ -32,6 +32,7 @@ import type {
   JournalEntryRecord,
   CalendarEventRecord,
 } from './models.js';
+import { readItemTitle } from './itemTitle.js';
 import { type SyncTransportPort } from './transport.js';
 import { type TabCoordinationPort, SingleProcessCoordinator } from './coordination.js';
 import { MAX_OFFLINE_HORIZON_MS, validateFolderMovePolicy, mergeTaskFields } from './recovery.js';
@@ -107,6 +108,12 @@ function defaultIdGenerator(): string {
     const v = c === 'x' ? r : (r & 0x3) | 0x8;
     return v.toString(16);
   });
+}
+
+function definedFields(payload: Record<string, unknown> | undefined): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(payload ?? {}).filter(([, value]) => value !== undefined)
+  );
 }
 
 export class SyncEngine {
@@ -264,6 +271,18 @@ export class SyncEngine {
   }
 
   // --- State Query & Accessors ---
+
+  /** False once stopped. A stopped engine may hold a closed repository and must not be reused. */
+  isActive(): boolean {
+    return this.isRunning;
+  }
+
+  belongsTo(namespace: AccountNamespace): boolean {
+    return (
+      this.namespace.userId === namespace.userId &&
+      this.namespace.workspaceId === namespace.workspaceId
+    );
+  }
 
   getNetworkStatus(): 'online' | 'offline' {
     return this.networkStatus;
@@ -476,6 +495,23 @@ export class SyncEngine {
       }
     }
 
+    // Callers may send only what changed, for example `{ status }` when a task is ticked off.
+    // Unmentioned fields must keep their stored values; defaults apply to new records only.
+    const fields: Record<string, unknown> =
+      action === 'create'
+        ? { ...definedFields(draft?.payload), ...definedFields(options?.payload) }
+        : {
+            ...(await this.readStoredFields(item.id, {
+              isTask,
+              isRoutine,
+              isNote,
+              isJournal,
+              isCalendar,
+            })),
+            ...definedFields(draft?.payload),
+            ...definedFields(options?.payload),
+          };
+
     // Typed metadata only - do NOT leak unpersisted feature bodies into server metadata sync payload
     const mutationPayload: Record<string, unknown> = isFolder
       ? {
@@ -516,15 +552,15 @@ export class SyncEngine {
               securityScope: item.securityScope,
               isArchived: item.isArchived,
               isPinned: item.isPinned,
-              priority: (options?.payload?.['priority'] as TaskPriority | undefined) ?? 'normal',
-              status: (options?.payload?.['status'] as TaskStatus | undefined) ?? 'todo',
-              deadline: (options?.payload?.['deadline'] as TaskDeadline | undefined) ?? {
+              priority: (fields['priority'] as TaskPriority | undefined) ?? 'normal',
+              status: (fields['status'] as TaskStatus | undefined) ?? 'todo',
+              deadline: (fields['deadline'] as TaskDeadline | undefined) ?? {
                 type: 'none',
               },
-              details: (options?.payload?.['details'] as string | null | undefined) ?? null,
-              parentId: (options?.payload?.['parentId'] as string | null | undefined) ?? null,
-              subtaskOrder: (options?.payload?.['subtaskOrder'] as number | undefined) ?? 0,
-              tags: (options?.payload?.['tags'] as string[] | undefined) ?? [],
+              details: (fields['details'] as string | null | undefined) ?? null,
+              parentId: (fields['parentId'] as string | null | undefined) ?? null,
+              subtaskOrder: (fields['subtaskOrder'] as number | undefined) ?? 0,
+              tags: (fields['tags'] as string[] | undefined) ?? [],
               ...(options?.payload || {}),
             }
           : isRoutine
@@ -536,54 +572,47 @@ export class SyncEngine {
                 securityScope: item.securityScope,
                 isArchived: item.isArchived,
                 isPinned: item.isPinned,
-                details: (options?.payload?.['details'] as string | null | undefined) ?? null,
-                frequency:
-                  (options?.payload?.['frequency'] as RoutineFrequency | undefined) ?? 'daily',
-                weekdays: (options?.payload?.['weekdays'] as Weekday[] | undefined) ?? [],
-                timezone: (options?.payload?.['timezone'] as string | undefined) ?? 'UTC',
-                scheduledTime:
-                  (options?.payload?.['scheduledTime'] as string | null | undefined) ?? null,
+                details: (fields['details'] as string | null | undefined) ?? null,
+                frequency: (fields['frequency'] as RoutineFrequency | undefined) ?? 'daily',
+                weekdays: (fields['weekdays'] as Weekday[] | undefined) ?? [],
+                timezone: (fields['timezone'] as string | undefined) ?? 'UTC',
+                scheduledTime: (fields['scheduledTime'] as string | null | undefined) ?? null,
                 activeFrom:
-                  (options?.payload?.['activeFrom'] as string | undefined) ??
-                  clientTimestamp.slice(0, 10),
-                activeTo: (options?.payload?.['activeTo'] as string | null | undefined) ?? null,
-                isPaused: (options?.payload?.['isPaused'] as boolean | undefined) ?? false,
-                scheduleRevision:
-                  (options?.payload?.['scheduleRevision'] as number | undefined) ?? 1,
+                  (fields['activeFrom'] as string | undefined) ?? clientTimestamp.slice(0, 10),
+                activeTo: (fields['activeTo'] as string | null | undefined) ?? null,
+                isPaused: (fields['isPaused'] as boolean | undefined) ?? false,
+                scheduleRevision: (fields['scheduleRevision'] as number | undefined) ?? 1,
                 effectiveDate:
-                  (options?.payload?.['effectiveDate'] as string | undefined) ??
-                  clientTimestamp.slice(0, 10),
+                  (fields['effectiveDate'] as string | undefined) ?? clientTimestamp.slice(0, 10),
                 ...(options?.payload || {}),
               }
             : isJournal
               ? {
                   kind: 'journal_entry',
-                  title: item.title ?? (options?.payload?.['title'] as string | null) ?? null,
+                  title: item.title ?? (fields['title'] as string | null) ?? null,
                   folderId: item.folderId,
                   rank: item.rank,
                   securityScope: item.securityScope,
                   isArchived: item.isArchived,
                   isPinned: item.isPinned,
                   entryDate:
-                    (options?.payload?.['entryDate'] as string | undefined) ??
+                    (fields['entryDate'] as string | undefined) ??
                     (draft?.payload?.['entryDate'] as string | undefined) ??
                     clientTimestamp.slice(0, 10),
                   timezone:
-                    (options?.payload?.['timezone'] as string | undefined) ??
+                    (fields['timezone'] as string | undefined) ??
                     (draft?.payload?.['timezone'] as string | undefined) ??
                     'UTC',
-                  mood: (options?.payload?.['mood'] as string | null | undefined) ?? null,
+                  mood: (fields['mood'] as string | null | undefined) ?? null,
                   prompts:
-                    (options?.payload?.['prompts'] as JournalPromptEntry[] | undefined) ??
+                    (fields['prompts'] as JournalPromptEntry[] | undefined) ??
                     (draft?.payload?.['prompts'] as JournalPromptEntry[] | undefined) ??
                     [],
                   tags:
-                    (options?.payload?.['tags'] as string[] | undefined) ??
+                    (fields['tags'] as string[] | undefined) ??
                     (draft?.payload?.['tags'] as string[] | undefined) ??
                     [],
-                  isDraft: Boolean(
-                    options?.payload?.['isDraft'] ?? draft?.payload?.['isDraft'] ?? false
-                  ),
+                  isDraft: Boolean(fields['isDraft'] ?? draft?.payload?.['isDraft'] ?? false),
                   ...(draft?.payload?.['document'] ? { document: draft.payload['document'] } : {}),
                   ...(draft?.payload?.['plainText']
                     ? { plainText: draft.payload['plainText'] }
@@ -658,22 +687,22 @@ export class SyncEngine {
     let noteRecord: NoteRecord | undefined;
     if (isNote) {
       const doc = (draft?.payload?.['document'] as Record<string, unknown> | undefined) ||
-        (options?.payload?.['document'] as Record<string, unknown> | undefined) || {
+        (fields['document'] as Record<string, unknown> | undefined) || {
           version: 1,
           type: 'doc',
           content: [],
         };
       const plainText =
         (draft?.payload?.['plainText'] as string | undefined) ??
-        (options?.payload?.['plainText'] as string | undefined) ??
+        (fields['plainText'] as string | undefined) ??
         '';
       const wordCount =
         (draft?.payload?.['wordCount'] as number | undefined) ??
-        (options?.payload?.['wordCount'] as number | undefined) ??
+        (fields['wordCount'] as number | undefined) ??
         (plainText ? plainText.trim().split(/\s+/).filter(Boolean).length : 0);
       const charCount =
         (draft?.payload?.['charCount'] as number | undefined) ??
-        (options?.payload?.['charCount'] as number | undefined) ??
+        (fields['charCount'] as number | undefined) ??
         plainText.length;
 
       noteRecord = {
@@ -694,22 +723,24 @@ export class SyncEngine {
 
     let taskRecord: TaskRecord | undefined;
     if (isTask) {
-      const priority = (options?.payload?.['priority'] as TaskPriority | undefined) ?? 'normal';
-      const status = (options?.payload?.['status'] as TaskStatus | undefined) ?? 'todo';
-      const deadline = (options?.payload?.['deadline'] as TaskDeadline | undefined) ?? {
+      const priority = (fields['priority'] as TaskPriority | undefined) ?? 'normal';
+      const status = (fields['status'] as TaskStatus | undefined) ?? 'todo';
+      const deadline = (fields['deadline'] as TaskDeadline | undefined) ?? {
         type: 'none',
       };
-      const details = (options?.payload?.['details'] as string | null | undefined) ?? null;
-      const completedAt =
-        (options?.payload?.['completedAt'] as string | null | undefined) ??
-        (status === 'completed' ? clientTimestamp : null);
-      const reopenedAt = (options?.payload?.['reopenedAt'] as string | null | undefined) ?? null;
+      const details = (fields['details'] as string | null | undefined) ?? null;
+      const wasCompleted = fields['completedAt'] as string | null | undefined;
+      const completedAt = status === 'completed' ? (wasCompleted ?? clientTimestamp) : null;
+      const reopenedAt = (fields['reopenedAt'] as string | null | undefined) ?? null;
+      const history =
+        (fields['completionHistory'] as TaskCompletionHistoryItem[] | undefined) ?? [];
       const completionHistory =
-        (options?.payload?.['completionHistory'] as TaskCompletionHistoryItem[] | undefined) ??
-        (status === 'completed' ? [{ completedAt: clientTimestamp }] : []);
-      const parentId = (options?.payload?.['parentId'] as string | null | undefined) ?? null;
-      const subtaskOrder = (options?.payload?.['subtaskOrder'] as number | undefined) ?? 0;
-      const tags = (options?.payload?.['tags'] as string[] | undefined) ?? [];
+        status === 'completed' && !history.some((entry) => entry.completedAt === completedAt)
+          ? [...history, { completedAt: completedAt ?? clientTimestamp }]
+          : history;
+      const parentId = (fields['parentId'] as string | null | undefined) ?? null;
+      const subtaskOrder = (fields['subtaskOrder'] as number | undefined) ?? 0;
+      const tags = (fields['tags'] as string[] | undefined) ?? [];
 
       taskRecord = {
         id: item.id,
@@ -735,7 +766,7 @@ export class SyncEngine {
 
     let routineRecord: RoutineRecord | undefined;
     if (isRoutine) {
-      const p = options?.payload || {};
+      const p = fields;
       routineRecord = {
         id: item.id,
         workspaceId: item.workspaceId,
@@ -762,7 +793,7 @@ export class SyncEngine {
 
     let journalRecord: JournalEntryRecord | undefined;
     if (isJournal) {
-      const p = options?.payload || {};
+      const p = fields;
       const doc = (draft?.payload?.['document'] as Record<string, unknown> | undefined) ||
         (p['document'] as Record<string, unknown> | undefined) || {
           version: 1,
@@ -817,7 +848,7 @@ export class SyncEngine {
 
     let calendarRecord: CalendarEventRecord | undefined;
     if (isCalendar) {
-      const p = options?.payload || {};
+      const p = fields;
       const allDay = Boolean(p['allDay'] ?? false);
       calendarRecord = {
         id: item.id,
@@ -907,6 +938,45 @@ export class SyncEngine {
     }
 
     return mutationRecord;
+  }
+
+  /** The stored values a partial update leaves alone. Counts are derived from text, so omitted. */
+  private async readStoredFields(
+    id: string,
+    kind: {
+      isTask: boolean;
+      isRoutine: boolean;
+      isNote: boolean;
+      isJournal: boolean;
+      isCalendar: boolean;
+    }
+  ): Promise<Record<string, unknown>> {
+    const { workspaceId } = this.namespace;
+    const stored = kind.isTask
+      ? await this.repository.getTask(workspaceId, id)
+      : kind.isRoutine
+        ? await this.repository.getRoutine(workspaceId, id)
+        : kind.isNote
+          ? await this.repository.getNote(workspaceId, id)
+          : kind.isJournal
+            ? await this.repository.getJournalEntry(workspaceId, id)
+            : kind.isCalendar
+              ? await this.repository.getCalendarEvent(workspaceId, id)
+              : null;
+    if (!stored) return {};
+    const kept: Record<string, unknown> = { ...stored };
+    // The item header is authoritative for these; a new schedule takes effect from now.
+    for (const key of [
+      'title',
+      'isArchived',
+      'isPinned',
+      'wordCount',
+      'charCount',
+      'effectiveDate',
+    ]) {
+      delete kept[key];
+    }
+    return kept;
   }
 
   async saveRoutine(
@@ -1811,10 +1881,31 @@ export class SyncEngine {
         const journalEntriesToApply: JournalEntryRecord[] = [];
         const calendarEventsToApply: CalendarEventRecord[] = [];
 
+        // A record can be created and then changed or deleted within one page. Later changes
+        // carry only what changed, so they must build on the earlier one, not on storage.
+        const inPage = <T extends { id: string }>(records: T[], id: string): T | undefined =>
+          records.filter((record) => record.id === id).at(-1);
+
         const incomingChangesMap = new Map(pullRes.data.changes.map((c) => [c.entityId, c]));
+
+        // The server revision each entity's oldest unsent edit was based on.
+        const unsentBase = new Map<string, number>();
+        for (const m of await this.repository.getPendingMutations(
+          this.namespace.workspaceId,
+          this.namespace.userId
+        )) {
+          if (m.status === 'failed') continue;
+          const base = unsentBase.get(m.entityId);
+          if (base === undefined || m.baseRevision < base)
+            unsentBase.set(m.entityId, m.baseRevision);
+        }
 
         for (const change of pullRes.data.changes) {
           totalChanges++;
+          // Usually the echo of this device's previous push. The unsent edit already builds on it,
+          // so applying it would only undo that edit on screen. Newer changes still go through.
+          const base = unsentBase.get(change.entityId);
+          if (base !== undefined && !change.isTombstone && change.revision <= base) continue;
           const data = (change.data || {}) as Record<string, unknown>;
 
           if (change.entityType === 'routine_occurrence') {
@@ -1884,10 +1975,9 @@ export class SyncEngine {
             continue;
           }
 
-          const existing = await this.repository.getItemHeader(
-            this.namespace.workspaceId,
-            change.entityId
-          );
+          const existing =
+            inPage(changesToApply, change.entityId) ??
+            (await this.repository.getItemHeader(this.namespace.workspaceId, change.entityId));
 
           const defaultKind =
             change.entityType === 'folder'
@@ -1973,18 +2063,18 @@ export class SyncEngine {
                 this.namespace.userId,
                 change.entityId
               );
-              const existingNote = await this.repository.getNote(
-                this.namespace.workspaceId,
-                change.entityId
-              );
-              const existingTask = await this.repository.getTask(
-                this.namespace.workspaceId,
-                change.entityId
-              );
-              const existingJournal = await this.repository.getJournalEntry(
-                this.namespace.workspaceId,
-                change.entityId
-              );
+              const existingNote =
+                inPage(notesToApply, change.entityId) ??
+                (await this.repository.getNote(this.namespace.workspaceId, change.entityId));
+              const existingTask =
+                inPage(tasksToApply, change.entityId) ??
+                (await this.repository.getTask(this.namespace.workspaceId, change.entityId));
+              const existingJournal =
+                inPage(journalEntriesToApply, change.entityId) ??
+                (await this.repository.getJournalEntry(
+                  this.namespace.workspaceId,
+                  change.entityId
+                ));
 
               const latestLocalPayload: Record<string, unknown> = {
                 ...(existingNote ? { ...existingNote } : {}),
@@ -2107,10 +2197,9 @@ export class SyncEngine {
           }
 
           if (kind === 'task' || kind === 'todo' || change.entityType === 'task') {
-            const existingTask = await this.repository.getTask(
-              this.namespace.workspaceId,
-              change.entityId
-            );
+            const existingTask =
+              inPage(tasksToApply, change.entityId) ??
+              (await this.repository.getTask(this.namespace.workspaceId, change.entityId));
 
             if (change.isTombstone && existingTask) {
               tasksToApply.push({
@@ -2201,25 +2290,30 @@ export class SyncEngine {
           }
 
           if (kind === 'routine' || change.entityType === 'routine') {
-            const freq: RoutineFrequency = data.frequency === 'weekdays' ? 'weekdays' : 'daily';
-            const weekdays = Array.isArray(data.weekdays) ? (data.weekdays as Weekday[]) : [];
+            const storedRoutine =
+              inPage(routinesToApply, change.entityId) ??
+              (await this.repository.getRoutine(this.namespace.workspaceId, change.entityId));
+            const routine: Record<string, unknown> = { ...storedRoutine, ...data };
+            const freq: RoutineFrequency = routine.frequency === 'weekdays' ? 'weekdays' : 'daily';
+            const weekdays = Array.isArray(routine.weekdays) ? (routine.weekdays as Weekday[]) : [];
             routinesToApply.push({
               id: change.entityId,
               workspaceId: this.namespace.workspaceId,
               folderId: folderId ?? null,
-              title: (data.title as string) || name || 'Untitled Routine',
-              details: typeof data.details === 'string' ? data.details : null,
+              title: (routine.title as string) || name || 'Untitled Routine',
+              details: typeof routine.details === 'string' ? routine.details : null,
               frequency: freq,
               weekdays,
-              timezone: typeof data.timezone === 'string' ? data.timezone : 'UTC',
-              scheduledTime: typeof data.scheduledTime === 'string' ? data.scheduledTime : null,
-              activeFrom: (data.activeFrom as string) || createdAt.slice(0, 10),
-              activeTo: data.activeTo ? String(data.activeTo) : null,
-              isPaused: Boolean(data.isPaused),
+              timezone: typeof routine.timezone === 'string' ? routine.timezone : 'UTC',
+              scheduledTime:
+                typeof routine.scheduledTime === 'string' ? routine.scheduledTime : null,
+              activeFrom: (routine.activeFrom as string) || createdAt.slice(0, 10),
+              activeTo: routine.activeTo ? String(routine.activeTo) : null,
+              isPaused: Boolean(routine.isPaused),
               isArchived,
               isPinned,
-              scheduleRevision: Number(data.scheduleRevision) || 1,
-              effectiveDate: (data.effectiveDate as string) || createdAt.slice(0, 10),
+              scheduleRevision: Number(routine.scheduleRevision) || 1,
+              effectiveDate: (routine.effectiveDate as string) || createdAt.slice(0, 10),
               serverRevision: change.revision,
               createdAt,
               updatedAt,
@@ -2232,10 +2326,9 @@ export class SyncEngine {
             kind === 'journal' ||
             change.entityType === 'journal_entry'
           ) {
-            const existingJournal = await this.repository.getJournalEntry(
-              this.namespace.workspaceId,
-              change.entityId
-            );
+            const existingJournal =
+              inPage(journalEntriesToApply, change.entityId) ??
+              (await this.repository.getJournalEntry(this.namespace.workspaceId, change.entityId));
             const doc = (data.document as NoteDocument | undefined) ||
               existingJournal?.document || {
                 version: 1,
@@ -2320,10 +2413,9 @@ export class SyncEngine {
           }
 
           if (kind === 'calendar_event' || change.entityType === 'calendar_event') {
-            const existingCal = await this.repository.getCalendarEvent(
-              this.namespace.workspaceId,
-              change.entityId
-            );
+            const existingCal =
+              inPage(calendarEventsToApply, change.entityId) ??
+              (await this.repository.getCalendarEvent(this.namespace.workspaceId, change.entityId));
 
             const title =
               'title' in data && typeof data.title === 'string'
@@ -3353,6 +3445,11 @@ export class SyncEngine {
 
   getAccountNamespace(): Readonly<AccountNamespace> {
     return { ...this.namespace };
+  }
+
+  /** The name people know a record by. Headers that came from the server carry no title. */
+  async getItemTitle(id: string): Promise<string | null> {
+    return readItemTitle(this.repository, this.namespace.workspaceId, id);
   }
 
   async getItemHeader(id: string): Promise<ItemHeaderRecord | null> {

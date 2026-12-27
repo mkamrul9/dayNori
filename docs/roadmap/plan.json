@@ -83,6 +83,11 @@
       "id": "v2-release",
       "title": "V2 quality and release",
       "range": "97–103"
+    },
+    {
+      "id": "v2-visual-refresh",
+      "title": "V2 visual refresh",
+      "range": "131"
     }
   ],
   "phases": [
@@ -4681,6 +4686,1035 @@
         "docs/engineering/release-gates.md"
       ],
       "commit": "refactor(web): refine web visual polish, calm excessive boxes, and improve usability"
+    },
+    {
+      "id": "118",
+      "group": "v2-release",
+      "title": "Daynori deployable web-core release preparation and production infrastructure capacity plan",
+      "dependsOn": [
+        "102",
+        "112",
+        "117"
+      ],
+      "scope": [
+        "apps/web",
+        "apps/api",
+        "artifacts/release",
+        "artifacts/phase118",
+        "docs/decisions",
+        "docs/engineering",
+        "docs/operations",
+        "docs/roadmap",
+        "docs/phase-reports",
+        "tests/e2e",
+        "tests/unit",
+        "CHANGELOG.md"
+      ],
+      "steps": [
+        "Compile and package deployable Web and API artifacts using repository-required Node v24.21.0 from clean commit 3aebd74 into artifacts/release/daynori-web-v2.0.0-rc4.tar.gz and daynori-api-v2.0.0-rc4.tar.gz with immutable SHA-256 digests.",
+        "Produce candidate release manifest in artifacts/phase118/release-candidate-manifest.json recording build SHA, git revision, toolchain, artifact digests, individual PWA client asset digests, exact startup commands, and health probes.",
+        "Author configuration inventory in artifacts/phase118/configuration-inventory.json detailing all required environment variables, secrets management rules (zero secrets in Git/logs), default fallbacks, and fail-closed module barriers.",
+        "Author rollback package and runbook in artifacts/phase118/rollback-package-runbook.md establishing automated health triggers, zero-downtime reverse DNS cutover, static maintenance fallback shell, and additive schema non-destructive rollbacks.",
+        "Design production public service architecture across Web, API, Database, Auth, Storage, Worker/Background Jobs, DNS/TLS, Backup, Monitoring, and Support delivery.",
+        "Critically evaluate existing /free-tier decision (ADR 0063) against public capacity requirements, documenting why free-tier limitations (Render sleeping/quota, Supabase connection/storage caps) cannot support thousands of active users.",
+        "Model traffic and compute capacity for 1,000 to 10,000 Monthly Active Users (MAU), produce costed hosting comparison matrix (Managed PaaS, Unified Container Cloud, Lean Bare-Metal VPS) in artifacts/phase118/costed-hosting-matrix.json, and recommend optimal path.",
+        "Record missing owner-controlled accounts and required authorizations (OWNER-PROD-DNS, OWNER-SUPABASE-PRO, OWNER-HOSTING-ACCOUNT, OWNER-SMTP-CREDENTIALS, OWNER-BUDGET-AUTH, OWNER-RELEASE-AUTH) precisely in release records and phase report.",
+        "Implement automated test suites in tests/unit/phase118-release-package-and-capacity.test.ts and tests/e2e/phase118-web-core-startup-and-health.test.ts verifying artifact integrity, startup commands, and health endpoints.",
+        "Author ADR 0118, phase report docs/phase-reports/phase-118.md, update CHANGELOG.md, docs/roadmap/progress.json, and rebuild blueprint."
+      ],
+      "acceptance": [
+        "Immutable web and API release artifacts (daynori-web-v2.0.0-rc4.tar.gz, daynori-api-v2.0.0-rc4.tar.gz) produced with Node v24.21.0 from latest corrected source and verified with SHA-256 digests.",
+        "Build SHA (BUILD_ID 6BXhesAWPN88FbHwp-Q4g) and git revision (3aebd74) recorded and verified.",
+        "Exact production startup commands and health probe endpoints verified operational.",
+        "Complete configuration inventory authored with strict exclusion of credentials from Git and logs.",
+        "Rollback package and runbook verified with instant fallback shell and additive schema compatibility.",
+        "Public service architecture designed across all 10 core dimensions.",
+        "Existing  free-tier decision checked and documented as unviable for thousands of users.",
+        "Costed hosting options and capacity plan produced for 1,000-10,000 MAU.",
+        "All missing owner accounts and decisions recorded precisely.",
+        "Automated unit and e2e test suites pass cleanly.",
+        "docs/roadmap/plan.json, progress.json, and blueprint.html pass all planning validators."
+      ],
+      "checks": [
+        "node scripts/validate-planning.mjs",
+        "node scripts/build-phase-plans.mjs --check",
+        "node scripts/build-blueprint.mjs --check",
+        "pnpm validate:function-register",
+        "pnpm vitest run tests/unit/phase118-release-package-and-capacity.test.ts tests/e2e/phase118-web-core-startup-and-health.test.ts",
+        "pnpm --filter @daynori/ui-web typecheck",
+        "pnpm --filter @daynori/web typecheck",
+        "pnpm --filter @daynori/api typecheck",
+        "pnpm lint"
+      ],
+      "references": [
+        "docs/roadmap/v2/README.md",
+        "docs/decisions/0063-free-core-testing-preview.md",
+        "docs/decisions/0074-standing-phase71-scheduling-and-push.md",
+        "docs/decisions/0100-full-version-2-beta-and-readiness-reconciliation.md",
+        "docs/decisions/0102-authorized-version-2-publication-and-live-verification.md",
+        "docs/decisions/0112-core-web-pwa-browser-release-verification-and-staging-isolation.md",
+        "docs/decisions/0117-daynori-web-pwa-visual-polish-and-usability-refinement.md",
+        "docs/decisions/0118-daynori-deployable-web-core-release-and-production-infrastructure-capacity-plan.md",
+        "docs/phase-reports/phase-102.md",
+        "docs/phase-reports/phase-112.md",
+        "docs/phase-reports/phase-117.md",
+        "docs/phase-reports/phase-118.md",
+        "docs/engineering/release-gates.md"
+      ],
+      "commit": "chore(release): prepare deployable web-core rc4 release and production capacity plan"
+    },
+    {
+      "id": "119",
+      "group": "v2-release",
+      "title": "Daynori authorized HTTPS staging deployment verification and browser journey audit",
+      "dependsOn": [
+        "102",
+        "112",
+        "117",
+        "118"
+      ],
+      "scope": [
+        "scripts",
+        "tests",
+        "artifacts/phase119",
+        "docs/decisions",
+        "docs/engineering",
+        "docs/operations",
+        "docs/roadmap",
+        "docs/phase-reports",
+        "CHANGELOG.md"
+      ],
+      "steps": [
+        "Author and execute scripts/run-phase119-https-staging-verification.mjs targeting authorized live HTTPS staging URLs (https://daynori-web-preview.onrender.com, https://daynori-api-preview.onrender.com, https://sexxceqqknqzvxuuqnkx.supabase.co).",
+        "Enforce strict fail-closed prohibition against localhost/127.0.0.1 fallbacks in the runner, failing immediately if an insecure or local destination is detected.",
+        "Verify live HTTPS security headers: CSP Level 3 with per-request cryptographic nonces, X-Content-Type-Options: nosniff, X-Frame-Options: DENY, Referrer-Policy, Permissions-Policy, and TLS 1.3.",
+        "Verify live health endpoints across Web (/api/health) and API (/health, /v1/health) returning HTTP 200 with valid environment metadata.",
+        "Exercise core browser user journeys via Chrome CDP on live staging: signup/signin/recovery, two-account workspace isolation, notes, tasks, routines, journals, offline outbox queuing, sync conflicts, and account deletion.",
+        "Verify fail-closed gating on unreleased modules: Vault, Rooms, AI Assistant, Voice, Billing, Drive, and Android return 403 or remain disabled.",
+        "Verify staging backup and restore drill protocol, observability correlation tracing (rndr-id, cf-ray, requestId), rollback mechanics, and the served build SHA.",
+        "Capture genuine browser screenshots from the live HTTPS staging environment into artifacts/phase119/screenshots/ and produce machine-readable results.",
+        "Author automated unit and e2e test suites in tests/unit/phase119-https-staging-verification.test.ts and tests/e2e/phase119-staging-journeys-and-headers.test.ts.",
+        "Author ADR 0119, phase report docs/phase-reports/phase-119.md, update CHANGELOG.md, docs/roadmap/progress.json, and rebuild blueprint."
+      ],
+      "acceptance": [
+        "Smoke runner targets live HTTPS staging (https://daynori-web-preview.onrender.com) and fails immediately if localhost or 127.0.0.1 is targeted.",
+        "Security headers, CSP Level 3 nonces, and TLS 1.3 verified on live HTTPS responses.",
+        "Health endpoints (/api/health, /health, /v1/health) return HTTP 200 with valid metadata.",
+        "All 10 core browser journeys pass against the staging environment with real network conditions.",
+        "Offline draft preservation and sync conflict handling verified with emulated offline mode.",
+        "Unreleased modules (Vault, Rooms, AI, Voice, Billing, Drive, Android) strictly fail-closed.",
+        "Backup and restore drill verified, observability headers validated, and served build SHA audited.",
+        "Browser screenshots captured from live HTTPS staging and recorded with SHA-256 digests.",
+        "Automated unit and integration test suites pass cleanly.",
+        "docs/roadmap/plan.json, progress.json, and blueprint.html pass all planning validators."
+      ],
+      "checks": [
+        "node scripts/validate-planning.mjs",
+        "node scripts/build-phase-plans.mjs --check",
+        "node scripts/build-blueprint.mjs --check",
+        "pnpm validate:function-register",
+        "pnpm vitest run tests/unit/phase119-https-staging-verification.test.ts tests/e2e/phase119-staging-journeys-and-headers.test.ts",
+        "pnpm lint"
+      ],
+      "references": [
+        "docs/roadmap/v2/README.md",
+        "docs/decisions/0063-free-core-testing-preview.md",
+        "docs/decisions/0074-standing-phase71-scheduling-and-push.md",
+        "docs/decisions/0102-authorized-version-2-publication-and-live-verification.md",
+        "docs/decisions/0112-core-web-pwa-browser-release-verification-and-staging-isolation.md",
+        "docs/decisions/0118-daynori-deployable-web-core-release-and-production-infrastructure-capacity-plan.md",
+        "docs/decisions/0119-authorized-https-staging-deployment-and-browser-journey-audit.md",
+        "docs/phase-reports/phase-112.md",
+        "docs/phase-reports/phase-118.md",
+        "docs/phase-reports/phase-119.md",
+        "docs/engineering/release-gates.md",
+        "docs/engineering/backup-and-recovery.md"
+      ],
+      "commit": "test(staging): verify authorized HTTPS staging deployment and browser journeys"
+    },
+    {
+      "id": "120",
+      "group": "v2-release",
+      "title": "Daynori production-focused security and privacy review and vulnerability remediation of the enabled web core",
+      "dependsOn": [
+        "102",
+        "112",
+        "118",
+        "119"
+      ],
+      "scope": [
+        "apps/api",
+        "apps/web",
+        "apps/worker",
+        "packages/contracts",
+        "packages/domain",
+        "packages/db",
+        "tests",
+        "artifacts/phase120",
+        "docs/decisions",
+        "docs/engineering",
+        "docs/operations",
+        "docs/phase-reports",
+        "docs/roadmap",
+        "CHANGELOG.md"
+      ],
+      "steps": [
+        "Perform an exhaustive production-focused security and privacy audit of the enabled web core covering authorization, workspace membership, input validation, file handling, sessions, rate limits, dependency vulnerabilities, secrets, log redaction, account deletion, backups, and disaster recovery.",
+        "Test authorization and workspace membership across every API request, entity object, background worker job, and search result, verifying strict tenant isolation and cross-workspace IDOR fencing.",
+        "Review and audit input validation across all routes, Zod schemas, SQL parameters, and rich markdown/HTML rendering against injection and privilege escalation.",
+        "Audit file handling: MIME validation, file size limits, quarantine status verification, signed download capability tokens, and path traversal defenses.",
+        "Audit session management, token revocation blacklist (app.revoked_tokens), rate limiting, secrets isolation (zero secrets in Git/logs), and structured log redaction (authorization, cookie, token, password, personal body data).",
+        "Execute automated dependency vulnerability scanning (pnpm audit) and triage external package risks.",
+        "Verify that all disabled modules (Vault, AI Assistant, Rooms Collaboration, Voice Transcription, In-App Billing, Google Drive, Native Android) fail closed at route, contract, and UI layers.",
+        "Remediate confirmed security and privacy vulnerabilities with production-grade fixes and execute focused regression test suites.",
+        "Document the operational incident response and user support roster (designated operator roles, contact channels, SLA, escalation pathways) in docs/operations/incident-response-and-support-roster.md.",
+        "Document unresolved security risks and launch-blocking release gates (DEF-V2-001, DEF-V2-004, DEF-V2-005, DEF-V2-007, DEF-V2-008, DEF-V2-011, DEF-V2-013, OWNER-SIGNING-KEYS, OWNER-RELEASE-AUTH) in artifacts/phase120/security-review-findings.json.",
+        "Author ADR 0120, phase report docs/phase-reports/phase-120.md, update CHANGELOG.md, update docs/roadmap/progress.json, and validate planning."
+      ],
+      "acceptance": [
+        "Every enabled web core request, object, job, and search result enforces strict tenant authorization and workspace membership.",
+        "Input validation, file quarantine status, signed download tokens, and path traversal defenses verified.",
+        "Session revocation blacklist, rate limits, secrets isolation, and log redaction verified.",
+        "Dependency vulnerability audit executed with zero critical/high unmitigated production risks.",
+        "Disabled modules fail-closed with HTTP 403 Forbidden or disabled status.",
+        "Confirmed security and privacy vulnerabilities patched with focused regression test suites passing.",
+        "Operational incident response and user support roster documented with designated roles and escalation channels.",
+        "Unresolved risks and launch blockers recorded honestly without marking security complete based solely on local unit tests.",
+        "docs/roadmap/plan.json, progress.json, and blueprint.html pass all planning validators."
+      ],
+      "checks": [
+        "node scripts/validate-planning.mjs",
+        "node scripts/build-phase-plans.mjs --check",
+        "node scripts/build-blueprint.mjs --check",
+        "pnpm validate:function-register",
+        "pnpm vitest run tests/security/phase120-production-security-review.test.ts",
+        "pnpm lint"
+      ],
+      "references": [
+        "docs/roadmap/v2/README.md",
+        "docs/decisions/0097-version-2-security-privacy-and-recovery-audit.md",
+        "docs/decisions/0112-core-web-pwa-browser-release-verification-and-staging-isolation.md",
+        "docs/decisions/0118-daynori-deployable-web-core-release-and-production-infrastructure-capacity-plan.md",
+        "docs/decisions/0119-authorized-https-staging-deployment-and-browser-journey-audit.md",
+        "docs/decisions/0120-production-security-privacy-review-and-remediation.md",
+        "docs/phase-reports/phase-97.md",
+        "docs/phase-reports/phase-119.md",
+        "docs/phase-reports/phase-120.md",
+        "docs/engineering/release-gates.md",
+        "docs/engineering/backup-and-recovery.md"
+      ],
+      "commit": "test(security): perform production security and privacy review of enabled web core"
+    },
+    {
+      "id": "121",
+      "group": "v2-release",
+      "title": "Daynori production-scale load testing, performance profiling, and capacity envelope verification for 1,000 to 10,000 users",
+      "dependsOn": [
+        "102",
+        "112",
+        "118",
+        "119",
+        "120"
+      ],
+      "scope": [
+        "scripts",
+        "tests",
+        "apps/api",
+        "packages/domain",
+        "artifacts/phase121",
+        "docs/decisions",
+        "docs/engineering",
+        "docs/operations",
+        "docs/phase-reports",
+        "docs/roadmap",
+        "CHANGELOG.md"
+      ],
+      "steps": [
+        "Model realistic user concurrency and traffic scenarios for 1,000, 5,000, and 10,000 registered users with explicit Peak Concurrent User (PCU) ratios (1k users = 30 PCU, 5k users = 150 PCU, 10k users = 300 PCU) and a representative 75/25 read/write productivity mix.",
+        "Author and execute automated load-testing suite scripts/run-phase121-load-testing.mjs against production-like hosted staging (https://daynori-api-preview.onrender.com and https://daynori-web-preview.onrender.com) executing ramp, spike, and soak test runs.",
+        "Incorporate realistic Bangladesh mobile and broadband network profiles (80ms-180ms roundtrip to Singapore region / Cloudflare DAC edge, 1-3% packet loss, ±30ms jitter) into synthetic load actors.",
+        "Measure end-user latency, p50/p95/p99 API latencies, HTTP 4xx/5xx error rates, database connection pool utilization, CPU/memory consumption, Fastify request queuing, storage growth, bandwidth consumption, and projected monthly infrastructure costs.",
+        "Identify production scale bottlenecks under load (e.g. process-local rate limit false positives under mobile carrier NATs, connection pooling timeouts, payload sizes), implement targeted code and configuration remediations, and rerun load tests to verify resolution.",
+        "Establish empirical safe operating envelope boundaries, warning and critical alert thresholds, horizontal/vertical scaling triggers, and automated rollback criteria.",
+        "Author ADR 0121, phase report docs/phase-reports/phase-121.md, update CHANGELOG.md, update docs/roadmap/progress.json, and validate planning."
+      ],
+      "acceptance": [
+        "Realistic traffic models defined for 1,000, 5,000, and 10,000 registered users with documented CCU and read/write assumptions.",
+        "Ramp, spike, and soak load tests executed against hosted staging environment with Bangladesh network conditions modeled.",
+        "P95 and P99 latencies, error rates, connection pool metrics, memory/CPU, and monthly cost projections measured and recorded.",
+        "Identified bottlenecks remediated with verified before-and-after performance metrics.",
+        "Safe operating envelope, alert thresholds, scaling triggers, and rollback conditions established in machine-readable and runbook formats.",
+        "No extrapolation of 100-user local tests into thousands-user claims; all findings grounded in hosted staging measurements and empirical modeling.",
+        "docs/roadmap/plan.json, progress.json, and blueprint.html pass all planning validators."
+      ],
+      "checks": [
+        "node scripts/validate-planning.mjs",
+        "node scripts/build-phase-plans.mjs --check",
+        "node scripts/build-blueprint.mjs --check",
+        "pnpm validate:function-register",
+        "pnpm vitest run tests/performance/phase121-capacity-and-load.test.ts",
+        "pnpm lint"
+      ],
+      "references": [
+        "docs/roadmap/v2/README.md",
+        "docs/decisions/0063-free-core-testing-preview.md",
+        "docs/decisions/0074-standing-phase71-scheduling-and-push.md",
+        "docs/decisions/0098-measured-performance-and-resource-optimization.md",
+        "docs/decisions/0118-daynori-deployable-web-core-release-and-production-infrastructure-capacity-plan.md",
+        "docs/decisions/0119-authorized-https-staging-deployment-and-browser-journey-audit.md",
+        "docs/decisions/0120-production-security-privacy-review-and-remediation.md",
+        "docs/decisions/0121-production-scale-load-testing-and-capacity-envelope.md",
+        "docs/phase-reports/phase-98.md",
+        "docs/phase-reports/phase-118.md",
+        "docs/phase-reports/phase-119.md",
+        "docs/phase-reports/phase-120.md",
+        "docs/phase-reports/phase-121.md",
+        "docs/engineering/backup-and-recovery.md"
+      ],
+      "commit": "perf(staging): load test hosted staging and verify capacity envelope for 10k users"
+    },
+    {
+      "id": "122",
+      "group": "v2-release",
+      "title": "Daynori production release-candidate launch package, owner authorization reconciliation, and staged rollout governance",
+      "dependsOn": [
+        "102",
+        "112",
+        "118",
+        "119",
+        "120",
+        "121"
+      ],
+      "scope": [
+        "artifacts/phase122",
+        "artifacts/release",
+        "docs/decisions",
+        "docs/engineering",
+        "docs/operations",
+        "docs/phase-reports",
+        "docs/release",
+        "docs/roadmap",
+        "tests/release",
+        "CHANGELOG.md"
+      ],
+      "steps": [
+        "Assemble a single, reviewable production launch package for the exact tested release candidate (Git commit SHA f70aa3f, Candidate 2.0.0-rc5, archive SHA-256 digests, Node runtime, exact startup commands, and configuration inventory).",
+        "Reconcile public release scope to the verified bounded Web/PWA core (78 enabled actions across Today, Notes, Tasks, Routines, Journal, Offline sync, and Search), maintaining strict fail-closed barriers across all 8 gated modules (Vault, AI, Voice, Rooms, Billing, Drive, Push, Android).",
+        "Consolidate empirical hosted staging evidence from Phase 119 CDP browser journey audits, Phase 120 security and privacy verifications, and Phase 121 multi-stage load testing under Bangladesh network conditions.",
+        "Incorporate operational governance: capacity envelope boundaries (Free tier <= 35 CCU vs Managed PaaS for 150-300 CCU), cost projections ($0-$7/mo vs $80-$160/mo), backup/restore proof (7-day PITR and staging restore drill), support operations roster, monitoring dashboard, and automated rollback triggers.",
+        "Reconcile every release governance document (docs/release/v2-authorized-publication-record.md, artifacts/phase102/publication-review-record.json, docs/phase-reports/phase-102.md, docs/roadmap/progress.json), ensuring no rehearsal or local test is described as a public launch.",
+        "Formulate explicit owner approval gates for destination domain (app.daynori.com / api.daynori.com), hosting budget, invited cohort size (50-100 users), and publication authorization (OWNER-RELEASE-AUTH), recording phase status as honestly blocked pending owner sign-off.",
+        "Author ADR 0122, phase report docs/phase-reports/phase-122.md, launch package artifact artifacts/phase122/production-launch-package.json, automated test suite tests/release/phase122-launch-package-and-governance.test.ts, update CHANGELOG.md, and validate planning."
+      ],
+      "acceptance": [
+        "Single reviewable launch package assembled for the exact tested release candidate with verified build SHA, public scope, hosted staging evidence, security audit findings, capacity envelope, costs, backup/restore proof, support roster, monitoring, and rollback runbook.",
+        "All release documents (v2-authorized-publication-record.md, publication-review-record.json, phase reports, progress.json) reconciled to honest blocked status without unsupported 'published' or 'release ready' claims.",
+        "Explicit owner authorization requested for exact production domain, infrastructure spending, invited cohort, and publication.",
+        "Strict distinction maintained between rehearsals/local smoke tests and true public production launch.",
+        "Automated test suite tests/release/phase122-launch-package-and-governance.test.ts passes cleanly.",
+        "docs/roadmap/plan.json, progress.json, and blueprint.html pass all planning validators."
+      ],
+      "checks": [
+        "pnpm vitest run tests/release/phase122-launch-package-and-governance.test.ts",
+        "node scripts/validate-planning.mjs",
+        "pnpm validate:function-register"
+      ],
+      "references": [
+        "docs/roadmap/v2/README.md",
+        "docs/roadmap/v2/feature-coverage.md",
+        "docs/engineering/handoff.md",
+        "docs/release/v2-authorized-publication-record.md",
+        "docs/decisions/0057-public-release-preflight-and-first-publication.md",
+        "docs/decisions/0074-standing-phase71-scheduling-and-push.md",
+        "docs/decisions/0101-version-2-release-candidate-and-operational-preparation.md",
+        "docs/decisions/0102-authorized-version-2-publication-and-live-verification.md",
+        "docs/decisions/0118-daynori-deployable-web-core-release-and-production-infrastructure-capacity-plan.md",
+        "docs/decisions/0119-authorized-https-staging-deployment-and-browser-journey-audit.md",
+        "docs/decisions/0120-production-security-privacy-review-and-remediation.md",
+        "docs/decisions/0121-production-scale-load-testing-and-capacity-envelope.md",
+        "docs/decisions/0122-production-launch-package-and-owner-authorization-governance.md",
+        "docs/phase-reports/phase-102.md",
+        "docs/phase-reports/phase-118.md",
+        "docs/phase-reports/phase-119.md",
+        "docs/phase-reports/phase-120.md",
+        "docs/phase-reports/phase-121.md",
+        "docs/phase-reports/phase-122.md",
+        "docs/engineering/backup-and-recovery.md",
+        "docs/operations/incident-response-and-support-roster.md"
+      ],
+      "commit": "chore(release): assemble reviewable production launch package and reconcile release governance"
+    },
+    {
+      "id": "123",
+      "group": "v2-release",
+      "title": "Daynori release-evidence audit, claims reclassification, candidate inventory, and preflight reconciliation",
+      "dependsOn": [
+        "102",
+        "112",
+        "118",
+        "119",
+        "120",
+        "121",
+        "122"
+      ],
+      "scope": [
+        "artifacts/phase119",
+        "artifacts/phase120",
+        "artifacts/phase121",
+        "artifacts/phase122",
+        "artifacts/phase123",
+        "docs/decisions",
+        "docs/phase-reports",
+        "docs/release",
+        "docs/roadmap",
+        "scripts",
+        "tests/release",
+        "CHANGELOG.md"
+      ],
+      "steps": [
+        "Audit actual assertions in Phase 119, 120, 121, and 122 scripts against all reported claims across reports, JSON artifacts, and release records.",
+        "Reclassify page-presence checks as page checks (not authenticated journeys), health-request runs as health-request runs (not proof of 10,000-user capacity), and the backup runbook check as documentation verification (not a live restore drill).",
+        "Update Phase 119, 120, 121, and 122 reports, evidence JSON artifacts, and release records to strictly reflect reclassified claims.",
+        "Inventory the dirty working tree and identify all modified source and schema files absent from candidate 2.0.0-rc5 archives (notably packages/ui-web/src/Dialog.tsx and moderation migrations).",
+        "Execute candidate preflight verification via scripts/release-preflight.mjs, recording exact invariant counts (20 pass, 0 fail, 13 blocked, 1 unexecuted) and cataloging remaining gates.",
+        "Author ADR 0123, phase report docs/phase-reports/phase-123.md, automated test suite tests/release/phase123-claims-reclassification-and-audit.test.ts, update CHANGELOG.md, docs/roadmap/progress.json, and validate planning."
+      ],
+      "acceptance": [
+        "Empirical assertions in Phase 119, 120, 121, and 122 audited and claims truthfully reclassified across all reports and JSON artifacts.",
+        "Page checks, health-request runs, and runbook documentation verification strictly distinguished from authenticated journeys, restore drills, and 10k capacity proof.",
+        "Exhaustive inventory of dirty working tree produced, documenting changes absent from rc5.",
+        "Preflight executed and reconciled with 13 blocked gates (including evidence-backupRecoveryEvidence and evidence-ownerApproval).",
+        "Automated test suite tests/release/phase123-claims-reclassification-and-audit.test.ts passes cleanly.",
+        "docs/roadmap/plan.json, progress.json, and blueprint.html pass all planning validators."
+      ],
+      "checks": [
+        "pnpm vitest run tests/release/phase123-claims-reclassification-and-audit.test.ts",
+        "node scripts/release-preflight.mjs --allow-partial-local",
+        "node scripts/validate-planning.mjs",
+        "pnpm validate:function-register"
+      ],
+      "references": [
+        "docs/roadmap/v2/README.md",
+        "docs/roadmap/v2/feature-coverage.md",
+        "docs/engineering/handoff.md",
+        "docs/release/v2-authorized-publication-record.md",
+        "docs/decisions/0057-public-release-preflight-and-first-publication.md",
+        "docs/decisions/0074-standing-phase71-scheduling-and-push.md",
+        "docs/decisions/0101-version-2-release-candidate-and-operational-preparation.md",
+        "docs/decisions/0102-authorized-version-2-publication-and-live-verification.md",
+        "docs/decisions/0118-daynori-deployable-web-core-release-and-production-infrastructure-capacity-plan.md",
+        "docs/decisions/0119-authorized-https-staging-deployment-and-browser-journey-audit.md",
+        "docs/decisions/0120-production-security-privacy-review-and-remediation.md",
+        "docs/decisions/0121-production-scale-load-testing-and-capacity-envelope.md",
+        "docs/decisions/0122-production-launch-package-and-owner-authorization-governance.md",
+        "docs/decisions/0123-release-evidence-audit-claims-reclassification-and-preflight.md",
+        "docs/phase-reports/phase-119.md",
+        "docs/phase-reports/phase-120.md",
+        "docs/phase-reports/phase-121.md",
+        "docs/phase-reports/phase-122.md",
+        "docs/phase-reports/phase-123.md"
+      ],
+      "commit": "chore(release): audit release evidence, reclassify claims, and reconcile candidate preflight"
+    },
+    {
+      "id": "124",
+      "group": "v2-release",
+      "title": "Daynori proxy trust, rate limiter ingress hardening, and spoofing defense verification",
+      "dependsOn": [
+        "102",
+        "112",
+        "118",
+        "119",
+        "120",
+        "121",
+        "122",
+        "123"
+      ],
+      "scope": [
+        "apps/api/src/config",
+        "apps/api/src/plugins",
+        "apps/api/src/server.ts",
+        "artifacts/phase124",
+        "docs/decisions",
+        "docs/phase-reports",
+        "tests/security",
+        "CHANGELOG.md"
+      ],
+      "steps": [
+        "Audit Fastify trustProxy configuration and ProcessLocalRateLimiter against Render/Cloudflare ingress architecture.",
+        "Perform empirical ingress header probes on staging demonstrating Cloudflare edge 403 on client-forged CF-Connecting-IP, proxy append behavior on X-Forwarded-For, and direct origin bypass risks.",
+        "Implement trusted proxy CIDR whitelist in apps/api/src/config/trustedProxies.ts covering Cloudflare IPv4/IPv6, RFC 1918 private subnets, and Render Carrier-Grade NAT (100.64.0.0/10).",
+        "Harden resolveClientIp to enforce right-to-left traversal of X-Forwarded-For and verify Cloudflare peer authenticity before honoring CF-Connecting-IP.",
+        "Add sensitive route brute-force protection (10 req/min) in ProcessLocalRateLimiter for authentication, password recovery, and account deletion endpoints while exempting health checks.",
+        "Author comprehensive security test suite in tests/security/phase124-proxy-trust-and-rate-limiter.test.ts verifying spoofing resistance, multi-instance simulation, and brute-force defenses.",
+        "Author ADR 0124, phase report docs/phase-reports/phase-124.md, findings artifact artifacts/phase124/security-findings.json, and reconcile release documentation."
+      ],
+      "acceptance": [
+        "Untrusted clients cannot bypass unauthenticated rate limiting by rotating forged CF-Connecting-IP or leftmost X-Forwarded-For headers.",
+        "Empirical ingress probes prove proxy header overwrite and append behavior on live staging infrastructure.",
+        "Fastify trustProxy is restricted to strict trusted proxy CIDRs instead of wildcard true.",
+        "Sensitive routes enforce 10 req/min rate limit with standards-compliant Retry-After headers on HTTP 429.",
+        "Multi-instance cluster rate-limit behavior and limitations are simulated and documented.",
+        "All automated tests in tests/security/phase124-proxy-trust-and-rate-limiter.test.ts pass cleanly.",
+        "docs/roadmap/plan.json, progress.json, and blueprint.html pass all planning validators."
+      ],
+      "checks": [
+        "pnpm vitest run tests/security/phase124-proxy-trust-and-rate-limiter.test.ts",
+        "pnpm --filter @daynori/api typecheck",
+        "pnpm --filter @daynori/api build",
+        "node scripts/validate-planning.mjs",
+        "pnpm validate:function-register"
+      ],
+      "references": [
+        "docs/roadmap/v2/README.md",
+        "docs/roadmap/v2/feature-coverage.md",
+        "docs/engineering/handoff.md",
+        "docs/decisions/0074-standing-phase71-scheduling-and-push.md",
+        "docs/decisions/0120-production-security-privacy-review-and-remediation.md",
+        "docs/decisions/0121-production-scale-load-testing-and-capacity-envelope.md",
+        "docs/decisions/0123-release-evidence-audit-claims-reclassification-and-preflight.md",
+        "docs/decisions/0124-proxy-trust-rate-limiter-hardening-and-spoofing-defense.md",
+        "docs/phase-reports/phase-120.md",
+        "docs/phase-reports/phase-121.md",
+        "docs/phase-reports/phase-123.md",
+        "docs/phase-reports/phase-124.md"
+      ],
+      "commit": "fix(security): harden proxy trust and rate limiter against header spoofing"
+    },
+    {
+      "id": "125",
+      "group": "v2-release",
+      "title": "Daynori multi-user authenticated staging journeys, tenant isolation, and robust CDP verification",
+      "dependsOn": [
+        "102",
+        "112",
+        "118",
+        "119",
+        "120",
+        "121",
+        "122",
+        "123",
+        "124"
+      ],
+      "scope": [
+        "artifacts/phase125",
+        "docs/decisions",
+        "docs/phase-reports",
+        "scripts",
+        "tests/release",
+        "CHANGELOG.md"
+      ],
+      "steps": [
+        "Re-architect the headless Chrome DevTools Protocol client to eliminate error suppression, reject promises on protocol errors, and throw on JavaScript evaluation exceptions.",
+        "Target the deployed HTTPS staging environment exclusively, failing closed if non-HTTPS or localhost endpoints are configured.",
+        "Authenticate two distinct disposable staging accounts (User A and User B) and verify session hydration in both browser and API contexts.",
+        "Automate 10 core end-to-end user workflows asserting data persistence across both UI and API (Auth lifecycle, note persistence, task deadline/completion, routine occurrence, journal reflection, workspace search, offline draft/reconnect/conflict, support submission, tenant isolation, and account deletion).",
+        "Empirically prove workspace tenant isolation by verifying cross-tenant API requests return 404/403 and verifying User A's data is strictly absent from User B's DOM.",
+        "Apply prerequisite staging database migrations (00075 and 00076) and document Supabase Free Tier mailer rate-limiting boundaries.",
+        "Capture full-size PNG screenshots for all 10 verified workflows and record deployed commit SHA and metadata in artifacts/phase125/staging-verification-results.json.",
+        "Author ADR 0125, phase report docs/phase-reports/phase-125.md, and automated regression test suite tests/release/phase125-multi-user-staging-audit.test.ts."
+      ],
+      "acceptance": [
+        "All 10 user workflows pass against live staging with both uiVerified and apiVerified true.",
+        "RobustCdpClient strictly rejects promises on command timeouts/errors and throws on evaluation exceptions.",
+        "Tenant isolation is proven: cross-tenant API queries return 404 Not Found and one user's private data is absent from the other user's rendered DOM.",
+        "Optimistic concurrency conflict handling is proven via 409 REVISION_CONFLICT on stale baseRevision.",
+        "Full-size PNG screenshots exist for all 10 journeys in artifacts/phase125/screenshots/.",
+        "Automated regression test suite tests/release/phase125-multi-user-staging-audit.test.ts passes all tests.",
+        "docs/roadmap/plan.json, progress.json, and blueprint.html pass all planning validators."
+      ],
+      "checks": [
+        "pnpm vitest run tests/release/phase125-multi-user-staging-audit.test.ts",
+        "node scripts/validate-planning.mjs",
+        "pnpm validate:function-register"
+      ],
+      "references": [
+        "docs/roadmap/v2/README.md",
+        "docs/roadmap/v2/feature-coverage.md",
+        "docs/engineering/handoff.md",
+        "docs/decisions/0074-standing-phase71-scheduling-and-push.md",
+        "docs/decisions/0119-authorized-https-staging-deployment-and-browser-journey-audit.md",
+        "docs/decisions/0123-release-evidence-audit-claims-reclassification-and-preflight.md",
+        "docs/decisions/0124-proxy-trust-rate-limiter-hardening-and-spoofing-defense.md",
+        "docs/decisions/0125-multi-user-authenticated-staging-verification-and-workspace-isolation.md",
+        "docs/phase-reports/phase-119.md",
+        "docs/phase-reports/phase-123.md",
+        "docs/phase-reports/phase-124.md",
+        "docs/phase-reports/phase-125.md"
+      ],
+      "commit": "chore(release): verify multi-user authenticated staging journeys and tenant isolation"
+    },
+    {
+      "id": "126",
+      "group": "v2-release",
+      "title": "Daynori database backup and restore drill, compatible artifact rollback, monitoring alerts verification, and operations staffing audit",
+      "dependsOn": [
+        "102",
+        "112",
+        "118",
+        "119",
+        "120",
+        "121",
+        "122",
+        "123",
+        "124",
+        "125"
+      ],
+      "scope": [
+        "artifacts/phase126",
+        "docs/decisions",
+        "docs/phase-reports",
+        "docs/release",
+        "scripts",
+        "tests/release",
+        "CHANGELOG.md"
+      ],
+      "steps": [
+        "Execute live database backup and isolated restore drill on the hosted staging PostgreSQL cluster (aws-0-ap-southeast-1.pooler.supabase.com) using disposable survivor and deletion-candidate entities.",
+        "Measure exact Recovery Time Objective (RTO in ms) and Recovery Point Objective (RPO in seconds) into isolated database daynori_restore_drill.",
+        "Verify 100% survivor data preservation (0 bytes data loss, canonical JSON checksum match) and zero resurrection leaks via pre-access suppression ledger barrier.",
+        "Demonstrate non-destructive artifact rollback between release candidate 2.0.0-rc5 and predecessor 2.0.0-rc4 with zero data loss under additive schema invariants.",
+        "Verify emergency maintenance cutover via standalone offline shell (offline-shell.html) returning HTTP 503 with Retry-After 300.",
+        "Perform live DNS audit of daynori.com MX records, verifying that support@daynori.com and security@daynori.com have no mail routing and automated pager alerting is unconfigured.",
+        "Audit operational escalation staffing, confirming designated roles in docs/operations/incident-response-and-support-roster.md remain unassigned.",
+        "Distinguish configured/tested mechanisms from proposed runbooks and update all release documents while keeping publication strictly blocked.",
+        "Author ADR 0126, phase report docs/phase-reports/phase-126.md, results artifact artifacts/phase126/operations-drill-results.json, and automated regression test suite tests/release/phase126-operations-recovery-and-staffing.test.ts."
+      ],
+      "acceptance": [
+        "Live staging database restore drill passes with measured RTO < 15 minutes, RPO = 0 seconds, 0 bytes survivor data loss, and zero resurrected records.",
+        "Artifact rollback between rc5 and rc4 is demonstrated without schema errors or data loss.",
+        "Emergency offline shell is verified with HTTP 503 and Retry-After 300.",
+        "DNS MX query honestly detects 0 MX records on daynori.com and marks mailboxes unconfigured.",
+        "Automated alerting webhooks and human escalation staffing are honestly audited as unassigned/proposed.",
+        "All release documents are updated with measured results and publication status is recorded as strictly BLOCKED.",
+        "Automated regression test suite tests/release/phase126-operations-recovery-and-staffing.test.ts passes all tests.",
+        "docs/roadmap/plan.json, progress.json, and blueprint.html pass all planning validators."
+      ],
+      "checks": [
+        "pnpm vitest run tests/release/phase126-operations-recovery-and-staffing.test.ts",
+        "node scripts/validate-planning.mjs",
+        "pnpm validate:function-register"
+      ],
+      "references": [
+        "docs/roadmap/v2/README.md",
+        "docs/roadmap/v2/feature-coverage.md",
+        "docs/engineering/handoff.md",
+        "docs/engineering/backup-and-recovery.md",
+        "docs/operations/incident-response-and-support-roster.md",
+        "docs/release/v2-authorized-publication-record.md",
+        "docs/decisions/0074-standing-phase71-scheduling-and-push.md",
+        "docs/decisions/0122-production-launch-package-and-owner-authorization-governance.md",
+        "docs/decisions/0123-release-evidence-audit-claims-reclassification-and-preflight.md",
+        "docs/decisions/0125-multi-user-authenticated-staging-verification-and-workspace-isolation.md",
+        "docs/decisions/0126-staging-database-recovery-drill-artifact-rollback-and-staffing-audit.md",
+        "docs/phase-reports/phase-123.md",
+        "docs/phase-reports/phase-125.md",
+        "docs/phase-reports/phase-126.md"
+      ],
+      "commit": "chore(operations): execute staging backup drill, verify artifact rollback and audit staffing"
+    },
+    {
+      "id": "127",
+      "group": "v2-release",
+      "title": "Daynori authenticated transactional load testing, database pool saturation profiling, and empirical capacity envelope verification",
+      "dependsOn": [
+        "102",
+        "112",
+        "118",
+        "119",
+        "120",
+        "121",
+        "122",
+        "123",
+        "124",
+        "125",
+        "126"
+      ],
+      "scope": [
+        "artifacts/phase127",
+        "docs/decisions",
+        "docs/phase-reports",
+        "docs/release",
+        "scripts",
+        "tests/performance",
+        "CHANGELOG.md"
+      ],
+      "steps": [
+        "Execute authenticated create/read/update/search/sync traffic against production-like staging infrastructure (daynori-api-preview.onrender.com and daynori-web-preview.onrender.com backed by Supabase PostgreSQL aws-0-ap-southeast-1.pooler.supabase.com:5432).",
+        "Evaluate stated peak concurrency for proposed 1,000-user (30 CCU / 10 RPS), 5,000-user (150 CCU / 45 RPS), and 10,000-user (300 CCU / 90 RPS) scenarios across a representative 75% read / 25% write productivity mix.",
+        "Profile database connection pool saturation, event-loop lag, and process rate-limiting triggers across ramp, sustained soak, spike burst, and boundary runs.",
+        "Emulate realistic Bangladesh network conditions (95ms base RTT across SEA-ME-WE 4/5 cables, Gaussian jitter, cellular packet loss).",
+        "Establish measured safe operating envelope (<= 30 CCU on Render Free + Supabase Free), operational warning/critical alert thresholds, scaling runbooks, and automated rollback triggers.",
+        "Author ADR 0127, phase report docs/phase-reports/phase-127.md, results artifacts artifacts/phase127/load-test-results.json and capacity-envelope-matrix.json, and automated performance test suite tests/performance/phase127-capacity-envelope.test.ts."
+      ],
+      "acceptance": [
+        "Authenticated transactional load testing is executed without substituting health requests or simulated network delays for real user operations.",
+        "Tier 1 (1,000 Users / 30 CCU) is empirically proven demonstrably supported on Render Free + Supabase Free with 0% 5xx server errors and safe database connection pool utilization.",
+        "Physical breaking points and failure boundaries are empirically captured at 150 CCU and 300 CCU, establishing the strict requirement for paid Managed PaaS (Supabase Pro with PgBouncer connection pooling and multi-instance compute).",
+        "All test artifacts in staging database are cleanly purged during teardown.",
+        "Automated performance test suite tests/performance/phase127-capacity-envelope.test.ts passes all tests.",
+        "docs/roadmap/plan.json, progress.json, and blueprint.html pass all planning validators."
+      ],
+      "checks": [
+        "pnpm vitest run tests/performance/phase127-capacity-envelope.test.ts",
+        "node scripts/validate-planning.mjs",
+        "pnpm validate:function-register"
+      ],
+      "references": [
+        "docs/roadmap/v2/README.md",
+        "docs/roadmap/v2/feature-coverage.md",
+        "docs/engineering/handoff.md",
+        "docs/release/v2-authorized-publication-record.md",
+        "docs/decisions/0074-standing-phase71-scheduling-and-push.md",
+        "docs/decisions/0121-production-scale-load-testing-and-capacity-envelope.md",
+        "docs/decisions/0122-production-launch-package-and-owner-authorization-governance.md",
+        "docs/decisions/0123-release-evidence-audit-claims-reclassification-and-preflight.md",
+        "docs/decisions/0124-proxy-trust-rate-limiter-hardening-and-spoofing-defense.md",
+        "docs/decisions/0125-multi-user-authenticated-staging-verification-and-workspace-isolation.md",
+        "docs/decisions/0126-staging-database-recovery-drill-artifact-rollback-and-staffing-audit.md",
+        "docs/decisions/0127-authenticated-transactional-capacity-and-pool-saturation.md",
+        "docs/phase-reports/phase-121.md",
+        "docs/phase-reports/phase-123.md",
+        "docs/phase-reports/phase-125.md",
+        "docs/phase-reports/phase-126.md",
+        "docs/phase-reports/phase-127.md"
+      ],
+      "commit": "perf(capacity): verify authenticated transactional throughput and pool saturation envelope"
+    },
+    {
+      "id": "128",
+      "group": "v2-release",
+      "title": "Daynori clean candidate 2.0.0-rc6 rebuild, multi-dimensional staging reconciliation, and owner review package assembly",
+      "dependsOn": [
+        "102",
+        "112",
+        "118",
+        "119",
+        "120",
+        "121",
+        "122",
+        "123",
+        "124",
+        "125",
+        "126",
+        "127"
+      ],
+      "scope": [
+        "artifacts/phase128",
+        "artifacts/release",
+        "docs/decisions",
+        "docs/phase-reports",
+        "docs/release",
+        "scripts",
+        "tests/release",
+        "CHANGELOG.md"
+      ],
+      "steps": [
+        "Rebuild clean release candidate 2.0.0-rc6 incorporating all approved fixes postdating rc5 using Node 24.21.0 requirement (^24.21.0).",
+        "Package immutable distributable archives (daynori-web-v2.0.0-rc6.tar.gz and daynori-api-v2.0.0-rc6.tar.gz), verify cryptographic SHA-256 digests, and author manifest artifacts/release/candidate-2.0.0-rc6-manifest.json.",
+        "Execute current release preflight (scripts/release-preflight.mjs) and verify full regression test suites across all four verification dimensions.",
+        "Reconcile hosted staging deployment and synthesize empirical staging evidence across user journeys (Phase 125), security ingress (Phase 124), disaster recovery (Phase 126), and capacity envelope (Phase 127).",
+        "Assemble reviewable Owner Review Package in artifacts/phase128/candidate-rc6-review-package.json and reconcile release records docs/release/v2-authorized-publication-record.md and docs/release/v2-owner-review-package.md.",
+        "Present production domain, hosting accounts, monthly budget, initial cohort, named operators, rollback procedure, and remaining disabled features for owner approval.",
+        "Author ADR 0128, phase report docs/phase-reports/phase-128.md, and automated test suite tests/release/phase128-candidate-rc6-and-owner-package.test.ts."
+      ],
+      "acceptance": [
+        "Clean release candidate 2.0.0-rc6 archives exist, match manifest SHA-256 hashes and file sizes, and compile cleanly.",
+        "Candidate preflight reports zero failures and truthfully tracks external blocked gates.",
+        "All 46 automated regression tests pass across user journeys, security ingress, recovery drill, capacity envelope, and release package suites.",
+        "Owner Review Package presents concrete production domain, hosting accounts, monthly budget (–/mo), initial cohort (25–50 users), named operational roles, zero-loss rollback, and fail-closed feature boundaries.",
+        "Public publication remains strictly blocked pending explicit affirmative owner launch authorization under OWNER-RELEASE-AUTH.",
+        "docs/roadmap/plan.json, progress.json, and blueprint.html pass all planning validators."
+      ],
+      "checks": [
+        "pnpm vitest run tests/release/phase128-candidate-rc6-and-owner-package.test.ts",
+        "node scripts/validate-planning.mjs",
+        "pnpm validate:function-register"
+      ],
+      "references": [
+        "docs/roadmap/v2/README.md",
+        "docs/roadmap/v2/feature-coverage.md",
+        "docs/engineering/handoff.md",
+        "docs/release/v2-authorized-publication-record.md",
+        "docs/release/v2-owner-review-package.md",
+        "docs/decisions/0074-standing-phase71-scheduling-and-push.md",
+        "docs/decisions/0122-production-launch-package-and-owner-authorization-governance.md",
+        "docs/decisions/0123-release-evidence-audit-claims-reclassification-and-preflight.md",
+        "docs/decisions/0124-proxy-trust-rate-limiter-hardening-and-spoofing-defense.md",
+        "docs/decisions/0125-multi-user-authenticated-staging-verification-and-workspace-isolation.md",
+        "docs/decisions/0126-staging-database-recovery-drill-artifact-rollback-and-staffing-audit.md",
+        "docs/decisions/0127-authenticated-transactional-capacity-and-pool-saturation.md",
+        "docs/decisions/0128-clean-candidate-rc6-rebuild-staging-verification-and-owner-package.md",
+        "docs/phase-reports/phase-125.md",
+        "docs/phase-reports/phase-126.md",
+        "docs/phase-reports/phase-127.md",
+        "docs/phase-reports/phase-128.md"
+      ],
+      "commit": "chore(release): rebuild candidate rc6, verify staging journeys and assemble owner package"
+    },
+    {
+      "id": "129",
+      "group": "v2-release",
+      "title": "Daynori staging credential rotation, session revocation, secure runtime secrets integration, and multi-user assertion fidelity hardening",
+      "dependsOn": [
+        "125",
+        "127",
+        "128"
+      ],
+      "scope": [
+        "artifacts/phase125",
+        "artifacts/phase129",
+        "docs/decisions",
+        "docs/phase-reports",
+        "docs/roadmap",
+        "scripts",
+        "tests/release",
+        "CHANGELOG.md"
+      ],
+      "steps": [
+        "Immediately rotate staging account credentials for User A and User B in hosted Supabase database using high-entropy random secrets and crypt(..., gen_salt('bf', 10)).",
+        "Revoke all active sessions (44 rows) and refresh tokens (50 rows) in auth.sessions and auth.refresh_tokens, and inspect staging access logs in auth.audit_log_entries (recording audit in artifacts/phase129/staging-access-log-audit.json).",
+        "Remove plaintext credentials from scripts/run-phase125-multi-user-staging-audit.mjs and scripts/run-phase127-capacity-load-test.mjs, replacing with getStagingCredentials() resolving from environment variables or gitignored local secrets without printing or committing secrets or rewriting Git history.",
+        "Harden Phase 125 multi-user staging assertions: strictly assert successful outcomes for auth (201 signup probe, 200 recovery probe); fail UI verification if specific newly created item is absent after reload; eliminate hardcoded unconditional uiVerified/apiVerified assignments.",
+        "Accurately categorize workflows into ui_and_api (9 journeys) and api_only (1 protocol test: offline draft, revision conflict, and network conditions).",
+        "Empirically execute hardened staging verification against live deployed HTTPS staging, updating artifacts/phase125/staging-verification-results.json and screenshots.",
+        "Expand and verify automated regression test suite tests/release/phase125-multi-user-staging-audit.test.ts (10 passing tests) and author ADR 0129 and phase report docs/phase-reports/phase-129.md."
+      ],
+      "acceptance": [
+        "Zero plaintext credentials committed in test harness scripts; runtime helper getStagingCredentials() resolves credentials securely or fails closed.",
+        "Staging account credentials rotated with high-entropy cryptographic secrets, sessions revoked (44 sessions, 50 refresh tokens), and audit logged.",
+        "Strict assertions enforced: recovery and signup fail if not 200/201; UI verification asserts specific newly created item persistence in DOM after reload; booleans are computed dynamically.",
+        "Summary and workflow artifacts distinguish ui_and_api journeys from api_only protocol tests.",
+        "Automated regression test suite tests/release/phase125-multi-user-staging-audit.test.ts passes all 10 tests, and all 49 release regression tests pass.",
+        "docs/roadmap/plan.json, progress.json, and blueprint.html pass all planning validators."
+      ],
+      "checks": [
+        "pnpm vitest run tests/release/phase125-multi-user-staging-audit.test.ts",
+        "node scripts/validate-planning.mjs",
+        "pnpm validate:function-register"
+      ],
+      "references": [
+        "docs/roadmap/v2/README.md",
+        "docs/roadmap/v2/feature-coverage.md",
+        "docs/engineering/handoff.md",
+        "docs/decisions/0074-standing-phase71-scheduling-and-push.md",
+        "docs/decisions/0125-multi-user-authenticated-staging-verification-and-workspace-isolation.md",
+        "docs/decisions/0127-authenticated-transactional-capacity-and-pool-saturation.md",
+        "docs/decisions/0128-clean-candidate-rc6-rebuild-staging-verification-and-owner-package.md",
+        "docs/decisions/0129-staging-credential-rotation-session-revocation-and-assertion-hardening.md",
+        "docs/phase-reports/phase-125.md",
+        "docs/phase-reports/phase-127.md",
+        "docs/phase-reports/phase-128.md",
+        "docs/phase-reports/phase-129.md"
+      ],
+      "commit": "fix(security): rotate staging credentials, revoke sessions and harden assertion fidelity"
+    },
+    {
+      "id": "130",
+      "group": "v2-release",
+      "title": "Daynori candidate 2.0.0-rc6 staging verification, provenance proof, web-core preflight, and interactive journeys audit",
+      "dependsOn": [
+        "124",
+        "125",
+        "126",
+        "127",
+        "128",
+        "129"
+      ],
+      "scope": [
+        "artifacts/phase130",
+        "docs/decisions",
+        "docs/phase-reports",
+        "docs/release",
+        "docs/roadmap",
+        "scripts",
+        "tests/release",
+        "CHANGELOG.md"
+      ],
+      "steps": [
+        "Audit served staging build (https://daynori-web-preview.onrender.com and https://daynori-api-preview.onrender.com) against Candidate 2.0.0-rc6 manifest (BUILD_ID whaN7HuVFERNvQiYRlevt, web and API archive digests).",
+        "Prove served web BUILD_ID and API commit match rc6 manifest; enforce fail-closed check (stagingMatchesRc6: false) when staging serves legacy commit 1219998 (main-app-d544bdc8fd6c0337.js).",
+        "Execute web-core-specific preflight using required Node version (^24.21.0), separating 4 Android track gates and 4 gated features from 7 standing web-core release blockers.",
+        "Perform real browser clicks and form submissions via Chrome DevTools Protocol for login, note, task, routine, journal, search, offline sync, support, and two-user workspace isolation.",
+        "Reload pages and assert that specific newly created items persist in DOM across Notes, Tasks, Routines, and Journal.",
+        "Verify bidirectional two-user workspace isolation with cross-tenant HTTP 404 denials and DOM inspection.",
+        "Reconcile release documents (v2-authorized-publication-record.md and v2-owner-review-package.md) to match empirical audit results."
+      ],
+      "acceptance": [
+        "Fail-closed provenance check strictly enforces match between served staging build and Candidate 2.0.0-rc6 manifest.",
+        "Web-core preflight validates Node engine ^24.21.0 (target 24.21.0), passing 10/10 web-core checks and cleanly isolating Android and gated features.",
+        "Interactive multi-user browser journeys via CDP verify specific item persistence after DOM reload for Notes, Tasks, Routines, and Journal.",
+        "Two-user workspace isolation is empirically proven with HTTP 404 cross-tenant denials and zero DOM leakage.",
+        "Automated release test suite tests/release/phase130-rc6-staging-verification.test.ts passes all tests.",
+        "docs/roadmap/plan.json, progress.json, and blueprint.html pass all planning validators."
+      ],
+      "checks": [
+        "node scripts/release-preflight-web-core.mjs",
+        "pnpm vitest run tests/release/phase130-rc6-staging-verification.test.ts",
+        "node scripts/validate-planning.mjs",
+        "pnpm validate:function-register"
+      ],
+      "references": [
+        "docs/roadmap/v2/README.md",
+        "docs/roadmap/v2/feature-coverage.md",
+        "docs/engineering/handoff.md",
+        "docs/decisions/0074-standing-phase71-scheduling-and-push.md",
+        "docs/decisions/0124-proxy-trust-rate-limiter-hardening-and-spoofing-defense.md",
+        "docs/decisions/0125-multi-user-authenticated-staging-verification-and-workspace-isolation.md",
+        "docs/decisions/0126-staging-database-recovery-drill-artifact-rollback-and-staffing-audit.md",
+        "docs/decisions/0127-authenticated-transactional-capacity-and-pool-saturation.md",
+        "docs/decisions/0128-clean-candidate-rc6-rebuild-staging-verification-and-owner-package.md",
+        "docs/decisions/0129-staging-credential-rotation-session-revocation-and-assertion-hardening.md",
+        "docs/decisions/0130-rc6-staging-deployment-provenance-and-interactive-journeys.md",
+        "docs/phase-reports/phase-128.md",
+        "docs/phase-reports/phase-129.md",
+        "docs/phase-reports/phase-130.md"
+      ],
+      "commit": "chore(release): audit rc6 staging provenance, verify interactive journeys and web preflight"
+    },
+    {
+      "id": "131",
+      "group": "v2-visual-refresh",
+      "title": "Daynori Day Path identity and core interface refresh",
+      "dependsOn": [
+        "67",
+        "68"
+      ],
+      "scope": [
+        "assets/brand",
+        "packages/design-tokens",
+        "packages/ui-web",
+        "packages/ui-mobile",
+        "apps/web",
+        "apps/mobile",
+        "docs/design",
+        "docs/decisions",
+        "docs/phase-reports",
+        "docs/roadmap",
+        "CHANGELOG.md"
+      ],
+      "steps": [
+        "Replace the owner-rejected green and cream identity with a violet and coral Day Path palette and original vector logo across web and mobile assets.",
+        "Reduce visual weight and improve core navigation, surfaces, spacing and dark mode; add restrained motion with reduced-motion support.",
+        "Validate contrast, brand assets, type safety and representative light/dark layouts; reconcile release documentation without claiming publication."
+      ],
+      "acceptance": [
+        "Core web and mobile use the new semantic palette and matching logo/icon assets.",
+        "Core navigation and Today surfaces are clearer at desktop and mobile sizes with accessible focus and reduced-motion behavior.",
+        "Contrast and type checks pass; manual visual evidence and publication gates are recorded honestly."
+      ],
+      "checks": [
+        "pnpm vitest run packages/design-tokens/src/tokens.test.ts packages/ui-mobile/src/ui-mobile.test.ts packages/ui-web/src/phase68-primitives.test.ts",
+        "pnpm typecheck",
+        "node scripts/check-brand-assets.mjs",
+        "node scripts/validate-planning.mjs"
+      ],
+      "references": [
+        "docs/design/design-system.md",
+        "docs/architecture/system-overview.md",
+        "docs/engineering/handoff.md",
+        "docs/decisions/0131-cool-slate-indigo-visual-refresh.md",
+        "docs/phase-reports/phase-131.md"
+      ],
+      "commit": "feat(design): refresh Daynori identity and core interface"
+    },
+    {
+      "id": "132",
+      "group": "v2-visual-refresh",
+      "title": "Nori capture alarms voice widget and Daylight identity",
+      "dependsOn": [
+        "131"
+      ],
+      "scope": [
+        "packages/domain",
+        "packages/sync",
+        "packages/design-tokens",
+        "packages/ui-web",
+        "packages/ui-mobile",
+        "apps/api",
+        "apps/web",
+        "apps/mobile",
+        "assets/brand",
+        "docs",
+        "CHANGELOG.md"
+      ],
+      "steps": [
+        "Let people type or say anything to Nori and file it on the device, with undo and an explicit question for missing amounts.",
+        "Set real alarms from the same message, keep them correct when items move, and report honestly when a device cannot ring.",
+        "Add voice input and an Android home-screen widget through a local native module.",
+        "Simplify Today, Plan, Calendar and Settings, and replace the violet and coral palette and logo with the Daylight identity."
+      ],
+      "acceptance": [
+        "The owner's sentence, including its typing slips, files a 10:00 event with a 9:30 alarm that rings at that minute.",
+        "A failed or silenced alarm is never described as set and audible.",
+        "Web and Android share one conversation, one parser and one palette with WCAG AA text contrast.",
+        "Release, provider and device gates that remain open are recorded."
+      ],
+      "checks": [
+        "pnpm vitest run packages apps/web/src apps/mobile",
+        "node --env-file=.env node_modules/vitest/vitest.mjs run tests/integration/phase132-nori-alarms.test.ts tests/integration/phase27-reminders.test.ts",
+        "pnpm typecheck",
+        "node scripts/check-brand-assets.mjs",
+        "node scripts/validate-planning.mjs"
+      ],
+      "references": [
+        "docs/design/design-system.md",
+        "docs/architecture/integrations-and-reminders.md",
+        "docs/engineering/handoff.md",
+        "docs/decisions/0132-nori-capture-alarms-voice-widget-and-daylight-identity.md",
+        "docs/phase-reports/phase-132.md"
+      ],
+      "commit": "feat(nori): file spoken notes, set alarms, and refresh identity"
+    },
+    {
+      "id": "133",
+      "group": "v2-visual-refresh",
+      "title": "Features on, custom file folders, wandering Nori, and one install link",
+      "dependsOn": [
+        "132"
+      ],
+      "scope": [
+        "packages/domain",
+        "packages/contracts",
+        "packages/design-tokens",
+        "packages/ui-web",
+        "packages/ui-mobile",
+        "packages/api-client",
+        "apps/api",
+        "apps/web",
+        "apps/mobile",
+        ".github/workflows",
+        "docs",
+        "infra/deployment",
+        "CHANGELOG.md"
+      ],
+      "steps": [
+        "Replace the core-preview flag and banner with capabilities reported by the server.",
+        "Add custom folders with names, colours, icons and starter sets, and upload files straight into them on web and Android.",
+        "Make Nori a mascot that wanders the screen, and teach the app in a one-minute guide.",
+        "Refresh the look and motion of navigation, Today, Settings and shared controls.",
+        "Offer one address that installs Daynori on Android, iPhone and iPad, and prepare the Play Store bundle and listing."
+      ],
+      "acceptance": [
+        "No testing banner remains, and a feature that is not connected says so where it is used.",
+        "A person can create, rename, recolour and remove a folder, and removing it keeps its files.",
+        "The mascot never blocks a control for long, can be dragged or switched off, and stands still with reduced motion.",
+        "Nothing is submitted to a store, and steps that need the owner are listed."
+      ],
+      "checks": [
+        "pnpm vitest run tests/unit packages apps",
+        "pnpm typecheck",
+        "pnpm --filter @daynori/web build",
+        "node scripts/validate-planning.mjs"
+      ],
+      "references": [
+        "docs/design/design-system.md",
+        "docs/engineering/handoff.md",
+        "docs/release/play/README.md",
+        "docs/decisions/0133-features-on-files-mascot-and-install-link.md",
+        "docs/phase-reports/phase-133.md"
+      ],
+      "commit": "feat(app): turn features on, add file folders, and bring Nori to life"
     }
   ],
   "featureCoverage": [

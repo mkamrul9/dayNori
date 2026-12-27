@@ -1,9 +1,9 @@
 # Repository layout and ownership
 
-The project lives in this `dailyLIfe` directory. Phase 01 created workspace manifests, pinned compatible dependencies, and made build, test, typecheck, lint, and formatting scripts fully executable across `apps/` and `packages/`.
+Phase 01 created workspace manifests, pinned compatible dependencies, and made build, test, typecheck, lint, and formatting scripts fully executable across `apps/` and `packages/`.
 
 ```text
-dailyLIfe/
+dayNori/
   AGENTS.md
   README.md
   CONTRIBUTING.md

@@ -61,6 +61,17 @@ export function validateIanaTimeZone(timeZone: string): void {
 }
 
 /**
+ * New profiles hold plain "UTC" until a device says where the person is. Someone who really wants
+ * UTC picks "Etc/UTC", so the two are never confused.
+ */
+export const UNSET_TIME_ZONE = 'UTC';
+
+/** The zone to show times in: the account's own, or this device's while the account has none. */
+export function accountTimeZone(saved: string | null | undefined, device: string): string {
+  return saved && saved !== UNSET_TIME_ZONE ? saved : device;
+}
+
+/**
  * Validates BCP-47 locale tags using the standard Intl API.
  */
 export function isValidLocale(locale: string): boolean {

@@ -11,6 +11,7 @@ import {
   type WorkspaceResponse,
   type ProvisionWorkspaceResponse,
 } from '@daynori/contracts';
+import { isValidIanaTimeZone } from '@daynori/domain';
 import {
   withUserContext,
   withTenantContext,
@@ -35,13 +36,18 @@ export function registerWorkspaceRoutes(app: FastifyInstance, runtimePool: Pool)
     async (request, reply): Promise<ProvisionWorkspaceResponse> => {
       const actor = request.actor!;
       const body = ProvisionWorkspaceRequestSchema.parse(request.body || {});
+      // The zone is read from the device, not typed. An unknown one must not stop someone
+      // from opening their account, so it is left unset instead.
+      const timeZone =
+        body?.timeZone && isValidIanaTimeZone(body.timeZone) ? body.timeZone : undefined;
+      if (body?.timeZone && !timeZone) request.log.warn('Ignored an unknown device time zone');
 
       const result = await withUserContext(runtimePool, actor.userId, async (client) => {
         return provisionPersonalWorkspace(client, {
           userId: actor.userId,
           displayName: body?.displayName,
           preferredLocale: body?.preferredLocale,
-          timeZone: body?.timeZone,
+          timeZone,
           weekStart: body?.weekStart,
         });
       });

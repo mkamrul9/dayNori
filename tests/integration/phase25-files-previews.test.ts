@@ -288,6 +288,18 @@ describe('Phase 25: Organized Uploads, Safe Document Previews, and Offline Avail
     expect(docxDownloadedBuffer.equals(validDocxBytes)).toBe(true);
   });
 
+  it('lists files with their own names, and only to members', async () => {
+    const files = (await clientA.listItems(workspaceAId, { kind: 'file', limit: 100 })).data;
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) {
+      const { data } = await clientA.getFileMetadata(workspaceAId, file.id);
+      expect(file.name).toBe(data.fileName);
+    }
+    const others = (await clientA.listItems(workspaceAId, { kind: 'folder', limit: 100 })).data;
+    expect(others.every((item) => item.name === undefined)).toBe(true);
+    await expect(clientB.listItems(workspaceAId, { kind: 'file', limit: 100 })).rejects.toThrow();
+  });
+
   it('Journey 2: Safe Isolated Previews Across Formats (Image, PDF, Office, Unsupported)', async () => {
     // 1. Validate preview kind classification
     expect(getFilePreviewKind('image/png')).toBe('image');

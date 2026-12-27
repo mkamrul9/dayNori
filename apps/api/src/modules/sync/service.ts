@@ -124,10 +124,7 @@ import {
   ForbiddenError,
 } from '../../plugins/errorHandler.js';
 import { isRoomContentBlocked } from '@daynori/domain';
-import {
-  assertCurrentTermsAccepted,
-  SafetyServiceError,
-} from '../safety/service.js';
+import { assertCurrentTermsAccepted, SafetyServiceError } from '../safety/service.js';
 
 function mapRoomAccessErrorCode(err: unknown): string {
   if (err instanceof MembershipRevokedError) return err.code;
@@ -169,9 +166,10 @@ async function assertRoomSyncAccess(
     kind: string;
     status: string | null;
     user_role: string | null;
-  }>(`SELECT kind, status, user_role FROM app.get_workspace_sync_access($1, app.current_user_id())`, [
-    workspaceId,
-  ]);
+  }>(
+    `SELECT kind, status, user_role FROM app.get_workspace_sync_access($1, app.current_user_id())`,
+    [workspaceId]
+  );
 
   if (wsRes.rows.length === 0) {
     throw new NotFoundError('Workspace not found');
@@ -645,8 +643,7 @@ export class SyncService {
             try {
               await assertCurrentTermsAccepted(client, actorUserId);
             } catch (err) {
-              const code =
-                err instanceof SafetyServiceError ? err.code : 'UGC_TERMS_REQUIRED';
+              const code = err instanceof SafetyServiceError ? err.code : 'UGC_TERMS_REQUIRED';
               return {
                 operationId: cmd.operationId,
                 status: 'rejected',
@@ -2616,7 +2613,8 @@ export class SyncService {
                 title: typeof payload['title'] === 'string' ? payload['title'] : 'Untitled Event',
                 details: typeof payload['details'] === 'string' ? payload['details'] : null,
                 allDay: Boolean(payload['allDay']),
-                startDate: typeof payload['startDate'] === 'string' ? payload['startDate'] : undefined,
+                startDate:
+                  typeof payload['startDate'] === 'string' ? payload['startDate'] : undefined,
                 endDate: typeof payload['endDate'] === 'string' ? payload['endDate'] : undefined,
                 startAt: typeof payload['startAt'] === 'string' ? payload['startAt'] : undefined,
                 endAt: typeof payload['endAt'] === 'string' ? payload['endAt'] : undefined,
@@ -2625,11 +2623,14 @@ export class SyncService {
               cmd.operationId
             );
             resultRevision = event.revision;
-            const changeRes = await client.query<{ seq: number }>(
+            const changeRes = await client.query<{ seq: string }>(
               `SELECT seq FROM app.changes WHERE workspace_id = $1 AND entity_id = $2 AND revision = $3;`,
               [cmd.workspaceId, cmd.entityId, resultRevision]
             );
-            appliedSeq = changeRes.rows[0]?.seq ?? null;
+            // Postgres returns bigint as text; the response contract requires a number.
+            appliedSeq = changeRes.rows[0]
+              ? safeBigIntToNumber(changeRes.rows[0].seq, 'change.seq')
+              : null;
             resultPayload = { event };
             break;
           }
@@ -2687,11 +2688,14 @@ export class SyncService {
               cmd.operationId
             );
             resultRevision = event.revision;
-            const changeRes = await client.query<{ seq: number }>(
+            const changeRes = await client.query<{ seq: string }>(
               `SELECT seq FROM app.changes WHERE workspace_id = $1 AND entity_id = $2 AND revision = $3;`,
               [cmd.workspaceId, cmd.entityId, resultRevision]
             );
-            appliedSeq = changeRes.rows[0]?.seq ?? null;
+            // Postgres returns bigint as text; the response contract requires a number.
+            appliedSeq = changeRes.rows[0]
+              ? safeBigIntToNumber(changeRes.rows[0].seq, 'change.seq')
+              : null;
             resultPayload = { event };
             break;
           }
@@ -2851,9 +2855,7 @@ export class SyncService {
               {
                 id: cmd.entityId,
                 kind: (typeof payload['kind'] === 'string' ? payload['kind'] : 'expense') as
-                  | 'expense'
-                  | 'income'
-                  | 'refund',
+                  'expense' | 'income' | 'refund',
                 amount: String(payload['amount'] || '0'),
                 currency: String(payload['currency'] || 'USD'),
                 transactionDate: String(
@@ -2861,8 +2863,7 @@ export class SyncService {
                 ),
                 occurredAt:
                   typeof payload['occurredAt'] === 'string' ? payload['occurredAt'] : undefined,
-                timezone:
-                  typeof payload['timezone'] === 'string' ? payload['timezone'] : undefined,
+                timezone: typeof payload['timezone'] === 'string' ? payload['timezone'] : undefined,
                 categoryId:
                   typeof payload['categoryId'] === 'string' ? payload['categoryId'] : null,
                 paymentLabel:
@@ -2874,8 +2875,7 @@ export class SyncService {
                   typeof payload['originalExpenseId'] === 'string'
                     ? payload['originalExpenseId']
                     : null,
-                folderId:
-                  typeof payload['folderId'] === 'string' ? payload['folderId'] : null,
+                folderId: typeof payload['folderId'] === 'string' ? payload['folderId'] : null,
               },
               cmd.operationId
             );
@@ -2900,8 +2900,7 @@ export class SyncService {
                     : undefined,
                 occurredAt:
                   typeof payload['occurredAt'] === 'string' ? payload['occurredAt'] : undefined,
-                timezone:
-                  typeof payload['timezone'] === 'string' ? payload['timezone'] : undefined,
+                timezone: typeof payload['timezone'] === 'string' ? payload['timezone'] : undefined,
                 categoryId:
                   typeof payload['categoryId'] === 'string'
                     ? payload['categoryId']
@@ -3062,14 +3061,10 @@ export class SyncService {
                   dayOfMonth?: number;
                   dayOfWeek?: number;
                 },
-                timezone:
-                  typeof payload['timezone'] === 'string' ? payload['timezone'] : 'UTC',
-                startDate: String(
-                  payload['startDate'] || new Date().toISOString().slice(0, 10)
-                ),
+                timezone: typeof payload['timezone'] === 'string' ? payload['timezone'] : 'UTC',
+                startDate: String(payload['startDate'] || new Date().toISOString().slice(0, 10)),
                 endDate: typeof payload['endDate'] === 'string' ? payload['endDate'] : null,
-                isActive:
-                  typeof payload['isActive'] === 'boolean' ? payload['isActive'] : true,
+                isActive: typeof payload['isActive'] === 'boolean' ? payload['isActive'] : true,
               },
               cmd.operationId
             );
@@ -3529,9 +3524,13 @@ export class SyncService {
           'Untitled'
         );
         const rawPurpose = cmd.payload['purpose'];
-        const notePurpose = ['standard', 'guide', 'cheatsheet', 'reference'].includes(rawPurpose as string)
+        const notePurpose = ['standard', 'guide', 'cheatsheet', 'reference'].includes(
+          rawPurpose as string
+        )
           ? (rawPurpose as string)
-          : (rawKind === 'knowledge' ? 'guide' : 'standard');
+          : rawKind === 'knowledge'
+            ? 'guide'
+            : 'standard';
         const wc = calculateWordCount(pt);
         const cc = calculateCharCount(pt);
         await client.query(
@@ -3565,10 +3564,13 @@ export class SyncService {
           : {}),
         ...(kind === 'note'
           ? {
-              purpose:
-                ['standard', 'guide', 'cheatsheet', 'reference'].includes(cmd.payload['purpose'] as string)
-                  ? (cmd.payload['purpose'] as string)
-                  : (rawKind === 'knowledge' ? 'guide' : 'standard'),
+              purpose: ['standard', 'guide', 'cheatsheet', 'reference'].includes(
+                cmd.payload['purpose'] as string
+              )
+                ? (cmd.payload['purpose'] as string)
+                : rawKind === 'knowledge'
+                  ? 'guide'
+                  : 'standard',
               title:
                 typeof cmd.payload['title'] === 'string'
                   ? cmd.payload['title']
@@ -3948,9 +3950,10 @@ export class SyncService {
               : (curNote?.title ?? 'Untitled');
           const rawPurpose = cmd.payload['purpose'];
           const notePurpose =
-            typeof rawPurpose === 'string' && ['standard', 'guide', 'cheatsheet', 'reference'].includes(rawPurpose)
+            typeof rawPurpose === 'string' &&
+            ['standard', 'guide', 'cheatsheet', 'reference'].includes(rawPurpose)
               ? rawPurpose
-              : (curNote?.purpose || 'standard');
+              : curNote?.purpose || 'standard';
           const wc = calculateWordCount(pt);
           const cc = calculateCharCount(pt);
           await client.query(

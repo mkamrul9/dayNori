@@ -100,6 +100,7 @@ export function registerItemRoutes(app: FastifyInstance, runtimePool: Pool): voi
             isArchived: item.is_archived,
             isPinned: item.is_pinned,
             securityScope: item.security_scope,
+            ...(item.file_name ? { name: item.file_name } : {}),
           })),
           meta: {
             requestId: request.id,

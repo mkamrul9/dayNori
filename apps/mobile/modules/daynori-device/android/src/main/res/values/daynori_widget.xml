@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="daynori_widget_name">Tell Nori</string>
+  <string name="daynori_widget_description">Say or type anything and Nori files it.</string>
+  <string name="daynori_widget_prompt">Tell Nori anything</string>
+  <string name="daynori_widget_write">Type to Nori</string>
+  <string name="daynori_widget_talk">Talk to Nori</string>
+  <string name="daynori_widget_alarm">Next alarm %1$s</string>
+  <plurals name="daynori_widget_left">
+    <item quantity="one">%1$d thing left today</item>
+    <item quantity="other">%1$d things left today</item>
+  </plurals>
+  <!-- Kept equal to the design tokens by widgetColors.test.ts. -->
+  <color name="daynori_widget_surface">#FFFFFF</color>
+  <color name="daynori_widget_text">#16202E</color>
+  <color name="daynori_widget_text_secondary">#475467</color>
+  <color name="daynori_widget_action">#1D5BD0</color>
+  <color name="daynori_widget_action_label">#FFFFFF</color>
+</resources>

@@ -1,6 +1,16 @@
-# Documentation index
+# Documentation
 
-Read [the product brief](product/product-brief.md), [requirements](product/requirements.md), [system overview](architecture/system-overview.md), and [the roadmap](roadmap/README.md) first. These describe planned work; the [progress register](roadmap/progress.json) and [phase reports](phase-reports/README.md) establish actual delivery.
+**New here?**
+
+- [User guide](guide/README.md): how to use the app, with pictures.
+- [Run it on your computer](../README.md#run-it-on-your-computer), then [contribute](../CONTRIBUTING.md).
+- [Host your own copy](../infra/deployment/README.md).
+
+The rest of this page is for people working on the code.
+
+## Plans and evidence
+
+Read [the product brief](product/product-brief.md), [requirements](product/requirements.md), [system overview](architecture/system-overview.md), and [the roadmap](roadmap/README.md) first. These describe the intended product; the [progress register](roadmap/progress.json) and [phase reports](phase-reports/README.md) establish actual delivery.
 
 [The interactive blueprint](blueprint.html) offers a browser-readable architecture and phase explorer with all plan data included locally. Rebuild it from the canonical plan with node scripts/build-blueprint.mjs when phase specifications change. It is a planning aid, not a running product.
 
@@ -29,4 +39,4 @@ Read [the product brief](product/product-brief.md), [requirements](product/requi
 
 ## Keeping the docs truthful
 
-Phase 00 is a specification baseline. It does not demonstrate runtime functionality, encryption correctness, scalability, policy acceptance, or store readiness. Phase reports record what was actually built and tested. Recheck dated external policy/platform sources when implementing the feature and before release. Refine the plan through documented decisions rather than silently changing completed phase history.
+Phase reports record what was actually built and tested. Recheck dated external policy/platform sources when implementing the feature and before release. Refine the plan through documented decisions rather than silently changing completed phase history.

@@ -35,8 +35,10 @@ import type {
 } from '@daynori/contracts';
 import { useAuth } from '../../components/AuthContext';
 import { useShell } from '../../components/ShellContext';
+import { LoadingRows } from '../../components/AccountGate';
+import { toast } from '../../feedback/toast';
 import { createWebApiClient } from '../../data/webApiClient';
-import { isCorePreview } from '../../config/preview';
+import { useServiceCapabilities } from '../../config/capabilities';
 
 export default function CustomSectionsPage() {
   const router = useRouter();
@@ -44,6 +46,7 @@ export default function CustomSectionsPage() {
   const palette = colors[themeMode];
   const { workspaceId } = useAuth();
   const apiClient = createWebApiClient();
+  const capabilities = useServiceCapabilities();
 
   // Sections State
   const [sections, setSections] = useState<CustomSectionItem[]>([]);
@@ -65,6 +68,12 @@ export default function CustomSectionsPage() {
     severity: 'success' | 'danger' | 'info';
     message: string;
   } | null>(null);
+  // Good news floats by; a problem stays on the page until it is dealt with.
+  useEffect(() => {
+    if (feedback?.severity !== 'success') return;
+    toast(feedback.message);
+    setFeedback(null);
+  }, [feedback]);
 
   // Dialog States
   const [isBuilderOpen, setIsBuilderOpen] = useState(false);
@@ -605,10 +614,14 @@ export default function CustomSectionsPage() {
         </div>
 
         <div style={{ display: 'flex', gap: spacing.sm, alignItems: 'center' }}>
-          <Button variant="secondary" onClick={() => setIsStarterModalOpen(true)}>
+          <Button
+            themeMode={themeMode}
+            variant="secondary"
+            onClick={() => setIsStarterModalOpen(true)}
+          >
             + From Template / Starter
           </Button>
-          <Button variant="primary" onClick={() => setIsBuilderOpen(true)}>
+          <Button themeMode={themeMode} variant="primary" onClick={() => setIsBuilderOpen(true)}>
             + Create Section
           </Button>
         </div>
@@ -623,7 +636,9 @@ export default function CustomSectionsPage() {
       )}
 
       {/* Main Content Layout */}
-      {sections.length === 0 && !isLoading ? (
+      {sections.length === 0 && isLoading ? (
+        <LoadingRows label="Loading your sections" />
+      ) : sections.length === 0 ? (
         <EmptyState
           title="No custom sections yet"
           description="Create your first section using an approved starter like Reading List or Study Dashboard, or build your own."
@@ -714,6 +729,7 @@ export default function CustomSectionsPage() {
 
                 <div style={{ display: 'flex', gap: spacing.xs }}>
                   <Button
+                    themeMode={themeMode}
                     size="compact"
                     variant="subtle"
                     onClick={handleSaveActiveAsTemplate}
@@ -722,6 +738,7 @@ export default function CustomSectionsPage() {
                     Save as Template
                   </Button>
                   <Button
+                    themeMode={themeMode}
                     size="compact"
                     variant="subtle"
                     onClick={handleInitiateSchemaEvolution}
@@ -729,10 +746,20 @@ export default function CustomSectionsPage() {
                   >
                     Evolve Schema
                   </Button>
-                  <Button size="compact" variant="subtle" onClick={handleToggleHideSection}>
+                  <Button
+                    themeMode={themeMode}
+                    size="compact"
+                    variant="subtle"
+                    onClick={handleToggleHideSection}
+                  >
                     {activeSection.status === 'archived' ? 'Restore' : 'Hide'}
                   </Button>
-                  <Button size="compact" variant="danger" onClick={handleDeleteSection}>
+                  <Button
+                    themeMode={themeMode}
+                    size="compact"
+                    variant="danger"
+                    onClick={handleDeleteSection}
+                  >
                     Remove
                   </Button>
                 </div>
@@ -785,10 +812,10 @@ export default function CustomSectionsPage() {
           initialValues={activeEditingRecord ? activeEditingRecord.values || {} : {}}
           initialFolderId={activeEditingRecord?.folderId}
           availableFolders={availableFolders}
-          attachmentsEnabled={!isCorePreview}
+          attachmentsEnabled={capabilities.files}
           attachmentsUnavailableMessage={
-            isCorePreview
-              ? 'New file attachments are off in this free testing preview. Existing attachment values stay preserved; other fields can still be saved.'
+            !capabilities.files
+              ? 'Attachments aren’t connected on this server yet. Everything else can still be saved.'
               : 'No verified files are available to attach yet. Existing attachment values stay preserved.'
           }
           themeMode={themeMode}
@@ -898,6 +925,7 @@ export default function CustomSectionsPage() {
                     </div>
                   </div>
                   <Button
+                    themeMode={themeMode}
                     size="compact"
                     variant="primary"
                     onClick={() => handleCreateFromStarter(starter)}
@@ -946,6 +974,7 @@ export default function CustomSectionsPage() {
                         )}
                       </div>
                       <Button
+                        themeMode={themeMode}
                         size="compact"
                         variant="primary"
                         onClick={() => handleCreateFromPersonalTemplate(tmpl)}
@@ -959,7 +988,11 @@ export default function CustomSectionsPage() {
             )}
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: spacing.sm }}>
-              <Button variant="secondary" onClick={() => setIsStarterModalOpen(false)}>
+              <Button
+                themeMode={themeMode}
+                variant="secondary"
+                onClick={() => setIsStarterModalOpen(false)}
+              >
                 Close
               </Button>
             </div>

@@ -1,10 +1,14 @@
 # Design system direction
 
-Status: proposed visual specification aligned to **Warm notebook** (Phase 67 owner selection 2026-10-25, ADR 0069). These values are not alone proof of accessibility. Implement and validate shared semantic tokens and complete components in Phase 68. Interactive prototypes: [v2/phase67](v2/phase67/README.md).
+Status: the Warm notebook direction below is historical, and so is the violet-and-coral palette of [ADR 0131](../decisions/0131-cool-slate-indigo-visual-refresh.md). The owner asked for new colours and a calmer interface on 2026-12-25 ([ADR 0132](../decisions/0132-nori-capture-alarms-voice-widget-and-daylight-identity.md)). Current values live in `packages/design-tokens/src/index.ts`; the Phase 67 prototypes remain useful historical evidence.
+
+## Current direction: Daylight (Phase 132)
+
+Light: near-white background `#F7F9FC`, white surfaces, ink text `#16202E`, sky-blue action `#1D5BD0`. Dark: night background `#0E141D`, slate surfaces, light text `#F2F6FB`, light-blue action `#8DB8FF`, and sun yellow `#FFD166`. The mark uses sun yellow `#FFB81C`; it is decoration only, and `#8F5B00` replaces it where the accent carries text. Green means done, red means danger. Each screen has one main action, plain sentence-case headings, and no decorative gradients. Respect reduced motion and keep focus/contrast requirements intact. The old palette values below document superseded decisions and must not be used for new UI.
 
 ## Visual character
 
-The local application logo and platform exports are in the [Daynori logo kit](../../assets/brand/README.md). The folded D and custom vector wordmark implement this palette; [ADR 0059](../decisions/0059-daynori-vector-identity-and-platform-assets.md) records the asset and platform ownership. Public brand clearance remains pending.
+The local application logo and platform exports are in the [Daynori logo kit](../../assets/brand/README.md). The rounded D, rising path, and custom vector wordmark implement this palette; [ADR 0059](../decisions/0059-daynori-vector-identity-and-platform-assets.md) records the asset and platform ownership. Public brand clearance remains pending.
 
 The app should feel like a well-made personal notebook with the clarity of a dependable tool: warm paper, dark ink, deep teal actions and small amber emphasis. Use generous spacing, clear alignment and modest rounded corners. Keep backgrounds quiet so notes, deadlines and personal writing are prominent.
 

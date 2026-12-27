@@ -101,12 +101,10 @@ export function registerRoutineRoutes(app: FastifyInstance, pool: Pool): void {
           const routine =
             (receipt.resultPayload?.routine as Routine) ||
             (await getRoutine(client, workspaceId, receipt.entityId));
-          return reply.status(200).send(
-            validateResponse(RoutineResponseSchema, {
-              data: routine,
-              meta: { requestId: request.id, serverTime: new Date().toISOString() },
-            })
-          );
+          return validateResponse(RoutineResponseSchema, {
+            data: routine,
+            meta: { requestId: request.id, serverTime: new Date().toISOString() },
+          });
         }
 
         await lockWorkspaceSyncState(client, workspaceId);
@@ -115,12 +113,10 @@ export function registerRoutineRoutes(app: FastifyInstance, pool: Pool): void {
           const routine =
             (lockedReceipt.resultPayload?.routine as Routine) ||
             (await getRoutine(client, workspaceId, lockedReceipt.entityId));
-          return reply.status(200).send(
-            validateResponse(RoutineResponseSchema, {
-              data: routine,
-              meta: { requestId: request.id, serverTime: new Date().toISOString() },
-            })
-          );
+          return validateResponse(RoutineResponseSchema, {
+            data: routine,
+            meta: { requestId: request.id, serverTime: new Date().toISOString() },
+          });
         }
 
         const routine = await createRoutine(
@@ -148,21 +144,19 @@ export function registerRoutineRoutes(app: FastifyInstance, pool: Pool): void {
           resultPayload: { routine },
         });
 
-        return reply.status(201).send(
-          validateResponse(RoutineResponseSchema, {
-            data: routine,
-            meta: { requestId: request.id, serverTime: new Date().toISOString() },
-          })
-        );
+        reply.status(201);
+        return validateResponse(RoutineResponseSchema, {
+          data: routine,
+          meta: { requestId: request.id, serverTime: new Date().toISOString() },
+        });
       }
 
       const routine = await createRoutine(client, workspaceId, actorUserId, parsedBody);
-      return reply.status(201).send(
-        validateResponse(RoutineResponseSchema, {
-          data: routine,
-          meta: { requestId: request.id, serverTime: new Date().toISOString() },
-        })
-      );
+      reply.status(201);
+      return validateResponse(RoutineResponseSchema, {
+        data: routine,
+        meta: { requestId: request.id, serverTime: new Date().toISOString() },
+      });
     });
   });
 
@@ -187,13 +181,11 @@ export function registerRoutineRoutes(app: FastifyInstance, pool: Pool): void {
       }
 
       const { routines, nextCursor } = await listRoutines(client, workspaceId, query);
-      return reply.status(200).send(
-        validateResponse(RoutineListResponseSchema, {
-          data: routines,
-          meta: { requestId: request.id, serverTime: new Date().toISOString() },
-          nextCursor,
-        })
-      );
+      return validateResponse(RoutineListResponseSchema, {
+        data: routines,
+        meta: { requestId: request.id, serverTime: new Date().toISOString() },
+        nextCursor,
+      });
     });
   });
 
@@ -219,12 +211,10 @@ export function registerRoutineRoutes(app: FastifyInstance, pool: Pool): void {
         }
 
         const routine = await getRoutine(client, workspaceId, routineId);
-        return reply.status(200).send(
-          validateResponse(RoutineResponseSchema, {
-            data: routine,
-            meta: { requestId: request.id, serverTime: new Date().toISOString() },
-          })
-        );
+        return validateResponse(RoutineResponseSchema, {
+          data: routine,
+          meta: { requestId: request.id, serverTime: new Date().toISOString() },
+        });
       });
     }
   );
@@ -277,12 +267,10 @@ export function registerRoutineRoutes(app: FastifyInstance, pool: Pool): void {
             const routine =
               (receipt.resultPayload?.routine as Routine) ||
               (await getRoutine(client, workspaceId, routineId));
-            return reply.status(200).send(
-              validateResponse(RoutineResponseSchema, {
-                data: routine,
-                meta: { requestId: request.id, serverTime: new Date().toISOString() },
-              })
-            );
+            return validateResponse(RoutineResponseSchema, {
+              data: routine,
+              meta: { requestId: request.id, serverTime: new Date().toISOString() },
+            });
           }
 
           await lockWorkspaceSyncState(client, workspaceId);
@@ -296,12 +284,10 @@ export function registerRoutineRoutes(app: FastifyInstance, pool: Pool): void {
             const routine =
               (lockedReceipt.resultPayload?.routine as Routine) ||
               (await getRoutine(client, workspaceId, routineId));
-            return reply.status(200).send(
-              validateResponse(RoutineResponseSchema, {
-                data: routine,
-                meta: { requestId: request.id, serverTime: new Date().toISOString() },
-              })
-            );
+            return validateResponse(RoutineResponseSchema, {
+              data: routine,
+              meta: { requestId: request.id, serverTime: new Date().toISOString() },
+            });
           }
 
           const routine = await updateRoutine(
@@ -330,12 +316,10 @@ export function registerRoutineRoutes(app: FastifyInstance, pool: Pool): void {
             resultPayload: { routine },
           });
 
-          return reply.status(200).send(
-            validateResponse(RoutineResponseSchema, {
-              data: routine,
-              meta: { requestId: request.id, serverTime: new Date().toISOString() },
-            })
-          );
+          return validateResponse(RoutineResponseSchema, {
+            data: routine,
+            meta: { requestId: request.id, serverTime: new Date().toISOString() },
+          });
         }
 
         const routine = await updateRoutine(
@@ -345,12 +329,10 @@ export function registerRoutineRoutes(app: FastifyInstance, pool: Pool): void {
           actorUserId,
           parsedBody
         );
-        return reply.status(200).send(
-          validateResponse(RoutineResponseSchema, {
-            data: routine,
-            meta: { requestId: request.id, serverTime: new Date().toISOString() },
-          })
-        );
+        return validateResponse(RoutineResponseSchema, {
+          data: routine,
+          meta: { requestId: request.id, serverTime: new Date().toISOString() },
+        });
       });
     }
   );
@@ -415,12 +397,10 @@ export function registerRoutineRoutes(app: FastifyInstance, pool: Pool): void {
               const routine =
                 (receipt.resultPayload?.routine as Routine) ||
                 (await getRoutine(client, workspaceId, routineId));
-              return reply.status(200).send(
-                validateResponse(RoutineResponseSchema, {
-                  data: routine,
-                  meta: { requestId: request.id, serverTime: new Date().toISOString() },
-                })
-              );
+              return validateResponse(RoutineResponseSchema, {
+                data: routine,
+                meta: { requestId: request.id, serverTime: new Date().toISOString() },
+              });
             }
 
             await lockWorkspaceSyncState(client, workspaceId);
@@ -434,12 +414,10 @@ export function registerRoutineRoutes(app: FastifyInstance, pool: Pool): void {
               const routine =
                 (lockedReceipt.resultPayload?.routine as Routine) ||
                 (await getRoutine(client, workspaceId, routineId));
-              return reply.status(200).send(
-                validateResponse(RoutineResponseSchema, {
-                  data: routine,
-                  meta: { requestId: request.id, serverTime: new Date().toISOString() },
-                })
-              );
+              return validateResponse(RoutineResponseSchema, {
+                data: routine,
+                meta: { requestId: request.id, serverTime: new Date().toISOString() },
+              });
             }
 
             const routine = await serviceFn(
@@ -468,12 +446,10 @@ export function registerRoutineRoutes(app: FastifyInstance, pool: Pool): void {
               resultPayload: { routine },
             });
 
-            return reply.status(200).send(
-              validateResponse(RoutineResponseSchema, {
-                data: routine,
-                meta: { requestId: request.id, serverTime: new Date().toISOString() },
-              })
-            );
+            return validateResponse(RoutineResponseSchema, {
+              data: routine,
+              meta: { requestId: request.id, serverTime: new Date().toISOString() },
+            });
           }
 
           const routine = await serviceFn(
@@ -483,12 +459,10 @@ export function registerRoutineRoutes(app: FastifyInstance, pool: Pool): void {
             actorUserId,
             body.baseRevision
           );
-          return reply.status(200).send(
-            validateResponse(RoutineResponseSchema, {
-              data: routine,
-              meta: { requestId: request.id, serverTime: new Date().toISOString() },
-            })
-          );
+          return validateResponse(RoutineResponseSchema, {
+            data: routine,
+            meta: { requestId: request.id, serverTime: new Date().toISOString() },
+          });
         });
       }
     );
@@ -528,10 +502,10 @@ export function registerRoutineRoutes(app: FastifyInstance, pool: Pool): void {
           actor.userId,
           body.baseRevision
         );
-        return reply.status(200).send({
+        return {
           data: res,
           meta: { requestId: request.id, serverTime: new Date().toISOString() },
-        });
+        };
       });
     }
   );
@@ -565,12 +539,10 @@ export function registerRoutineRoutes(app: FastifyInstance, pool: Pool): void {
           actor.userId,
           body.baseRevision
         );
-        return reply.status(200).send(
-          validateResponse(RoutineResponseSchema, {
-            data: routine,
-            meta: { requestId: request.id, serverTime: new Date().toISOString() },
-          })
-        );
+        return validateResponse(RoutineResponseSchema, {
+          data: routine,
+          meta: { requestId: request.id, serverTime: new Date().toISOString() },
+        });
       });
     }
   );
@@ -598,12 +570,10 @@ export function registerRoutineRoutes(app: FastifyInstance, pool: Pool): void {
         }
 
         const occurrences = await generateOccurrences(client, workspaceId, actor.userId, query);
-        return reply.status(200).send(
-          validateResponse(RoutineOccurrenceListResponseSchema, {
-            data: occurrences,
-            meta: { requestId: request.id, serverTime: new Date().toISOString() },
-          })
-        );
+        return validateResponse(RoutineOccurrenceListResponseSchema, {
+          data: occurrences,
+          meta: { requestId: request.id, serverTime: new Date().toISOString() },
+        });
       });
     }
   );
@@ -637,12 +607,10 @@ export function registerRoutineRoutes(app: FastifyInstance, pool: Pool): void {
           query.endDate,
           query.routineId
         );
-        return reply.status(200).send(
-          validateResponse(RoutineOccurrenceListResponseSchema, {
-            data: occurrences,
-            meta: { requestId: request.id, serverTime: new Date().toISOString() },
-          })
-        );
+        return validateResponse(RoutineOccurrenceListResponseSchema, {
+          data: occurrences,
+          meta: { requestId: request.id, serverTime: new Date().toISOString() },
+        });
       });
     }
   );
@@ -695,12 +663,10 @@ export function registerRoutineRoutes(app: FastifyInstance, pool: Pool): void {
             const occurrence =
               (receipt.resultPayload?.occurrence as RoutineOccurrence) ||
               (await getOccurrence(client, workspaceId, occurrenceId));
-            return reply.status(200).send(
-              validateResponse(RoutineOccurrenceResponseSchema, {
-                data: occurrence,
-                meta: { requestId: request.id, serverTime: new Date().toISOString() },
-              })
-            );
+            return validateResponse(RoutineOccurrenceResponseSchema, {
+              data: occurrence,
+              meta: { requestId: request.id, serverTime: new Date().toISOString() },
+            });
           }
 
           await lockWorkspaceSyncState(client, workspaceId);
@@ -714,12 +680,10 @@ export function registerRoutineRoutes(app: FastifyInstance, pool: Pool): void {
             const occurrence =
               (lockedReceipt.resultPayload?.occurrence as RoutineOccurrence) ||
               (await getOccurrence(client, workspaceId, occurrenceId));
-            return reply.status(200).send(
-              validateResponse(RoutineOccurrenceResponseSchema, {
-                data: occurrence,
-                meta: { requestId: request.id, serverTime: new Date().toISOString() },
-              })
-            );
+            return validateResponse(RoutineOccurrenceResponseSchema, {
+              data: occurrence,
+              meta: { requestId: request.id, serverTime: new Date().toISOString() },
+            });
           }
 
           const occurrence = await completeOccurrenceService(
@@ -749,12 +713,10 @@ export function registerRoutineRoutes(app: FastifyInstance, pool: Pool): void {
             resultPayload: { occurrence },
           });
 
-          return reply.status(200).send(
-            validateResponse(RoutineOccurrenceResponseSchema, {
-              data: occurrence,
-              meta: { requestId: request.id, serverTime: new Date().toISOString() },
-            })
-          );
+          return validateResponse(RoutineOccurrenceResponseSchema, {
+            data: occurrence,
+            meta: { requestId: request.id, serverTime: new Date().toISOString() },
+          });
         }
 
         const occurrence = await completeOccurrenceService(
@@ -767,12 +729,10 @@ export function registerRoutineRoutes(app: FastifyInstance, pool: Pool): void {
           { routineId: body.routineId, scheduledDate: body.scheduledDate }
         );
 
-        return reply.status(200).send(
-          validateResponse(RoutineOccurrenceResponseSchema, {
-            data: occurrence,
-            meta: { requestId: request.id, serverTime: new Date().toISOString() },
-          })
-        );
+        return validateResponse(RoutineOccurrenceResponseSchema, {
+          data: occurrence,
+          meta: { requestId: request.id, serverTime: new Date().toISOString() },
+        });
       });
     }
   );
@@ -825,12 +785,10 @@ export function registerRoutineRoutes(app: FastifyInstance, pool: Pool): void {
             const occurrence =
               (receipt.resultPayload?.occurrence as RoutineOccurrence) ||
               (await getOccurrence(client, workspaceId, occurrenceId));
-            return reply.status(200).send(
-              validateResponse(RoutineOccurrenceResponseSchema, {
-                data: occurrence,
-                meta: { requestId: request.id, serverTime: new Date().toISOString() },
-              })
-            );
+            return validateResponse(RoutineOccurrenceResponseSchema, {
+              data: occurrence,
+              meta: { requestId: request.id, serverTime: new Date().toISOString() },
+            });
           }
 
           await lockWorkspaceSyncState(client, workspaceId);
@@ -844,12 +802,10 @@ export function registerRoutineRoutes(app: FastifyInstance, pool: Pool): void {
             const occurrence =
               (lockedReceipt.resultPayload?.occurrence as RoutineOccurrence) ||
               (await getOccurrence(client, workspaceId, occurrenceId));
-            return reply.status(200).send(
-              validateResponse(RoutineOccurrenceResponseSchema, {
-                data: occurrence,
-                meta: { requestId: request.id, serverTime: new Date().toISOString() },
-              })
-            );
+            return validateResponse(RoutineOccurrenceResponseSchema, {
+              data: occurrence,
+              meta: { requestId: request.id, serverTime: new Date().toISOString() },
+            });
           }
 
           const occurrence = await skipOccurrenceService(
@@ -879,12 +835,10 @@ export function registerRoutineRoutes(app: FastifyInstance, pool: Pool): void {
             resultPayload: { occurrence },
           });
 
-          return reply.status(200).send(
-            validateResponse(RoutineOccurrenceResponseSchema, {
-              data: occurrence,
-              meta: { requestId: request.id, serverTime: new Date().toISOString() },
-            })
-          );
+          return validateResponse(RoutineOccurrenceResponseSchema, {
+            data: occurrence,
+            meta: { requestId: request.id, serverTime: new Date().toISOString() },
+          });
         }
 
         const occurrence = await skipOccurrenceService(
@@ -897,12 +851,10 @@ export function registerRoutineRoutes(app: FastifyInstance, pool: Pool): void {
           { routineId: body.routineId, scheduledDate: body.scheduledDate }
         );
 
-        return reply.status(200).send(
-          validateResponse(RoutineOccurrenceResponseSchema, {
-            data: occurrence,
-            meta: { requestId: request.id, serverTime: new Date().toISOString() },
-          })
-        );
+        return validateResponse(RoutineOccurrenceResponseSchema, {
+          data: occurrence,
+          meta: { requestId: request.id, serverTime: new Date().toISOString() },
+        });
       });
     }
   );
@@ -955,12 +907,10 @@ export function registerRoutineRoutes(app: FastifyInstance, pool: Pool): void {
             const occurrence =
               (receipt.resultPayload?.occurrence as RoutineOccurrence) ||
               (await getOccurrence(client, workspaceId, occurrenceId));
-            return reply.status(200).send(
-              validateResponse(RoutineOccurrenceResponseSchema, {
-                data: occurrence,
-                meta: { requestId: request.id, serverTime: new Date().toISOString() },
-              })
-            );
+            return validateResponse(RoutineOccurrenceResponseSchema, {
+              data: occurrence,
+              meta: { requestId: request.id, serverTime: new Date().toISOString() },
+            });
           }
 
           await lockWorkspaceSyncState(client, workspaceId);
@@ -974,12 +924,10 @@ export function registerRoutineRoutes(app: FastifyInstance, pool: Pool): void {
             const occurrence =
               (lockedReceipt.resultPayload?.occurrence as RoutineOccurrence) ||
               (await getOccurrence(client, workspaceId, occurrenceId));
-            return reply.status(200).send(
-              validateResponse(RoutineOccurrenceResponseSchema, {
-                data: occurrence,
-                meta: { requestId: request.id, serverTime: new Date().toISOString() },
-              })
-            );
+            return validateResponse(RoutineOccurrenceResponseSchema, {
+              data: occurrence,
+              meta: { requestId: request.id, serverTime: new Date().toISOString() },
+            });
           }
 
           const occurrence = await reopenOccurrenceService(
@@ -1008,12 +956,10 @@ export function registerRoutineRoutes(app: FastifyInstance, pool: Pool): void {
             resultPayload: { occurrence },
           });
 
-          return reply.status(200).send(
-            validateResponse(RoutineOccurrenceResponseSchema, {
-              data: occurrence,
-              meta: { requestId: request.id, serverTime: new Date().toISOString() },
-            })
-          );
+          return validateResponse(RoutineOccurrenceResponseSchema, {
+            data: occurrence,
+            meta: { requestId: request.id, serverTime: new Date().toISOString() },
+          });
         }
 
         const occurrence = await reopenOccurrenceService(
@@ -1024,12 +970,10 @@ export function registerRoutineRoutes(app: FastifyInstance, pool: Pool): void {
           body.baseRevision
         );
 
-        return reply.status(200).send(
-          validateResponse(RoutineOccurrenceResponseSchema, {
-            data: occurrence,
-            meta: { requestId: request.id, serverTime: new Date().toISOString() },
-          })
-        );
+        return validateResponse(RoutineOccurrenceResponseSchema, {
+          data: occurrence,
+          meta: { requestId: request.id, serverTime: new Date().toISOString() },
+        });
       });
     }
   );

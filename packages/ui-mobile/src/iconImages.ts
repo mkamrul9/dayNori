@@ -40,135 +40,137 @@ import icon35 from '../assets/icons/offline.png';
 import icon36 from '../assets/icons/lock.png';
 import icon37 from '../assets/icons/shield.png';
 import icon38 from '../assets/icons/bell.png';
-import icon39 from '../assets/icons/eye.png';
-import icon40 from '../assets/icons/attachment.png';
-import icon41 from '../assets/icons/link.png';
-import icon42 from '../assets/icons/tag.png';
-import icon43 from '../assets/icons/pin.png';
-import icon44 from '../assets/icons/bookmark.png';
-import icon45 from '../assets/icons/bulb.png';
-import icon46 from '../assets/icons/leaf.png';
-import icon47 from '../assets/icons/code.png';
-import icon48 from '../assets/icons/rocket.png';
-import icon49 from '../assets/icons/landmark.png';
-import icon50 from '../assets/icons/graduation.png';
-import icon51 from '../assets/icons/palette.png';
-import icon52 from '../assets/icons/chart.png';
-import icon53 from '../assets/icons/wallet.png';
-import icon54 from '../assets/icons/credit-card.png';
-import icon55 from '../assets/icons/arrow-up.png';
-import icon56 from '../assets/icons/arrow-down.png';
-import icon57 from '../assets/icons/arrow-left.png';
-import icon58 from '../assets/icons/arrow-right.png';
-import icon59 from '../assets/icons/arrow-up-right.png';
-import icon60 from '../assets/icons/chevron-left.png';
-import icon61 from '../assets/icons/chevron-right.png';
-import icon62 from '../assets/icons/chevron-up.png';
-import icon63 from '../assets/icons/chevron-down.png';
-import icon64 from '../assets/icons/undo.png';
-import icon65 from '../assets/icons/redo.png';
-import icon66 from '../assets/icons/corner-down-right.png';
-import icon67 from '../assets/icons/square.png';
-import icon68 from '../assets/icons/check-square.png';
-import icon69 from '../assets/icons/circle.png';
-import icon70 from '../assets/icons/radio-selected.png';
-import icon71 from '../assets/icons/microphone.png';
-import icon72 from '../assets/icons/play.png';
-import icon73 from '../assets/icons/pause.png';
-import icon74 from '../assets/icons/stop.png';
-import icon75 from '../assets/icons/globe.png';
-import icon76 from '../assets/icons/image.png';
-import icon77 from '../assets/icons/compass.png';
-import icon78 from '../assets/icons/sparkle.png';
-import icon79 from '../assets/icons/smile.png';
-import icon80 from '../assets/icons/neutral.png';
-import icon81 from '../assets/icons/rain.png';
-import icon82 from '../assets/icons/tools.png';
-import icon83 from '../assets/icons/nori.png';
+import icon39 from '../assets/icons/eye-off.png';
+import icon40 from '../assets/icons/eye.png';
+import icon41 from '../assets/icons/attachment.png';
+import icon42 from '../assets/icons/link.png';
+import icon43 from '../assets/icons/tag.png';
+import icon44 from '../assets/icons/pin.png';
+import icon45 from '../assets/icons/bookmark.png';
+import icon46 from '../assets/icons/bulb.png';
+import icon47 from '../assets/icons/leaf.png';
+import icon48 from '../assets/icons/code.png';
+import icon49 from '../assets/icons/rocket.png';
+import icon50 from '../assets/icons/landmark.png';
+import icon51 from '../assets/icons/graduation.png';
+import icon52 from '../assets/icons/palette.png';
+import icon53 from '../assets/icons/chart.png';
+import icon54 from '../assets/icons/wallet.png';
+import icon55 from '../assets/icons/credit-card.png';
+import icon56 from '../assets/icons/arrow-up.png';
+import icon57 from '../assets/icons/arrow-down.png';
+import icon58 from '../assets/icons/arrow-left.png';
+import icon59 from '../assets/icons/arrow-right.png';
+import icon60 from '../assets/icons/arrow-up-right.png';
+import icon61 from '../assets/icons/chevron-left.png';
+import icon62 from '../assets/icons/chevron-right.png';
+import icon63 from '../assets/icons/chevron-up.png';
+import icon64 from '../assets/icons/chevron-down.png';
+import icon65 from '../assets/icons/undo.png';
+import icon66 from '../assets/icons/redo.png';
+import icon67 from '../assets/icons/corner-down-right.png';
+import icon68 from '../assets/icons/square.png';
+import icon69 from '../assets/icons/check-square.png';
+import icon70 from '../assets/icons/circle.png';
+import icon71 from '../assets/icons/radio-selected.png';
+import icon72 from '../assets/icons/microphone.png';
+import icon73 from '../assets/icons/play.png';
+import icon74 from '../assets/icons/pause.png';
+import icon75 from '../assets/icons/stop.png';
+import icon76 from '../assets/icons/globe.png';
+import icon77 from '../assets/icons/image.png';
+import icon78 from '../assets/icons/compass.png';
+import icon79 from '../assets/icons/sparkle.png';
+import icon80 from '../assets/icons/smile.png';
+import icon81 from '../assets/icons/neutral.png';
+import icon82 from '../assets/icons/rain.png';
+import icon83 from '../assets/icons/tools.png';
+import icon84 from '../assets/icons/nori.png';
 
 export const iconImages: Record<IconName, ImageSourcePropType> = {
-  'sun': icon0,
-  'moon': icon1,
-  'search': icon2,
-  'plus': icon3,
-  'menu': icon4,
-  'user': icon5,
-  'settings': icon6,
-  'sliders': icon7,
-  'help': icon8,
-  'check': icon9,
+  sun: icon0,
+  moon: icon1,
+  search: icon2,
+  plus: icon3,
+  menu: icon4,
+  user: icon5,
+  settings: icon6,
+  sliders: icon7,
+  help: icon8,
+  check: icon9,
   'check-circle': icon10,
-  'x': icon11,
-  'warning': icon12,
-  'info': icon13,
-  'folder': icon14,
+  x: icon11,
+  warning: icon12,
+  info: icon13,
+  folder: icon14,
   'folder-open': icon15,
-  'file': icon16,
-  'note': icon17,
-  'clipboard': icon18,
-  'library': icon19,
-  'book': icon20,
-  'journal': icon21,
-  'calendar': icon22,
-  'repeat': icon23,
-  'refresh': icon24,
-  'clock': icon25,
-  'timer': icon26,
-  'hourglass': icon27,
-  'edit': icon28,
-  'trash': icon29,
-  'archive': icon30,
-  'save': icon31,
-  'download': icon32,
-  'upload': icon33,
-  'cloud': icon34,
-  'offline': icon35,
-  'lock': icon36,
-  'shield': icon37,
-  'bell': icon38,
-  'eye': icon39,
-  'attachment': icon40,
-  'link': icon41,
-  'tag': icon42,
-  'pin': icon43,
-  'bookmark': icon44,
-  'bulb': icon45,
-  'leaf': icon46,
-  'code': icon47,
-  'rocket': icon48,
-  'landmark': icon49,
-  'graduation': icon50,
-  'palette': icon51,
-  'chart': icon52,
-  'wallet': icon53,
-  'credit-card': icon54,
-  'arrow-up': icon55,
-  'arrow-down': icon56,
-  'arrow-left': icon57,
-  'arrow-right': icon58,
-  'arrow-up-right': icon59,
-  'chevron-left': icon60,
-  'chevron-right': icon61,
-  'chevron-up': icon62,
-  'chevron-down': icon63,
-  'undo': icon64,
-  'redo': icon65,
-  'corner-down-right': icon66,
-  'square': icon67,
-  'check-square': icon68,
-  'circle': icon69,
-  'radio-selected': icon70,
-  'microphone': icon71,
-  'play': icon72,
-  'pause': icon73,
-  'stop': icon74,
-  'globe': icon75,
-  'image': icon76,
-  'compass': icon77,
-  'sparkle': icon78,
-  'smile': icon79,
-  'neutral': icon80,
-  'rain': icon81,
-  'tools': icon82,
-  'nori': icon83,
+  file: icon16,
+  note: icon17,
+  clipboard: icon18,
+  library: icon19,
+  book: icon20,
+  journal: icon21,
+  calendar: icon22,
+  repeat: icon23,
+  refresh: icon24,
+  clock: icon25,
+  timer: icon26,
+  hourglass: icon27,
+  edit: icon28,
+  trash: icon29,
+  archive: icon30,
+  save: icon31,
+  download: icon32,
+  upload: icon33,
+  cloud: icon34,
+  offline: icon35,
+  lock: icon36,
+  shield: icon37,
+  bell: icon38,
+  'eye-off': icon39,
+  eye: icon40,
+  attachment: icon41,
+  link: icon42,
+  tag: icon43,
+  pin: icon44,
+  bookmark: icon45,
+  bulb: icon46,
+  leaf: icon47,
+  code: icon48,
+  rocket: icon49,
+  landmark: icon50,
+  graduation: icon51,
+  palette: icon52,
+  chart: icon53,
+  wallet: icon54,
+  'credit-card': icon55,
+  'arrow-up': icon56,
+  'arrow-down': icon57,
+  'arrow-left': icon58,
+  'arrow-right': icon59,
+  'arrow-up-right': icon60,
+  'chevron-left': icon61,
+  'chevron-right': icon62,
+  'chevron-up': icon63,
+  'chevron-down': icon64,
+  undo: icon65,
+  redo: icon66,
+  'corner-down-right': icon67,
+  square: icon68,
+  'check-square': icon69,
+  circle: icon70,
+  'radio-selected': icon71,
+  microphone: icon72,
+  play: icon73,
+  pause: icon74,
+  stop: icon75,
+  globe: icon76,
+  image: icon77,
+  compass: icon78,
+  sparkle: icon79,
+  smile: icon80,
+  neutral: icon81,
+  rain: icon82,
+  tools: icon83,
+  nori: icon84,
 };

@@ -7,14 +7,14 @@ import {
   MobileCustomSectionEntrySheet,
   MobileCustomSectionRenderer,
   MobileEmptyState,
-  MobileFeedback
+  MobileFeedback,
 } from '@daynori/ui-mobile';
 import {
   APPROVED_CUSTOM_SECTION_TEMPLATES,
   type CustomBlockDefinition,
   type ExistingRecordViewBlock,
   type FieldCollectionBlock,
-  type CustomSectionStarterTemplate
+  type CustomSectionStarterTemplate,
 } from '@daynori/domain';
 import type {
   CreateCustomSectionRequest,
@@ -23,7 +23,7 @@ import type {
   ExistingRecordViewItemSummary,
 } from '@daynori/contracts';
 import type { DaynoriApiClient } from '@daynori/api-client';
-import { isCorePreview } from '../config/runtime.js';
+import { useServiceCapabilities } from '../config/capabilities.js';
 
 export interface MobileRecordViewData {
   id: string;
@@ -58,6 +58,7 @@ export const CustomSectionsView: React.FC<CustomSectionsViewProps> = ({
 }) => {
   const palette = colors[themeMode];
 
+  const capabilities = useServiceCapabilities(apiClient);
   const [sections, setSections] = useState<CustomSectionItem[]>([]);
   const [selectedSectionId, setSelectedSectionId] = useState<string | null>(null);
   const [records, setRecords] = useState<MobileRecordViewData[]>([]);
@@ -399,10 +400,10 @@ export const CustomSectionsView: React.FC<CustomSectionsViewProps> = ({
           initialValues={activeEditingRecord ? activeEditingRecord.values || {} : {}}
           initialFolderId={activeEditingRecord?.folderId}
           availableFolders={availableFolders}
-          attachmentsEnabled={!isCorePreview}
+          attachmentsEnabled={capabilities.files}
           attachmentsUnavailableMessage={
-            isCorePreview
-              ? 'New file attachments are off in this free testing preview. Existing attachment values stay preserved.'
+            !capabilities.files
+              ? 'Attachments aren’t connected on this server yet. Everything else can still be saved.'
               : 'No verified files are available to attach yet. Existing attachment values stay preserved.'
           }
           themeMode={themeMode}

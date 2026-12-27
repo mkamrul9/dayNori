@@ -1,5 +1,5 @@
-export const isCorePreview = process.env.EXPO_PUBLIC_DAYNORI_CORE_PREVIEW === 'true';
-export const mobileApiTimeoutMs = isCorePreview ? 75_000 : 10_000;
+/** A sleeping server can take about a minute to answer its first request. */
+export const mobileApiTimeoutMs = 75_000;
 
 /** Operator allowlist for native developer surfaces (deny-by-default). */
 export const mobileOperatorUserIds = process.env.EXPO_PUBLIC_DAYNORI_OPERATOR_USER_IDS ?? '';

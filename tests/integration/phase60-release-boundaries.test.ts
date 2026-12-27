@@ -72,10 +72,9 @@ describe('Phase 60: production-mode release boundaries', () => {
 
     const userId = crypto.randomUUID();
     knownEmail = `synthetic-known-${userId.slice(0, 8)}@example.test`;
-    await adminPool.query(
-      `INSERT INTO app.profiles (id, display_name) VALUES ($1,'P60')`,
-      [userId]
-    );
+    await adminPool.query(`INSERT INTO app.profiles (id, display_name) VALUES ($1,'P60')`, [
+      userId,
+    ]);
     // Best-effort email column if present (enumeration tests still compare response shape).
     try {
       await adminPool.query(`UPDATE app.profiles SET email = $1 WHERE id = $2`, [
@@ -117,13 +116,14 @@ describe('Phase 60: production-mode release boundaries', () => {
     delete process.env['DAYNORI_BILLING_PRODUCTION_ENABLED'];
   });
 
-  it('keeps vault/rooms/AI/billing/expenses denied under production despite local flags', async () => {
+  it('keeps vault/rooms/AI/billing denied under production despite local flags', async () => {
     const auth = { Authorization: `Bearer ${token}` };
     expect((await fetch(`${baseUrl}/v1/vault/status`, { headers: auth })).status).toBe(403);
     expect((await fetch(`${baseUrl}/v1/rooms`, { headers: auth })).status).toBe(403);
     expect((await fetch(`${baseUrl}/v1/ai/consent`, { headers: auth })).status).toBe(403);
     expect((await fetch(`${baseUrl}/v1/billing/catalog`, { headers: auth })).status).toBe(403);
-    expect((await fetch(`${baseUrl}/v1/expenses`, { headers: auth })).status).toBe(403);
+    // Phase 133: the owner opened expenses, so the release barrier no longer covers them.
+    expect((await fetch(`${baseUrl}/v1/expenses`, { headers: auth })).status).not.toBe(403);
   });
 
   it('keeps core organizer usable in production with optional modules gated', async () => {

@@ -2,50 +2,50 @@
  * Daynori semantic design tokens
  * Source: docs/design/design-system.md & docs/design/accessibility.md
  *
- * Implements paper/ink/teal/amber direction for light and dark themes
+ * Implements the Daylight identity (sky blue, sun yellow) for light and dark themes
  * with strict WCAG 2.2 AA contrast compliance.
  */
 
 export const colors = {
   light: {
-    background: '#F7F5EF', // Warm paper
+    background: '#F7F9FC',
     surface: '#FFFFFF', // Clean surface
-    surfaceRaised: '#FBF9F4', // Slightly raised card surface
+    surfaceRaised: '#EDF2F9',
     text: {
-      primary: '#172C2C', // Dark ink
-      secondary: '#526363', // Slate
-      muted: '#5A6B6B', // Warm notebook muted (≥4.5:1 on paper; Phase 67/68)
+      primary: '#16202E',
+      secondary: '#475467',
+      muted: '#5A687B',
       inverse: '#FFFFFF', // Pure white text for dark actions
     },
     action: {
-      primary: '#146B63', // Deep teal
-      primaryHover: '#0E524C',
+      primary: '#1D5BD0',
+      primaryHover: '#174AAB',
       label: '#FFFFFF', // Pure white label
-      subtle: '#E4EFEA', // Light teal tint
-      subtleText: '#105650', // High-contrast teal text on subtle bg
-      disabled: '#D3DAD7',
-      disabledText: '#7B8985',
+      subtle: '#E6EFFE',
+      subtleText: '#17489F',
+      disabled: '#D9E0EA',
+      disabledText: '#5C6B7D',
       danger: '#B3261E', // Deep red action
       dangerHover: '#8F1D18',
       dangerLabel: '#FFFFFF', // Pure white label on deep red (6.55:1)
     },
     accent: {
-      warm: '#D9A441', // Amber priority / highlight
-      label: '#172C2C', // Ink text on amber
-      subtle: '#FDF6E8',
+      warm: '#8F5B00', // Sun accent, darkened so it can carry text
+      label: '#FFFFFF',
+      subtle: '#FFF3D1',
     },
     border: {
-      strong: '#758680', // Essential field/control border on paper (>=3:1)
-      subtle: '#D9DFDC', // Decorative card divider
-      focus: '#146B63', // Deep teal focus indicator
+      strong: '#74839A',
+      subtle: '#DCE3ED',
+      focus: '#1D5BD0',
     },
     status: {
       danger: '#B3261E',
       dangerBg: '#FDF2F2',
       dangerBorder: '#F5C2C0',
-      success: '#1B6A3F',
-      successBg: '#F0FDF4',
-      successBorder: '#B6ECC8',
+      success: '#1B7A43',
+      successBg: '#E9F7EF',
+      successBorder: '#B4E0C6',
       warning: '#8F4E00',
       warningBg: '#FFFBEB',
       warningBorder: '#FDE68A',
@@ -55,44 +55,44 @@ export const colors = {
     },
   },
   dark: {
-    background: '#0D1919', // Deep ink
-    surface: '#132323', // Dark teal-gray surface
-    surfaceRaised: '#192C2C', // Raised card surface
+    background: '#0E141D',
+    surface: '#17202C',
+    surfaceRaised: '#222D3C',
     text: {
-      primary: '#E9F0ED', // Pale paper
-      secondary: '#AEC0BB', // Pale slate
-      muted: '#7E918C', // Muted pale slate
-      inverse: '#102020', // Dark ink text for soft actions
+      primary: '#F2F6FB',
+      secondary: '#C2CCDA',
+      muted: '#A5B2C4',
+      inverse: '#0C1E3C',
     },
     action: {
-      primary: '#73C2B6', // Soft teal
-      primaryHover: '#8BD1C6',
-      label: '#102020', // Dark ink label on soft teal
-      subtle: '#1C312E', // Dark subtle container
-      subtleText: '#73C2B6',
-      disabled: '#243533',
-      disabledText: '#5A6E6A',
+      primary: '#8DB8FF',
+      primaryHover: '#B0CEFF',
+      label: '#0C1E3C',
+      subtle: '#1C3459',
+      subtleText: '#CFE0FF',
+      disabled: '#313D4D',
+      disabledText: '#95A3B6',
       danger: '#F2B8B5', // Soft coral red action
       dangerHover: '#F7C8C5',
       dangerLabel: '#381615', // High-contrast dark red ink label (9.58:1)
     },
     accent: {
-      warm: '#E6B85A', // Soft amber
-      label: '#102020', // Dark ink label
-      subtle: '#302613',
+      warm: '#FFD166',
+      label: '#2E2200',
+      subtle: '#3A2F10',
     },
     border: {
-      strong: '#5C7670', // Essential field/control border in dark (>=3.0:1)
-      subtle: '#223432', // Decorative divider
-      focus: '#73C2B6', // Soft teal focus indicator
+      strong: '#8090A6',
+      subtle: '#2F3B4C',
+      focus: '#8DB8FF',
     },
     status: {
       danger: '#F2B8B5',
       dangerBg: '#381615',
       dangerBorder: '#5C2220',
-      success: '#87D3A6',
-      successBg: '#122D1D',
-      successBorder: '#1F4F33',
+      success: '#7FD6A0',
+      successBg: '#12301F',
+      successBorder: '#2A5B3E',
       warning: '#FFB951',
       warningBg: '#362208',
       warningBorder: '#5E3B0E',
@@ -113,17 +113,17 @@ export const spacing = {
   xxl: 48,
 } as const;
 
-/** Warm notebook radii (Phase 67 owner selection → Phase 68). */
+/** Shared radii retained across the Phase 131 palette refresh. */
 export const radii = {
-  sm: 10, // Controls (buttons, inputs)
-  md: 14, // Alias for card density
-  card: 14, // Cards, list containers
-  lg: 18, // Large surfaces
-  sheet: 18, // Modal dialogs, bottom sheets
+  sm: 14, // Controls (buttons, inputs)
+  md: 20, // Alias for card density
+  card: 20, // Cards, list containers
+  lg: 26, // Large surfaces
+  sheet: 28, // Modal dialogs, bottom sheets
   pill: 9999, // Tags, badges, filters
 } as const;
 
-/** Warm notebook density — page/card padding and list row gaps. */
+/** Shared density — page/card padding and list row gaps. */
 export const density = {
   padPage: 28,
   padCard: 20,
@@ -286,3 +286,4 @@ export { iconPaths, resolveIconName, splitIconText, type IconName } from './icon
 export type SpacingTokens = typeof spacing;
 export type RadiiTokens = typeof radii;
 export type DensityTokens = typeof density;
+export * from './tones.js';

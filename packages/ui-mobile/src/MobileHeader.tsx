@@ -50,7 +50,8 @@ export const MobileHeader: React.FC<MobileHeaderProps> = ({
           width: 34,
           height: 34,
           marginRight: spacing.sm,
-          tintColor: palette.action.primary,
+          // The two-colour mark needs a light surface; on dark it becomes one bright tone.
+          ...(themeMode === 'dark' ? { tintColor: palette.action.primary } : null),
         }}
       />
       <View style={styles.titleContainer}>
@@ -71,7 +72,9 @@ export const MobileHeader: React.FC<MobileHeaderProps> = ({
             accessibilityRole="button"
             accessibilityLabel="Search organizer"
             onPress={onOpenSearch}
-            android_ripple={{ color: themeMode === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)' }}
+            android_ripple={{
+              color: themeMode === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)',
+            }}
             style={({ pressed }) => [
               styles.actionButton,
               {
@@ -87,9 +90,11 @@ export const MobileHeader: React.FC<MobileHeaderProps> = ({
           <Pressable
             testID="header-assistant-btn"
             accessibilityRole="button"
-            accessibilityLabel="Ask Nori assistant (Gated under DEF-V2-008)"
+            accessibilityLabel="Tell Nori"
             onPress={onOpenAssistant}
-            android_ripple={{ color: themeMode === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)' }}
+            android_ripple={{
+              color: themeMode === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)',
+            }}
             style={({ pressed }) => [
               styles.actionButton,
               {
@@ -107,7 +112,9 @@ export const MobileHeader: React.FC<MobileHeaderProps> = ({
             accessibilityLabel="Create item"
             accessibilityRole="button"
             onPress={onOpenCreate}
-            android_ripple={{ color: themeMode === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)' }}
+            android_ripple={{
+              color: themeMode === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)',
+            }}
             style={({ pressed }) => [
               styles.actionButton,
               {
@@ -125,7 +132,9 @@ export const MobileHeader: React.FC<MobileHeaderProps> = ({
             accessibilityRole="button"
             accessibilityLabel="All features"
             onPress={onOpenAllFeatures}
-            android_ripple={{ color: themeMode === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)' }}
+            android_ripple={{
+              color: themeMode === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)',
+            }}
             style={({ pressed }) => [
               styles.actionButton,
               {
@@ -143,7 +152,9 @@ export const MobileHeader: React.FC<MobileHeaderProps> = ({
             accessibilityRole="button"
             accessibilityLabel="Settings and help"
             onPress={onOpenSettings}
-            android_ripple={{ color: themeMode === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)' }}
+            android_ripple={{
+              color: themeMode === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)',
+            }}
             style={({ pressed }) => [
               styles.actionButton,
               {

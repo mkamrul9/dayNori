@@ -18,11 +18,6 @@ import {
   completeOnboarding,
 } from '@daynori/domain';
 import { iconPaths } from '@daynori/design-tokens';
-import {
-  corePreviewDetails,
-  corePreviewNotice,
-  corePreviewSummary,
-} from '../../apps/web/src/config/preview.js';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -76,12 +71,6 @@ describe('Mobile PWA usability — onboarding and preview copy', () => {
     expect(replay.createdFolderId).toBe('folder-1');
   });
 
-  it('keeps preview notice compact with expandable detail lines', () => {
-    expect(corePreviewSummary.length).toBeLessThan(80);
-    expect(corePreviewDetails.length).toBeGreaterThanOrEqual(3);
-    expect(corePreviewNotice).toContain(corePreviewSummary);
-  });
-
   it('keeps practice create ids distinct from labeled sample starters', () => {
     const ws = '11111111-1111-5111-8111-111111111111';
     const user = '22222222-2222-5222-8222-222222222222';
@@ -107,7 +96,10 @@ describe('Mobile PWA usability — onboarding and preview copy', () => {
     expect(css).toMatch(/minmax\(min\(100%,\s*11rem\)/);
     expect(css).toContain('daynori-status-banners');
     expect(css).toContain('--daynori-keyboard-inset');
-    const library = fs.readFileSync(path.join(repoRoot, 'apps/web/src/app/library/page.tsx'), 'utf8');
+    const library = fs.readFileSync(
+      path.join(repoRoot, 'apps/web/src/app/library/page.tsx'),
+      'utf8'
+    );
     expect(library).not.toMatch(/minmax\(280px/);
     expect(library).not.toMatch(/minWidth:\s*320/);
     const manifest = JSON.parse(

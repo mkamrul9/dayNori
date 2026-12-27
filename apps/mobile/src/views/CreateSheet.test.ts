@@ -3,6 +3,23 @@ import { expect, it, vi } from 'vitest';
 import { CreateSheet } from './CreateSheet.js';
 import { TestRenderer, act } from '../test-render.js';
 
+it('opens the right screen for things that need more than a title', () => {
+  const open = vi.fn();
+  const renderer = TestRenderer.create(
+    React.createElement(CreateSheet, {
+      visible: true,
+      themeMode: 'light',
+      onClose: vi.fn(),
+      onCreateItem: vi.fn(),
+      onOpen: open,
+    })
+  );
+  for (const type of ['file', 'expense'])
+    act(() => renderer.root.findByProps({ testID: `create-type-${type}` }).props.onPress());
+  expect(open.mock.calls).toEqual([['files'], ['expenses']]);
+  renderer.unmount();
+});
+
 it('reports the selected non-task type but never fabricates a Save receipt', async () => {
   const evidence = vi.fn();
   const renderer = TestRenderer.create(
@@ -11,6 +28,7 @@ it('reports the selected non-task type but never fabricates a Save receipt', asy
       themeMode: 'light',
       onClose: vi.fn(),
       onCreateItem: vi.fn().mockRejectedValue(new Error('Disk full')),
+      onOpen: vi.fn(),
       onTourEvidence: evidence,
       initialDraft: { type: 'task', title: 'Synthetic practice note', details: '' },
     })
@@ -31,6 +49,7 @@ it('retains entered content and stays open when the save fails', async () => {
       themeMode: 'light',
       onClose: close,
       onCreateItem: save,
+      onOpen: vi.fn(),
       initialDraft: { type: 'task', title: 'Synthetic draft', details: 'Keep this text' },
     })
   );
@@ -61,6 +80,7 @@ it('waits for a successful durable save before clearing the draft and closing', 
       themeMode: 'light',
       onClose: close,
       onCreateItem: save,
+      onOpen: vi.fn(),
       onDraftChange: change,
       initialDraft: { type: 'task', title: 'Saved draft', details: '' },
     })

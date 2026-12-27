@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { FileValidationError } from '../../plugins/errorHandler.js';
 
 export interface StorageObjectMetadata {
   contentLength: number;
@@ -48,6 +49,9 @@ export interface StorageProviderContract {
 
   isConfigured(): boolean;
 
+  /** Set when this store takes smaller files than the shared upload limit. */
+  readonly maxUploadBytes?: number;
+
   /** Live transports serialize the write with reservation cancellation. */
   storeAuthorizedUpload?(
     token: string,
@@ -79,6 +83,14 @@ export class StorageUnavailableError extends Error {
   constructor(message = 'Storage provider is not configured or unavailable') {
     super(message);
     this.name = 'StorageUnavailableError';
+  }
+}
+
+/** The store has no room left. The file was not kept. */
+export class StorageFullError extends FileValidationError {
+  constructor(message = 'File storage is full. Delete some files, then try again.') {
+    super(message);
+    this.name = 'StorageFullError';
   }
 }
 

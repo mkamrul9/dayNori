@@ -66,7 +66,7 @@ export const CreationMenu: React.FC<CreationMenuProps> = ({
       style={{
         position: 'fixed',
         inset: 0,
-        backgroundColor: themeMode === 'dark' ? 'rgba(0, 0, 0, 0.65)' : 'rgba(23, 44, 44, 0.35)',
+        backgroundColor: themeMode === 'dark' ? 'rgba(0, 0, 0, 0.65)' : 'rgba(23, 35, 58, 0.35)',
         backdropFilter: 'blur(2px)',
         display: 'flex',
         alignItems: 'flex-end',
@@ -92,7 +92,10 @@ export const CreationMenu: React.FC<CreationMenuProps> = ({
           color: palette.text.primary,
           borderRadius: `${radii.sheet}px`,
           border: `1px solid ${palette.border.subtle}`,
-          boxShadow: themeMode === 'dark' ? '0 12px 36px rgba(0,0,0,0.5)' : '0 12px 32px rgba(23,44,44,0.12)',
+          boxShadow:
+            themeMode === 'dark'
+              ? '0 12px 36px rgba(0,0,0,0.5)'
+              : '0 12px 32px rgba(23,44,44,0.12)',
           padding: `${spacing.lg}px ${spacing.base}px`,
           boxSizing: 'border-box',
         }}
@@ -108,16 +111,33 @@ export const CreationMenu: React.FC<CreationMenuProps> = ({
           }}
         >
           <div>
-            <h2 id={titleId} style={{ margin: 0, fontSize: '18px', fontWeight: 700, letterSpacing: '-0.2px' }}>
+            <h2
+              id={titleId}
+              style={{ margin: 0, fontSize: '18px', fontWeight: 700, letterSpacing: '-0.2px' }}
+            >
               {title}
             </h2>
             <p style={{ margin: '2px 0 0', fontSize: '12px', color: palette.text.secondary }}>
               Select what you want to add to your workspace
             </p>
           </div>
-          <IconButton label="Close creation menu" icon="x" themeMode={themeMode} onClick={onClose} />
+          <IconButton
+            label="Close creation menu"
+            icon="x"
+            themeMode={themeMode}
+            onClick={onClose}
+          />
         </div>
-        <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+        <ul
+          style={{
+            listStyle: 'none',
+            margin: 0,
+            padding: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '6px',
+          }}
+        >
           {items.map((item) => (
             <li key={item.id}>
               <button
@@ -172,7 +192,7 @@ export const CreationMenu: React.FC<CreationMenuProps> = ({
                       border:
                         themeMode === 'dark'
                           ? `1px solid ${palette.border.subtle}`
-                          : '1px solid rgba(20, 107, 99, 0.12)',
+                          : '1px solid rgba(98, 61, 232, 0.12)',
                       flexShrink: 0,
                     }}
                   >
@@ -184,7 +204,9 @@ export const CreationMenu: React.FC<CreationMenuProps> = ({
                     {item.label}
                   </div>
                   {item.description && (
-                    <div style={{ fontSize: '12px', color: palette.text.secondary, marginTop: '2px' }}>
+                    <div
+                      style={{ fontSize: '12px', color: palette.text.secondary, marginTop: '2px' }}
+                    >
                       {item.description}
                     </div>
                   )}

@@ -55,6 +55,8 @@ export const FilePreviewDialog: React.FC<FilePreviewDialogProps> = ({
   const [isOfflineActive, setIsOfflineActive] = useState<boolean>(false);
   const [isUpdatingOffline, setIsUpdatingOffline] = useState<boolean>(false);
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
+  const [confirmingDelete, setConfirmingDelete] = useState<boolean>(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [textContent, setTextContent] = useState<string | null>(null);
 
   const palette = colors[themeMode];
@@ -98,6 +100,12 @@ export const FilePreviewDialog: React.FC<FilePreviewDialogProps> = ({
     }
   }, [file, onRequestDownloadUrl]);
 
+  const fileId = file?.id;
+  useEffect(() => {
+    setConfirmingDelete(false);
+    setDeleteError(null);
+  }, [isOpen, fileId]);
+
   useEffect(() => {
     if (isOpen && file) {
       setIsOfflineActive(Boolean(file.isOfflineAvailable));
@@ -132,10 +140,18 @@ export const FilePreviewDialog: React.FC<FilePreviewDialogProps> = ({
 
   const handleDeleteClick = async () => {
     if (!onDelete || isDeleting) return;
+    // Deleting removes the stored bytes, so there is no undo. Ask once.
+    if (!confirmingDelete) {
+      setConfirmingDelete(true);
+      return;
+    }
     setIsDeleting(true);
+    setDeleteError(null);
     try {
       await onDelete(file);
       onClose();
+    } catch {
+      setDeleteError('This file could not be deleted. Check your connection and try again.');
     } finally {
       setIsDeleting(false);
     }
@@ -146,9 +162,7 @@ export const FilePreviewDialog: React.FC<FilePreviewDialogProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title={file.fileName}
-      description={`Version ${file.version} • ${formatByteSize(file.byteSize)} • ${
-        file.folderName ? `Folder: ${file.folderName}` : 'Workspace Inbox'
-      }`}
+      description={[formatByteSize(file.byteSize), file.folderName].filter(Boolean).join(' · ')}
       themeMode={themeMode}
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: `${spacing.md}px` }}>
@@ -176,7 +190,7 @@ export const FilePreviewDialog: React.FC<FilePreviewDialogProps> = ({
           >
             {file.quarantineStatus === 'verified' ? (
               <>
-                <Icon name="check" /> Verified Clean
+                <Icon name="check" /> Checked
               </>
             ) : file.quarantineStatus === 'rejected' ? (
               <>
@@ -204,16 +218,6 @@ export const FilePreviewDialog: React.FC<FilePreviewDialogProps> = ({
               <Icon name="download" /> Available Offline
             </span>
           )}
-
-          <span
-            style={{
-              fontSize: typography.webScale.metadata,
-              color: palette.text.muted,
-              marginLeft: 'auto',
-            }}
-          >
-            SHA-256: {file.sha256Checksum.slice(0, 12)}...
-          </span>
         </div>
 
         {/* Live region for accessibility */}
@@ -472,37 +476,7 @@ export const FilePreviewDialog: React.FC<FilePreviewDialogProps> = ({
           </div>
         )}
 
-        {/* Metadata Details Table */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: '120px 1fr',
-            rowGap: 6,
-            fontSize: typography.webScale.metadata,
-            color: palette.text.secondary,
-            padding: `${spacing.xs}px ${spacing.sm}px`,
-          }}
-        >
-          <span style={{ fontWeight: 600 }}>File Type:</span>
-          <span>{file.detectedMimeType || 'Unknown'}</span>
-
-          <span style={{ fontWeight: 600 }}>File Size:</span>
-          <span>
-            {formatByteSize(file.byteSize)} ({file.byteSize.toLocaleString()} bytes)
-          </span>
-
-          <span style={{ fontWeight: 600 }}>Checksum:</span>
-          <span style={{ fontFamily: 'monospace, monospace', wordBreak: 'break-all' }}>
-            {file.sha256Checksum}
-          </span>
-
-          {file.verifiedAt && (
-            <>
-              <span style={{ fontWeight: 600 }}>Verified At:</span>
-              <span>{new Date(file.verifiedAt).toLocaleString()}</span>
-            </>
-          )}
-        </div>
+        {deleteError && <Feedback severity="danger" message={deleteError} themeMode={themeMode} />}
 
         {/* Action Controls Footer */}
         <div
@@ -535,7 +509,7 @@ export const FilePreviewDialog: React.FC<FilePreviewDialogProps> = ({
                 onClick={handleDeleteClick}
                 style={{ color: palette.status.danger }}
               >
-                Delete File
+                {confirmingDelete ? 'Yes, delete for good' : 'Delete'}
               </Button>
             )}
           </div>

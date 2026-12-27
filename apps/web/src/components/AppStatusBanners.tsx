@@ -277,7 +277,7 @@ export function AppStatusBanners() {
       {showInstall && (
         <div
           role="region"
-          aria-label="Install Daynori on this phone"
+          aria-label="Install Daynori on this device"
           className="daynori-break"
           style={{
             pointerEvents: 'auto',
@@ -295,7 +295,7 @@ export function AppStatusBanners() {
           }}
         >
           <p style={{ margin: 0, flex: '1 1 10rem', minWidth: 0, fontSize: 14, fontWeight: 700 }}>
-            Install Daynori on this phone
+            Install Daynori on this device
           </p>
           <button
             type="button"

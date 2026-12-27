@@ -6,24 +6,20 @@ This document describes the automated checks, security scanning, branch protecti
 
 All contributions to the `main` branch are verified via GitHub Actions workflows defined in `.github/workflows/`:
 
-### 1. Contributor Quality Checks (`ci.yml`)
+### 1. Checks (`ci.yml`)
 
-Runs on every `push` and `pull_request` targeting `main`.
+Runs on every `push` and `pull_request` targeting `main`, with read-only access (`contents: read`), Node.js
+from `.nvmrc` and `pnpm@9.15.5`. Its jobs run side by side:
 
-- **Minimal Token Permissions**: Granted only `contents: read`. No write or administration privileges.
-- **Node.js Environment**: Pinned via `.nvmrc` to Node.js 24.21.0 (Active LTS "Krypton") with `pnpm@9.15.5`.
-- **Clean Installation Gate**: Executes `pnpm install --frozen-lockfile` to ensure lockfile determinism.
-- **Verification Sequence**:
-  1. `pnpm validate:planning`: Validates roadmap consistency, phase sequencing, and documentation links.
-  2. `pnpm format:check`: Validates Prettier code style without silent modifications.
-  3. `pnpm lint`: Runs ESLint with zero permitted warnings/errors.
-  4. `pnpm typecheck`: Enforces strict TypeScript across all monorepo workspaces (`apps/*`, `packages/*`).
-  5. `pnpm test:unit`: Executes domain invariant and unit tests.
-  6. `pnpm test:contract`: Validates schema compatibility and HTTP/IPC contract definitions.
-  7. `pnpm test:integration`: Checks local database and service boundaries.
-  8. `pnpm test:security`: Verifies isolation, boundary checks, and threat-model rules.
-  9. `pnpm test:performance`: Validates performance budgets and benchmark boundaries.
-  10. `pnpm build`: Verifies that all applications and packages compile successfully.
+- **Set up and start, as in the README** runs `pnpm install`, `pnpm local:setup` and `pnpm local:start` on a
+  clean computer, then opens the first page. If these steps break, so has the README.
+- **Style and types** checks documentation links, formatting of the files that changed, ESLint, strict
+  TypeScript, and the website build. Hundreds of older files predate the formatting rule. Checking them all
+  used to fail first and hide every later result.
+- **Tests** runs the app, shared-rule, database, security and contract tests against a fresh PostgreSQL 17.
+
+Not run there: `tests/e2e`, `tests/release`, `tests/spikes` and `tests/performance`. Many of
+these check evidence from one past phase or need a certain computer. Run the ones near your change locally.
 
 ### 2. Security and Vulnerability Audit (`security.yml`)
 
@@ -44,7 +40,7 @@ When the GitHub remote repository is configured, the repository administrator mu
 2. **Require status checks to pass before merging**:
    - Require branches to be up to date before merging (`strict` check).
    - Required status checks:
-     - `Contributor Quality Checks` (`ci / quality`)
+     - `Set up and start, as in the README`, `Style and types` and each `Tests` job (`ci.yml`)
      - `Secret Scanning and Dependency Audit` (`security / audit`)
 3. **Require linear history**:
    - Merge commits disabled; squash merging or rebase merging required.

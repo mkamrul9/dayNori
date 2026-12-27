@@ -97,13 +97,10 @@ export function registerJournalRoutes(app: FastifyInstance, pool: Pool): void {
           }
           if (receipt.status === 'accepted') {
             const durableEntry = receipt.resultPayload?.entry as JournalEntry | undefined;
-            return reply.status(200).send(
-              validateResponse(JournalEntryResponseSchema, {
-                data:
-                  durableEntry || (await getJournalEntry(client, workspaceId, receipt.entityId)),
-                meta: { requestId: request.id, serverTime: new Date().toISOString() },
-              })
-            );
+            return validateResponse(JournalEntryResponseSchema, {
+              data: durableEntry || (await getJournalEntry(client, workspaceId, receipt.entityId)),
+              meta: { requestId: request.id, serverTime: new Date().toISOString() },
+            });
           }
         }
 
@@ -120,14 +117,12 @@ export function registerJournalRoutes(app: FastifyInstance, pool: Pool): void {
           }
           if (lockedReceipt.status === 'accepted') {
             const durableEntry = lockedReceipt.resultPayload?.entry as JournalEntry | undefined;
-            return reply.status(200).send(
-              validateResponse(JournalEntryResponseSchema, {
-                data:
-                  durableEntry ||
-                  (await getJournalEntry(client, workspaceId, lockedReceipt.entityId)),
-                meta: { requestId: request.id, serverTime: new Date().toISOString() },
-              })
-            );
+            return validateResponse(JournalEntryResponseSchema, {
+              data:
+                durableEntry ||
+                (await getJournalEntry(client, workspaceId, lockedReceipt.entityId)),
+              meta: { requestId: request.id, serverTime: new Date().toISOString() },
+            });
           }
         }
 
@@ -156,21 +151,19 @@ export function registerJournalRoutes(app: FastifyInstance, pool: Pool): void {
           resultPayload: { entry: result },
         });
 
-        return reply.status(201).send(
-          validateResponse(JournalEntryResponseSchema, {
-            data: result,
-            meta: { requestId: request.id, serverTime: new Date().toISOString() },
-          })
-        );
+        reply.status(201);
+        return validateResponse(JournalEntryResponseSchema, {
+          data: result,
+          meta: { requestId: request.id, serverTime: new Date().toISOString() },
+        });
       }
 
       const result = await createJournalEntry(client, workspaceId, actorUserId, parsedBody);
-      return reply.status(201).send(
-        validateResponse(JournalEntryResponseSchema, {
-          data: result,
-          meta: { requestId: request.id, serverTime: new Date().toISOString() },
-        })
-      );
+      reply.status(201);
+      return validateResponse(JournalEntryResponseSchema, {
+        data: result,
+        meta: { requestId: request.id, serverTime: new Date().toISOString() },
+      });
     });
   });
 
@@ -196,17 +189,15 @@ export function registerJournalRoutes(app: FastifyInstance, pool: Pool): void {
       }
 
       const result = await listJournalEntries(client, workspaceId, query);
-      return reply.status(200).send(
-        validateResponse(JournalEntryListResponseSchema, {
-          data: result.entries,
-          meta: {
-            requestId: request.id,
-            serverTime: new Date().toISOString(),
-            cursor: result.nextCursor,
-            hasMore: Boolean(result.nextCursor),
-          },
-        })
-      );
+      return validateResponse(JournalEntryListResponseSchema, {
+        data: result.entries,
+        meta: {
+          requestId: request.id,
+          serverTime: new Date().toISOString(),
+          cursor: result.nextCursor,
+          hasMore: Boolean(result.nextCursor),
+        },
+      });
     });
   });
 
@@ -233,12 +224,10 @@ export function registerJournalRoutes(app: FastifyInstance, pool: Pool): void {
         }
 
         const entry = await getJournalEntry(client, workspaceId, journalId);
-        return reply.status(200).send(
-          validateResponse(JournalEntryResponseSchema, {
-            data: entry,
-            meta: { requestId: request.id, serverTime: new Date().toISOString() },
-          })
-        );
+        return validateResponse(JournalEntryResponseSchema, {
+          data: entry,
+          meta: { requestId: request.id, serverTime: new Date().toISOString() },
+        });
       });
     }
   );
@@ -290,12 +279,10 @@ export function registerJournalRoutes(app: FastifyInstance, pool: Pool): void {
             }
             if (receipt.status === 'accepted') {
               const durableEntry = receipt.resultPayload?.entry as JournalEntry | undefined;
-              return reply.status(200).send(
-                validateResponse(JournalEntryResponseSchema, {
-                  data: durableEntry || (await getJournalEntry(client, workspaceId, journalId)),
-                  meta: { requestId: request.id, serverTime: new Date().toISOString() },
-                })
-              );
+              return validateResponse(JournalEntryResponseSchema, {
+                data: durableEntry || (await getJournalEntry(client, workspaceId, journalId)),
+                meta: { requestId: request.id, serverTime: new Date().toISOString() },
+              });
             }
           }
 
@@ -316,12 +303,10 @@ export function registerJournalRoutes(app: FastifyInstance, pool: Pool): void {
             }
             if (lockedReceipt.status === 'accepted') {
               const durableEntry = lockedReceipt.resultPayload?.entry as JournalEntry | undefined;
-              return reply.status(200).send(
-                validateResponse(JournalEntryResponseSchema, {
-                  data: durableEntry || (await getJournalEntry(client, workspaceId, journalId)),
-                  meta: { requestId: request.id, serverTime: new Date().toISOString() },
-                })
-              );
+              return validateResponse(JournalEntryResponseSchema, {
+                data: durableEntry || (await getJournalEntry(client, workspaceId, journalId)),
+                meta: { requestId: request.id, serverTime: new Date().toISOString() },
+              });
             }
           }
 
@@ -351,12 +336,10 @@ export function registerJournalRoutes(app: FastifyInstance, pool: Pool): void {
             resultPayload: { entry: result },
           });
 
-          return reply.status(200).send(
-            validateResponse(JournalEntryResponseSchema, {
-              data: result,
-              meta: { requestId: request.id, serverTime: new Date().toISOString() },
-            })
-          );
+          return validateResponse(JournalEntryResponseSchema, {
+            data: result,
+            meta: { requestId: request.id, serverTime: new Date().toISOString() },
+          });
         }
 
         const result = await updateJournalEntry(
@@ -367,12 +350,10 @@ export function registerJournalRoutes(app: FastifyInstance, pool: Pool): void {
           parsedBody
         );
 
-        return reply.status(200).send(
-          validateResponse(JournalEntryResponseSchema, {
-            data: result,
-            meta: { requestId: request.id, serverTime: new Date().toISOString() },
-          })
-        );
+        return validateResponse(JournalEntryResponseSchema, {
+          data: result,
+          meta: { requestId: request.id, serverTime: new Date().toISOString() },
+        });
       });
     }
   );
@@ -429,10 +410,10 @@ export function registerJournalRoutes(app: FastifyInstance, pool: Pool): void {
               );
             }
             if (lockedReceipt.status === 'accepted') {
-              return reply.status(200).send({
+              return {
                 data: { success: true, revision: lockedReceipt.acceptedRevision ?? 0 },
                 meta: { requestId: request.id, serverTime: new Date().toISOString() },
-              });
+              };
             }
           }
 
@@ -462,10 +443,10 @@ export function registerJournalRoutes(app: FastifyInstance, pool: Pool): void {
             resultPayload: { revision: result.revision },
           });
 
-          return reply.status(200).send({
+          return {
             data: { success: true, revision: result.revision },
             meta: { requestId: request.id, serverTime: new Date().toISOString() },
-          });
+          };
         }
 
         const result = await trashJournalEntry(
@@ -476,10 +457,10 @@ export function registerJournalRoutes(app: FastifyInstance, pool: Pool): void {
           parsedBody?.baseRevision
         );
 
-        return reply.status(200).send({
+        return {
           data: { success: true, revision: result.revision },
           meta: { requestId: request.id, serverTime: new Date().toISOString() },
-        });
+        };
       });
     }
   );
@@ -536,14 +517,14 @@ export function registerJournalRoutes(app: FastifyInstance, pool: Pool): void {
               );
             }
             if (lockedReceipt.status === 'accepted') {
-              return reply.status(200).send({
+              return {
                 data: {
                   success: true,
                   revision: lockedReceipt.acceptedRevision ?? 0,
                   entry: lockedReceipt.resultPayload?.entry,
                 },
                 meta: { requestId: request.id, serverTime: new Date().toISOString() },
-              });
+              };
             }
           }
 
@@ -573,10 +554,10 @@ export function registerJournalRoutes(app: FastifyInstance, pool: Pool): void {
             resultPayload: { revision: result.revision, entry: result.entry },
           });
 
-          return reply.status(200).send({
+          return {
             data: { success: true, revision: result.revision, entry: result.entry },
             meta: { requestId: request.id, serverTime: new Date().toISOString() },
-          });
+          };
         }
 
         const result = await restoreJournalEntry(
@@ -587,10 +568,10 @@ export function registerJournalRoutes(app: FastifyInstance, pool: Pool): void {
           parsedBody?.baseRevision
         );
 
-        return reply.status(200).send({
+        return {
           data: { success: true, revision: result.revision, entry: result.entry },
           meta: { requestId: request.id, serverTime: new Date().toISOString() },
-        });
+        };
       });
     }
   );

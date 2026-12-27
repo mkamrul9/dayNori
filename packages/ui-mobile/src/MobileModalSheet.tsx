@@ -14,6 +14,7 @@ import {
 import { colors, radii, spacing, touchTargets, type ThemeMode } from '@daynori/design-tokens';
 import {
   keyboardAvoidingBehavior,
+  remainingKeyboardPadding,
   subscribeAndroidKeyboardInsets,
 } from './androidInsets.js';
 
@@ -37,6 +38,7 @@ export const MobileModalSheet: React.FC<MobileModalSheetProps> = ({
   const palette = colors[themeMode];
   const [reduceMotion, setReduceMotion] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const [windowHeight, setWindowHeight] = useState({ resting: 0, current: 0 });
 
   useEffect(() => {
     let isMounted = true;
@@ -67,6 +69,7 @@ export const MobileModalSheet: React.FC<MobileModalSheetProps> = ({
   useEffect(() => {
     if (!visible || Platform.OS !== 'android') {
       setKeyboardHeight(0);
+      setWindowHeight({ resting: 0, current: 0 });
       return undefined;
     }
     return subscribeAndroidKeyboardInsets((snap) => {
@@ -76,7 +79,10 @@ export const MobileModalSheet: React.FC<MobileModalSheetProps> = ({
 
   const baseBottomPad = Platform.OS === 'ios' ? spacing.xl : spacing.lg;
   const sheetBottomPad =
-    Platform.OS === 'android' ? baseBottomPad + Math.max(0, keyboardHeight) : baseBottomPad;
+    Platform.OS === 'android'
+      ? baseBottomPad +
+        remainingKeyboardPadding(keyboardHeight, windowHeight.resting, windowHeight.current)
+      : baseBottomPad;
 
   return (
     <Modal
@@ -87,7 +93,16 @@ export const MobileModalSheet: React.FC<MobileModalSheetProps> = ({
       onRequestClose={onClose}
       accessibilityViewIsModal={true}
     >
-      <View style={styles.backdrop}>
+      <View
+        style={styles.backdrop}
+        onLayout={({ nativeEvent }) => {
+          const { height } = nativeEvent.layout;
+          setWindowHeight(({ resting }) => ({
+            resting: Math.max(resting, height),
+            current: height,
+          }));
+        }}
+      >
         <Pressable
           style={StyleSheet.absoluteFill}
           onPress={onClose}

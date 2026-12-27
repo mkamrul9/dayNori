@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="daynori_widget_surface">#17202C</color>
+  <color name="daynori_widget_text">#F2F6FB</color>
+  <color name="daynori_widget_text_secondary">#C2CCDA</color>
+  <color name="daynori_widget_action">#8DB8FF</color>
+  <color name="daynori_widget_action_label">#0C1E3C</color>
+</resources>

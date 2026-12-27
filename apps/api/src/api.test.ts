@@ -726,11 +726,11 @@ describe('Phase 08: API Contracts, Authentication & Service Foundation', () => {
       try {
         const token = await createToken({ sub: crypto.randomUUID() });
 
-        // First 3 requests succeed
+        // First 3 requests succeed. Health checks are never limited, so ask for something else.
         for (let i = 0; i < 3; i++) {
           const res = await rateLimitedServer.inject({
             method: 'GET',
-            url: '/v1/health',
+            url: '/v1/workspaces',
             headers: {
               authorization: `Bearer ${token}`,
             },
@@ -741,7 +741,7 @@ describe('Phase 08: API Contracts, Authentication & Service Foundation', () => {
         // 4th request must fail with 429
         const blockedRes = await rateLimitedServer.inject({
           method: 'GET',
-          url: '/v1/health',
+          url: '/v1/workspaces',
           headers: {
             authorization: `Bearer ${token}`,
           },

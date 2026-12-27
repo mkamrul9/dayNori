@@ -10,6 +10,7 @@ export interface MountedNode {
   type: unknown;
   props: TestNodeProps;
   children: Array<MountedNode | string | number | null | undefined>;
+  toJSON?: () => unknown;
   findByProps: (match: Record<string, unknown>) => MountedNode;
   findAllByProps: (match: Record<string, unknown>) => MountedNode[];
 }
@@ -226,6 +227,17 @@ export class MiniTestRenderer implements ReactTestRenderer {
         useContext: <T>(ctx: { _currentValue?: T }): T | undefined =>
           ctx ? ctx._currentValue : undefined,
         useId: () => `id-${compKey}`,
+        useSyncExternalStore: <T>(
+          subscribe: (listener: () => void) => () => void,
+          getSnapshot: () => T
+        ): T => {
+          const idx = hookIndex++;
+          if (hooks!.length <= idx) {
+            hooks![idx] = subscribe;
+            this.pendingEffects.push(() => void subscribe(() => this.reRender()));
+          }
+          return getSnapshot();
+        },
       };
 
       const internals = (React as unknown as Record<string, unknown>)
@@ -248,6 +260,18 @@ export class MiniTestRenderer implements ReactTestRenderer {
       return this.renderNode(evaluated, `${compKey}/rendered`);
     }
 
+    const context = (element.type as { _context?: { _currentValue: unknown } })._context;
+    if (context) {
+      const { value, children } = element.props as { value: unknown; children: React.ReactNode };
+      const outer = context._currentValue;
+      context._currentValue = value;
+      try {
+        return this.renderNode(React.createElement(React.Fragment, null, children), keyPath);
+      } finally {
+        context._currentValue = outer;
+      }
+    }
+
     const props = { ...((element.props as Record<string, unknown>) || {}) };
     const rawChildren = React.Children.toArray(props.children as React.ReactNode);
     const children: Array<MountedNode | string | number | null | undefined> = rawChildren.map(
@@ -266,6 +290,8 @@ export class MiniTestRenderer implements ReactTestRenderer {
         return found;
       },
       findAllByProps: (match: Record<string, unknown>) => findAllInNode(node, match),
+      // As in React's own renderer, the text form holds what was rendered, not the elements given.
+      toJSON: () => ({ type: node.type, props: { ...props, children: undefined }, children }),
     };
 
     return node;

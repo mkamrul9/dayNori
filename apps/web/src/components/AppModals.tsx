@@ -1,10 +1,9 @@
 'use client';
 
 import { Icon } from '@daynori/ui-web';
-import { isCorePreview } from '../config/preview';
 import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { colors, radii, spacing } from '@daynori/design-tokens';
+import { colors, radii, spacing, type ToneName } from '@daynori/design-tokens';
 import {
   Button,
   Dialog,
@@ -24,13 +23,17 @@ import {
   type ConflictRecord,
   type FileRecord,
 } from '@daynori/sync';
+import { toast } from '../feedback/toast';
 import { useShell } from './ShellContext';
 import { useAuth } from './AuthContext';
 import { AuthModal } from './AuthModal';
 import { OnboardingTutorial } from './OnboardingTutorial';
 import { AssistantPanel } from './AssistantPanel';
+import { NoriChat } from '../nori/NoriChat';
 import { NoriCompanionLauncher } from './NoriCompanionLauncher';
-import { ContextualHelpLink } from './ContextualHelpLink';
+import { CREATE_PAGES, requestCreate, type CreateKind } from '../navigation/createRequest';
+import { useNori } from '../nori/NoriContext';
+import { NoriFigure } from '../nori/NoriFigure';
 import { TourTarget } from '../tours/TourTarget';
 import { useTour } from '../tours/TourContext';
 import { beginTourRecordNavigation } from '../tours/recordNavigation';
@@ -42,8 +45,37 @@ import { OfflineFileCache } from '../data/offlineFileCache';
 import { highlightMatch, searchDownloadedRecords } from '@daynori/domain';
 import type { SearchResultItem, SearchItemType } from '@daynori/contracts';
 
+const CREATE_CHOICES: {
+  kind: CreateKind;
+  label: string;
+  detail: string;
+  icon: string;
+  tone: ToneName;
+}[] = [
+  { kind: 'task', label: 'Task', detail: 'Something to do', icon: 'check-square', tone: 'blue' },
+  {
+    kind: 'routine',
+    label: 'Routine',
+    detail: 'Something you repeat',
+    icon: 'repeat',
+    tone: 'green',
+  },
+  { kind: 'note', label: 'Note', detail: 'Something to remember', icon: 'note', tone: 'sun' },
+  {
+    kind: 'journal',
+    label: 'Journal entry',
+    detail: 'How today went',
+    icon: 'book',
+    tone: 'violet',
+  },
+  { kind: 'file', label: 'File', detail: 'Papers and photos', icon: 'upload', tone: 'teal' },
+  { kind: 'expense', label: 'Expense', detail: 'Money you spent', icon: 'wallet', tone: 'coral' },
+  { kind: 'folder', label: 'Folder', detail: 'A place for files', icon: 'folder', tone: 'slate' },
+];
+
 export const AppModals: React.FC = () => {
   const tour = useTour();
+  const nori = useNori();
   const router = useRouter();
   const {
     themeMode,
@@ -54,8 +86,17 @@ export const AppModals: React.FC = () => {
     isMobileDrawerOpen,
     setMobileDrawerOpen,
   } = useShell();
-  const { user, isAuthenticated, signOut, openAuthModal, workspaceId, csrfToken, preferences, savePreferences } = useAuth();
-  const { primaryTabs, pins, isOperator } = useFeatureNavigation();
+  const {
+    user,
+    isAuthenticated,
+    signOut,
+    openAuthModal,
+    workspaceId,
+    csrfToken,
+    preferences,
+    savePreferences,
+  } = useAuth();
+  const { pins, isOperator } = useFeatureNavigation();
 
   const palette = colors[themeMode];
   const [searchQuery, setSearchQuery] = useState('');
@@ -146,7 +187,7 @@ export const AppModals: React.FC = () => {
       };
       setSyncDiagnostics(getRedactedSyncDiagnostics(rawDiag));
     } catch {
-      // fallback on error
+      toast('Sync details couldn’t be read on this device.', { tone: 'error' });
     }
   }, [workspaceId, user?.id]);
 
@@ -167,16 +208,26 @@ export const AppModals: React.FC = () => {
       });
       setRecoveryExport(exportData);
     } catch {
-      // fallback on error
+      toast('Your copy couldn’t be prepared. Try again.', { tone: 'error' });
     }
   }, [workspaceId, user?.id]);
 
   const handleSyncNow = React.useCallback(async () => {
     const engine = getActiveWebSyncEngine();
-    if (engine) {
-      await engine.syncNow();
-      await loadDiagnostics();
+    if (!engine) {
+      toast('Sync isn’t running yet. Reload the page and try again.', { tone: 'error' });
+      return;
     }
+    try {
+      await engine.syncNow();
+      const { failedCount, queueLength } = await engine.getDiagnostics();
+      if (failedCount + queueLength === 0) toast('Everything is synced');
+      else
+        toast('Some changes are still waiting. They are safe on this device.', { tone: 'error' });
+    } catch {
+      toast('Sync didn’t finish. Your changes are safe on this device.', { tone: 'error' });
+    }
+    await loadDiagnostics();
   }, [loadDiagnostics]);
 
   useEffect(() => {
@@ -213,8 +264,10 @@ export const AppModals: React.FC = () => {
       if (unresolved.length > 0) {
         setActiveConflict(unresolved[0] ?? null);
         openModal('conflict-review');
+        return;
       }
     }
+    toast('Nothing needs your decision');
   }, [workspaceId, user?.id, openModal]);
 
   const handleResolveConflict = React.useCallback(
@@ -282,21 +335,23 @@ export const AppModals: React.FC = () => {
       href: '/library',
       icon: 'library',
     },
-    ...(isCorePreview
-      ? []
-      : [
-          {
-            title: 'Files',
-            subtitle: 'Uploads and storage',
-            href: '/library?type=files',
-            icon: 'attachment',
-          },
-        ]),
+    {
+      title: 'Files',
+      subtitle: 'Your folders and documents',
+      href: '/files',
+      icon: 'folder',
+    },
     {
       title: 'Journal',
       subtitle: 'Private daily writing',
       href: '/journal',
       icon: 'book',
+    },
+    {
+      title: 'Expenses',
+      subtitle: 'What you spend',
+      href: '/expenses',
+      icon: 'wallet',
     },
     {
       title: 'Settings',
@@ -324,6 +379,14 @@ export const AppModals: React.FC = () => {
     closeModal();
     setMobileDrawerOpen(false);
     router.push(href);
+  };
+
+  const startCreate = (kind: CreateKind) => {
+    // The guided file tour teaches the Library's own upload window.
+    if (kind === 'file' && tour.isPresenting) return navigateTo('/library?create=file');
+    requestCreate(kind);
+    if (window.location.pathname === CREATE_PAGES[kind]) closeModal();
+    else navigateTo(CREATE_PAGES[kind]);
   };
 
   const navigateToSearchResult = (item: SearchResultItem) => {
@@ -965,7 +1028,7 @@ export const AppModals: React.FC = () => {
                     color: palette.text.secondary,
                   }}
                 >
-                  No matching organizer items found for "{searchQuery}".
+                  Nothing found for “{searchQuery}”.
                 </div>
               )
             ) : (
@@ -982,12 +1045,13 @@ export const AppModals: React.FC = () => {
                     borderBottom: `1px solid ${palette.border.subtle}`,
                   }}
                 >
-                  Quick Navigation
+                  Go to
                 </div>
                 {filteredDestinations.map((item) => (
                   <ListRow
                     key={item.href}
-                    title={`${item.icon} ${item.title}`}
+                    leading={<Icon name={item.icon} size={18} />}
+                    title={item.title}
                     subtitle={item.subtitle}
                     onClick={() => navigateTo(item.href)}
                     themeMode={themeMode}
@@ -1056,246 +1120,38 @@ export const AppModals: React.FC = () => {
       <Dialog
         isOpen={activeModal === 'create'}
         onClose={closeModal}
-        title="Create Item"
-        description="Add a new task, routine, note, or entry to your workspace."
+        title="What would you like to add?"
         themeMode={themeMode}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: `${spacing.sm}px` }}>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '2px' }}>
-            <ContextualHelpLink articleId="help.tasks-vs-routines" label="Tasks vs routines Help" />
-          </div>
-
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '6px',
-              backgroundColor: palette.surfaceRaised,
-              borderRadius: `${radii.card}px`,
-              padding: `${spacing.xs}px`,
-              border: `1px solid ${themeMode === 'dark' ? palette.border.subtle : 'rgba(23, 44, 44, 0.08)'}`,
-            }}
-          >
-            <TourTarget id="create.type.task">
-              <ListRow
-                title="New Task"
-                subtitle="Add a one-off task with optional deadline and priority"
-                variant="flat"
-                leading={
-                  <span
-                    aria-hidden="true"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      width: '32px',
-                      height: '32px',
-                      borderRadius: '8px',
-                      backgroundColor: palette.action.subtle,
-                      color: palette.action.primary,
-                      border:
-                        themeMode === 'dark'
-                          ? `1px solid ${palette.border.subtle}`
-                          : '1px solid transparent',
-                    }}
-                  >
-                    <Icon name="check-square" size={18} />
+        <button
+          type="button"
+          className="dn-nori-card"
+          onClick={() => {
+            closeModal();
+            nori.open();
+          }}
+        >
+          <NoriFigure mood="wave" size={56} />
+          <span>
+            <strong>Tell Nori</strong>
+            <span>Say it once. Nori files it for you.</span>
+          </span>
+        </button>
+        <ul className="dn-tiles">
+          {CREATE_CHOICES.map((choice) => (
+            <li key={choice.kind}>
+              <TourTarget id={`create.type.${choice.kind}`}>
+                <button type="button" className="dn-tile" onClick={() => startCreate(choice.kind)}>
+                  <span className={`dn-tone-chip dn-tone-${choice.tone}`}>
+                    <Icon name={choice.icon} size={22} />
                   </span>
-                }
-                onClick={() => navigateTo('/plan?tourCreate=task')}
-                themeMode={themeMode}
-              />
-            </TourTarget>
-            <TourTarget id="create.type.routine">
-              <ListRow
-                title="New Routine"
-                subtitle="Add a recurring daily or weekday habit with independent completion"
-                variant="flat"
-                leading={
-                  <span
-                    aria-hidden="true"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      width: '32px',
-                      height: '32px',
-                      borderRadius: '8px',
-                      backgroundColor: palette.action.subtle,
-                      color: palette.action.primary,
-                      border:
-                        themeMode === 'dark'
-                          ? `1px solid ${palette.border.subtle}`
-                          : '1px solid transparent',
-                    }}
-                  >
-                    <Icon name="repeat" size={18} />
-                  </span>
-                }
-                onClick={() => navigateTo('/today')}
-                themeMode={themeMode}
-              />
-            </TourTarget>
-            <TourTarget id="create.type.note">
-              <ListRow
-                title="New Note"
-                subtitle="Save reference knowledge, guides, or rich documents"
-                variant="flat"
-                leading={
-                  <span
-                    aria-hidden="true"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      width: '32px',
-                      height: '32px',
-                      borderRadius: '8px',
-                      backgroundColor: palette.action.subtle,
-                      color: palette.action.primary,
-                      border:
-                        themeMode === 'dark'
-                          ? `1px solid ${palette.border.subtle}`
-                          : '1px solid transparent',
-                    }}
-                  >
-                    <Icon name="note" size={18} />
-                  </span>
-                }
-                onClick={() => navigateTo('/library?create=note')}
-                themeMode={themeMode}
-              />
-            </TourTarget>
-            <TourTarget id="create.type.journal">
-              <ListRow
-                title="New Journal Entry"
-                subtitle="Open a quiet writing surface for reflection"
-                variant="flat"
-                leading={
-                  <span
-                    aria-hidden="true"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      width: '32px',
-                      height: '32px',
-                      borderRadius: '8px',
-                      backgroundColor: palette.action.subtle,
-                      color: palette.action.primary,
-                      border:
-                        themeMode === 'dark'
-                          ? `1px solid ${palette.border.subtle}`
-                          : '1px solid transparent',
-                    }}
-                  >
-                    <Icon name="journal" size={18} />
-                  </span>
-                }
-                onClick={() => navigateTo('/journal')}
-                themeMode={themeMode}
-              />
-            </TourTarget>
-            <TourTarget id="create.type.file">
-              <ListRow
-                title="Upload File"
-                subtitle="Upload PDFs, images, or documents to workspace folders"
-                variant="flat"
-                leading={
-                  <span
-                    aria-hidden="true"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      width: '32px',
-                      height: '32px',
-                      borderRadius: '8px',
-                      backgroundColor: palette.action.subtle,
-                      color: palette.action.primary,
-                      border:
-                        themeMode === 'dark'
-                          ? `1px solid ${palette.border.subtle}`
-                          : '1px solid transparent',
-                    }}
-                  >
-                    <Icon name="file" size={18} />
-                  </span>
-                }
-                onClick={() => navigateTo('/library?create=file')}
-                themeMode={themeMode}
-              />
-            </TourTarget>
-            <TourTarget id="create.type.expense">
-              <ListRow
-                title="New Expense"
-                subtitle="Track payments, exact amounts, and receipts"
-                variant="flat"
-                leading={
-                  <span
-                    aria-hidden="true"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      width: '32px',
-                      height: '32px',
-                      borderRadius: '8px',
-                      backgroundColor: palette.action.subtle,
-                      color: palette.action.primary,
-                      border:
-                        themeMode === 'dark'
-                          ? `1px solid ${palette.border.subtle}`
-                          : '1px solid transparent',
-                    }}
-                  >
-                    <Icon name="wallet" size={18} />
-                  </span>
-                }
-                onClick={() => navigateTo('/expenses?create=1')}
-                themeMode={themeMode}
-              />
-            </TourTarget>
-            <TourTarget id="create.type.folder">
-              <ListRow
-                title="New Folder"
-                subtitle="Create a workspace folder to group tasks and documents"
-                variant="flat"
-                leading={
-                  <span
-                    aria-hidden="true"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      width: '32px',
-                      height: '32px',
-                      borderRadius: '8px',
-                      backgroundColor: palette.action.subtle,
-                      color: palette.action.primary,
-                      border:
-                        themeMode === 'dark'
-                          ? `1px solid ${palette.border.subtle}`
-                          : '1px solid transparent',
-                    }}
-                  >
-                    <Icon name="folder" size={18} />
-                  </span>
-                }
-                onClick={() => navigateTo('/library')}
-                themeMode={themeMode}
-              />
-            </TourTarget>
-          </div>
-
-          <div
-            style={{ display: 'flex', justifyContent: 'flex-end', marginTop: `${spacing.sm}px` }}
-          >
-            <Button variant="secondary" themeMode={themeMode} onClick={closeModal}>
-              Cancel
-            </Button>
-          </div>
-        </div>
+                  <strong>{choice.label}</strong>
+                  {choice.detail}
+                </button>
+              </TourTarget>
+            </li>
+          ))}
+        </ul>
       </Dialog>
 
       {/* 3. Global Help & Shortcuts Dialog */}
@@ -1449,164 +1305,35 @@ export const AppModals: React.FC = () => {
         </div>
       </Dialog>
 
-      {/* 5. Mobile Navigation Drawer */}
+      {/* 5. Mobile menu: only what the header and bottom bar do not already offer */}
       <Dialog
         isOpen={isMobileDrawerOpen}
         onClose={() => setMobileDrawerOpen(false)}
         title="Menu"
-        description="Main places and more tools."
         themeMode={themeMode}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: `${spacing.xs}px` }}>
-          <p
-            style={{
-              margin: 0,
-              fontSize: 11,
-              fontWeight: 700,
-              letterSpacing: '0.04em',
-              textTransform: 'uppercase',
-              color: palette.text.secondary,
-            }}
-          >
-            Primary
-          </p>
-          {primaryTabs.map((tab) => (
-            <ListRow
-              key={tab.id}
-              title={tab.label}
-              onClick={() => navigateTo(tab.webPath)}
-              themeMode={themeMode}
-            />
-          ))}
-          {pins.length > 0 ? (
-            <>
-              <p
-                style={{
-                  margin: `${spacing.xs}px 0 0`,
-                  fontSize: 11,
-                  fontWeight: 700,
-                  letterSpacing: '0.04em',
-                  textTransform: 'uppercase',
-                  color: palette.text.secondary,
-                }}
-              >
-                Pins
-              </p>
-              {pins.map((pin) => (
-                <ListRow
-                  key={pin.id}
-                  title={pin.label}
-                  onClick={() => navigateTo(pin.webPath)}
-                  themeMode={themeMode}
-                />
-              ))}
-            </>
-          ) : null}
-          <div
-            style={{
-              borderTop: `1px solid ${themeMode === 'dark' ? palette.border.subtle : 'rgba(23, 44, 44, 0.08)'}`,
-              margin: `${spacing.xs}px 0`,
-            }}
-          />
-          <p
-            style={{
-              margin: 0,
-              fontSize: 11,
-              fontWeight: 700,
-              letterSpacing: '0.04em',
-              textTransform: 'uppercase',
-              color: palette.text.secondary,
-            }}
-          >
-            Utilities
-          </p>
-          <ListRow
-            id="mobile-menu-theme-toggle"
-            title={themeMode === 'light' ? 'Switch to Dark Theme' : 'Switch to Light Theme'}
-            subtitle={`Current mode: ${themeMode === 'light' ? 'Warm paper (Light)' : 'Deep ink (Dark)'}`}
-            leading={
-              <span
-                aria-hidden="true"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: '8px',
-                  backgroundColor: palette.action.subtle,
-                  color: palette.action.primary,
-                  border:
-                    themeMode === 'dark'
-                      ? `1px solid ${palette.border.subtle}`
-                      : '1px solid transparent',
-                }}
-              >
-                <Icon name={themeMode === 'light' ? 'moon' : 'sun'} size={18} />
-              </span>
-            }
-            onClick={() => {
-              toggleTheme();
-            }}
-            themeMode={themeMode}
-          />
-          <ListRow
-            title="All features"
-            subtitle="Find, pin, hide, or restore modules"
-            onClick={() => navigateTo('/features')}
-            themeMode={themeMode}
-          />
-          <ListRow
-            title="Calendar"
-            subtitle="See Plan on a calendar"
-            onClick={() => navigateTo('/plan/calendar')}
-            themeMode={themeMode}
-          />
-          <ListRow
-            title="Help & tutorial"
-            subtitle="How-tos and replay the beginner guide"
-            onClick={() => navigateTo('/help')}
-            themeMode={themeMode}
-          />
-          <ListRow
-            title="Support"
-            subtitle="Self-serve links and contact status"
-            onClick={() => navigateTo('/support')}
-            themeMode={themeMode}
-          />
-          <ListRow
-            title="Settings"
-            subtitle="Theme, language, and account tools"
-            onClick={() => navigateTo('/settings')}
-            themeMode={themeMode}
-          />
-          <ListRow
-            title="Sync status"
-            subtitle="Connection and offline queue"
-            onClick={() => {
-              closeModal();
-              openModal('sync-diagnostics');
-            }}
-            themeMode={themeMode}
-          />
-          <ListRow
-            title="Recovery export"
-            subtitle="Export local drafts if needed"
-            onClick={() => {
-              closeModal();
-              openModal('recovery-export');
-            }}
-            themeMode={themeMode}
-          />
-          {isOperator ? (
-            <ListRow
-              title="Developer"
-              subtitle="Operator tools"
-              onClick={() => navigateTo('/developer')}
-              themeMode={themeMode}
-            />
-          ) : null}
-        </div>
+        <nav aria-label="More places" className="dn-menu-list">
+          {[
+            { href: '/plan/calendar', label: 'Calendar', icon: 'calendar' },
+            ...pins.map((pin) => ({ href: pin.webPath, label: pin.label, icon: pin.icon })),
+            { href: '/features', label: 'All features', icon: 'sliders' },
+            { href: '/settings', label: 'Settings', icon: 'settings' },
+            { href: '/help', label: 'Help', icon: 'help' },
+            ...(isOperator ? [{ href: '/developer', label: 'Developer', icon: 'code' }] : []),
+          ]
+            // A pinned Calendar would otherwise appear twice.
+            .filter((entry, index, all) => all.findIndex((e) => e.href === entry.href) === index)
+            .map((entry) => (
+              <button key={entry.href} type="button" onClick={() => navigateTo(entry.href)}>
+                <Icon name={entry.icon} size={22} />
+                {entry.label}
+              </button>
+            ))}
+          <button id="mobile-menu-theme-toggle" type="button" onClick={toggleTheme}>
+            <Icon name={themeMode === 'light' ? 'moon' : 'sun'} size={22} />
+            {themeMode === 'light' ? 'Dark mode' : 'Light mode'}
+          </button>
+        </nav>
       </Dialog>
 
       {/* 6. Accessible Auth Modal */}
@@ -1688,23 +1415,28 @@ export const AppModals: React.FC = () => {
           });
         }}
       />
-      {/* 12. Phase 92 Assistant Panel (Persistent slide-out drawer) */}
+      {/* 12. Nori: files what people tell it, on this device */}
+      <NoriChat
+        isOpen={activeModal === 'assistant' && isAuthenticated && Boolean(workspaceId)}
+        onClose={closeModal}
+      />
+      {/* 13. The gated retrieval assistant (Phase 92) stays an operator-only preview */}
       <AssistantPanel
-        isOpen={activeModal === 'assistant'}
+        isOpen={activeModal === 'assistant-preview' && isOperator}
         onClose={closeModal}
         csrfToken={csrfToken}
         themeMode={themeMode}
         personalWorkspaceId={workspaceId}
       />
-      {/* 13. Phase 96 Nori Companion Launcher (Optional corner launcher) */}
+      {/* 14. Phase 96 Nori Companion Launcher (Optional corner launcher) */}
       {isOperator && isAuthenticated && workspaceId ? (
         <NoriCompanionLauncher
-          isOpen={activeModal === 'assistant'}
+          isOpen={activeModal === 'assistant-preview'}
           onToggleOpen={() => {
-            if (activeModal === 'assistant') {
+            if (activeModal === 'assistant-preview') {
               closeModal();
             } else {
-              openModal('assistant');
+              openModal('assistant-preview');
             }
           }}
           themeMode={themeMode}

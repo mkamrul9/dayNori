@@ -20,6 +20,8 @@ export type ActiveModal =
   | 'workspace-portability'
   | 'account-deletion'
   | 'expenses'
+  /** Private folders and file uploads. */
+  | 'files'
   | 'audio-recorder'
   | 'custom-sections'
   /** Synthetic Phase 46 harness only — not a production vault enablement. */
@@ -28,7 +30,9 @@ export type ActiveModal =
   | 'drive-connections'
   /** Phase 51 provisional shared rooms — not public invitation enablement. */
   | 'rooms'
-  /** Phase 56 provisional assistant — not live/production AI enablement. */
+  /** Nori: on-device capture and questions about the user's own records. */
+  | 'nori'
+  /** Phase 56 provisional assistant — operators only, not production AI enablement. */
   | 'assistant'
   /** Phase 57 provisional billing — not production purchase activation. */
   | 'billing'

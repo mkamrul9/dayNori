@@ -21,11 +21,11 @@ import {
 
 describe('Phase 68 Warm notebook primitives', () => {
   it('uses Warm radii on TextArea borders', () => {
-    expect(radii.sm).toBe(10);
+    expect(radii.sm).toBe(14);
     const html = renderToString(
       React.createElement(TextArea, { label: 'Entry', defaultValue: 'বাংলা নমুনা' })
     );
-    expect(html).toContain('border-radius:10px');
+    expect(html).toContain(`border-radius:${radii.sm}px`);
     expect(html).toContain('Entry');
   });
 
@@ -56,7 +56,7 @@ describe('Phase 68 Warm notebook primitives', () => {
       React.createElement(TextLink, { href: '/help', children: 'Open Help' })
     );
     expect(html).toContain('Open Help');
-    expect(html).toContain('color:#146B63');
+    expect(html).toContain('color:#1D5BD0');
     expect(
       getContrastRatio(colors.light.action.primary, colors.light.background)
     ).toBeGreaterThanOrEqual(4.5);

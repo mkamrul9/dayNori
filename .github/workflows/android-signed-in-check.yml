@@ -1,0 +1,134 @@
+name: Android signed-in check
+
+# Builds the release-type app, signs in to a made-up account on this runner and walks through the
+# main screens. Nothing here reaches a hosted service, and the APK is not published.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - codex/android-signed-in-check
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-signed-in-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: runner-only
+          POSTGRES_DB: daynori_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      CI: 'true'
+      EXPO_PUBLIC_DAYNORI_API_URL: http://127.0.0.1:3101
+      EXPO_PUBLIC_SUPABASE_URL: http://127.0.0.1:54399
+      DAYNORI_ALLOW_DEBUG_RELEASE_SIGNING: 'true'
+      # avdmanager and the emulator otherwise disagree about where virtual phones live.
+      ANDROID_AVD_HOME: /home/runner/.android/avd
+      PGHOST: 127.0.0.1
+      PGDATABASE: daynori_test
+      PGUSER: postgres
+      PGPASSWORD: runner-only
+      DB_HOST: 127.0.0.1
+      DB_PORT: '5432'
+      DB_NAME: daynori_test
+      DB_USER: daynori_runtime
+      DB_PASSWORD: runner-only
+    steps:
+      - uses: actions/checkout@v4
+      # The key is taken before anything is built, so it covers source files only.
+      - uses: actions/cache@v4
+        id: app
+        with:
+          path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          key: signed-in-check-v1-${{ hashFiles('apps/mobile/**', 'packages/**', 'assets/brand/**', 'pnpm-lock.yaml') }}
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '9.15.5'
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @daynori/mobile... --filter @daynori/api... --filter '!@daynori/mobile' build
+      - name: Prepare the empty database
+        run: |
+          node --import tsx infra/supabase/migrator.ts
+          psql -v ON_ERROR_STOP=1 -c "ALTER ROLE daynori_runtime PASSWORD 'runner-only'"
+      - run: pnpm --filter @daynori/mobile prebuild
+        if: steps.app.outputs.cache-hit != 'true'
+      - name: Build the app for the emulator
+        if: steps.app.outputs.cache-hit != 'true'
+        working-directory: apps/mobile/android
+        run: |
+          # Only this build talks to plain HTTP, and only to the runner itself.
+          sed -i 's/<application /<application android:usesCleartextTraffic="true" /' app/src/main/AndroidManifest.xml
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon --console=plain
+      - name: Start the local stack and a phone
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          mkdir -p "$ANDROID_AVD_HOME"
+          SDK="$ANDROID_HOME/cmdline-tools/latest/bin"
+          IMAGE='system-images;android-35;google_apis;x86_64'
+          "$SDK/sdkmanager" --install emulator platform-tools "$IMAGE" < /dev/null | tail -n 3
+          echo no | "$SDK/avdmanager" create avd -n check -k "$IMAGE" -d pixel_7
+          nohup "$ANDROID_HOME/emulator/emulator" -avd check -no-window -no-audio -no-boot-anim \
+            -no-snapshot -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
+          nohup node scripts/dev-local-app.mjs > stack.log 2>&1 &
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          timeout 420 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' \
+            || { cat emulator.log stack.log; exit 1; }
+          timeout 60 sh -c 'until [ -f artifacts/local/dev-app/accounts.json ]; do sleep 1; done' || { cat stack.log; exit 1; }
+      - name: Walk through the app signed in
+        run: |
+          adb reverse tcp:3101 tcp:3101 && adb reverse tcp:54399 tcp:54399
+          printf '%%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R>>\n%%%%EOF\n' > passport-copy.pdf
+          # Android refuses writes to shared storage until it has finished unlocking, so ask again.
+          for attempt in $(seq 1 45); do
+            adb push passport-copy.pdf /sdcard/Download/passport-copy.pdf && break
+            [ "$attempt" = 45 ] && exit 1
+            sleep 2
+          done
+          { cat passport-copy.pdf; head -c 11534336 /dev/zero; } > big-scan.pdf
+          adb push big-scan.pdf /sdcard/Download/big-scan.pdf
+          for name in passport-copy big-scan; do
+            adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Download/$name.pdf"
+          done
+          # The screen reader dump waits for a still screen, and Nori only stands still when the
+          # phone asks for no animations.
+          for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
+            adb shell settings put global "$scale" 0
+          done
+          # Far from UTC, so a time shown in the wrong zone fails a step.
+          # Otherwise the phone sets itself back to the network's zone.
+          adb shell settings put global auto_time_zone 0
+          adb shell settings put system time_12_24 12
+          adb shell cmd alarm set-timezone Asia/Dhaka
+          test "$(adb shell getprop persist.sys.timezone | tr -d '\r')" = Asia/Dhaka
+          adb install apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          adb shell am start -W -n com.daynori.app/.MainActivity
+          node scripts/android-signed-in-check.mjs screens
+      - name: Keep the phone and server logs
+        if: always()
+        run: mkdir -p screens; cp stack.log emulator.log screens/ || true; timeout 30 adb logcat -d -t 3000 > screens/logcat.txt || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-signed-in-screens
+          path: screens/
+          retention-days: 7

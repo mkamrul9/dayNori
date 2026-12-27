@@ -1,11 +1,37 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { colors, type ThemeMode } from '@daynori/design-tokens';
+import {
+  colors,
+  TONE_NAMES,
+  tones,
+  type DaynoriColors,
+  type ThemeMode,
+} from '@daynori/design-tokens';
+import { toast } from '../feedback/toast';
+import { useAuth } from './AuthContext';
+import {
+  readThemePreference,
+  rememberThemeMode,
+  writeThemePreference,
+  type ThemePreference,
+} from './themePreference';
 
-export type ShellModal = 'search' | 'create' | 'help' | 'account' | 'onboarding' | 'onboarding-replay' | 'sync-diagnostics' | 'recovery-export' | 'conflict-review' | 'workspace-portability' | 'assistant' | null;
-export type ThemePreference = 'system' | 'light' | 'dark';
+export type ShellModal =
+  | 'search'
+  | 'create'
+  | 'help'
+  | 'account'
+  | 'onboarding'
+  | 'onboarding-replay'
+  | 'sync-diagnostics'
+  | 'recovery-export'
+  | 'conflict-review'
+  | 'workspace-portability'
+  | 'assistant'
+  | 'assistant-preview'
+  | null;
 
 export interface ShellContextType {
   themeMode: ThemeMode;
@@ -28,6 +54,35 @@ export interface ShellContextType {
   setShortcutsEnabled: (enabled: boolean) => void;
 }
 
+/** Exposes the shared colour tokens to stylesheets, so rules never repeat a hex value. */
+function themeVariables(palette: DaynoriColors, mode: ThemeMode): React.CSSProperties {
+  return {
+    '--dn-background': palette.background,
+    '--dn-surface': palette.surface,
+    '--dn-surface-raised': palette.surfaceRaised,
+    '--dn-text': palette.text.primary,
+    '--dn-text-secondary': palette.text.secondary,
+    '--dn-text-muted': palette.text.muted,
+    '--dn-action': palette.action.primary,
+    '--dn-action-hover': palette.action.primaryHover,
+    '--dn-action-label': palette.action.label,
+    '--dn-action-subtle': palette.action.subtle,
+    '--dn-action-subtle-text': palette.action.subtleText,
+    '--dn-disabled': palette.action.disabled,
+    '--dn-disabled-text': palette.action.disabledText,
+    '--dn-danger': palette.status.danger,
+    '--dn-border': palette.border.subtle,
+    '--dn-border-strong': palette.border.strong,
+    ...Object.fromEntries(
+      TONE_NAMES.flatMap((name) => [
+        [`--tone-${name}-soft`, tones[name][mode].soft],
+        [`--tone-${name}-ink`, tones[name][mode].ink],
+        [`--tone-${name}-solid`, tones[name][mode].solid],
+      ])
+    ),
+  } as React.CSSProperties;
+}
+
 const ShellContext = createContext<ShellContextType | undefined>(undefined);
 
 export const useShell = () => {
@@ -38,38 +93,36 @@ export const useShell = () => {
   return context;
 };
 
-export const ShellProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+/** Dialogs that need an account, with the reason shown on the sign-in dialog. */
+const ACCOUNT_MODALS: Partial<Record<NonNullable<ShellModal>, string>> = {
+  search: 'Sign in to search your notes, tasks and files.',
+  create: 'Sign in to add things and keep them safe.',
+  assistant: 'Sign in so Nori can save what you say.',
+  'sync-diagnostics': 'Sign in to see how your devices are syncing.',
+  'recovery-export': 'Sign in to save a copy of your work.',
+  'conflict-review': 'Sign in to compare your changes.',
+  'workspace-portability': 'Sign in to export or import your things.',
+};
+
+export const ShellProvider: React.FC<{
+  children: React.ReactNode;
+  initialThemeMode?: ThemeMode;
+}> = ({ children, initialThemeMode = 'light' }) => {
   const router = useRouter();
   const pathname = usePathname();
+  const { isAuthenticated, isLoading: isCheckingSession, openAuthModal } = useAuth();
 
-  const [themePreference, setThemePreference] = useState<ThemePreference>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const stored = window.localStorage.getItem('daynori_theme');
-        if (stored === 'light' || stored === 'dark' || stored === 'system') {
-          return stored;
-        }
-      } catch {
-        /* ignore storage access error */
-      }
-    }
-    return 'system';
-  });
-  const [systemIsDark, setSystemIsDark] = useState<boolean>(() => {
-    if (typeof window !== 'undefined' && window.matchMedia) {
-      return window.matchMedia('(prefers-color-scheme: dark)').matches;
-    }
-    return false;
-  });
+  // The first render must match the server's, so it uses the mode from the cookie. The saved
+  // preference and the device setting are read straight after.
+  const [themePreference, setThemePreference] = useState<ThemePreference>('system');
+  const [systemIsDark, setSystemIsDark] = useState(initialThemeMode === 'dark');
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    try {
-      window.localStorage.setItem('daynori_theme', themePreference);
-    } catch {
-      /* ignore storage access error */
+    setThemePreference(readThemePreference());
+    if (window.matchMedia) {
+      setSystemIsDark(window.matchMedia('(prefers-color-scheme: dark)').matches);
     }
-  }, [themePreference]);
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return;
@@ -84,16 +137,15 @@ export const ShellProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const themeMode: ThemeMode =
     themePreference === 'system' ? (systemIsDark ? 'dark' : 'light') : themePreference;
 
-  const toggleTheme = () => {
-    setThemePreference((prev) => {
-      const currentEffective = prev === 'system' ? (systemIsDark ? 'dark' : 'light') : prev;
-      return currentEffective === 'light' ? 'dark' : 'light';
-    });
-  };
+  const setTheme = useCallback((preference: ThemePreference) => {
+    setThemePreference(preference);
+    writeThemePreference(preference);
+  }, []);
 
-  const setTheme = (mode: ThemePreference) => {
-    setThemePreference(mode);
-  };
+  const toggleTheme = useCallback(
+    () => setTheme(themeMode === 'light' ? 'dark' : 'light'),
+    [setTheme, themeMode]
+  );
 
   const [textScale, setTextScale] = useState<number>(100);
   const [direction, setDirection] = useState<'ltr' | 'rtl'>('ltr');
@@ -107,6 +159,7 @@ export const ShellProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', themeMode);
     document.documentElement.style.colorScheme = themeMode;
+    rememberThemeMode(themeMode);
     document.documentElement.dir = direction;
     if (typeof window !== 'undefined') {
       (window as unknown as { __daynoriShell?: unknown }).__daynoriShell = {
@@ -133,6 +186,19 @@ export const ShellProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setRouteAnnouncement(`Navigated to ${name} view`);
     setMobileDrawerOpen(false);
   }, [pathname]);
+
+  // Anything that reads or saves someone's own things asks them to sign in, and says why.
+  const openModal = (modal: ShellModal) => {
+    const reason = modal && ACCOUNT_MODALS[modal];
+    if (reason && !isAuthenticated) {
+      if (isCheckingSession) toast('Just a moment, checking your account…', { tone: 'info' });
+      else openAuthModal({ reason });
+      return;
+    }
+    setActiveModal(modal);
+  };
+  const openModalRef = useRef(openModal);
+  openModalRef.current = openModal;
 
   // Global Keyboard Shortcuts
   useEffect(() => {
@@ -176,11 +242,15 @@ export const ShellProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         case '/':
         case 's':
           e.preventDefault();
-          setActiveModal('search');
+          openModalRef.current('search');
           break;
         case 'c':
           e.preventDefault();
-          setActiveModal('create');
+          openModalRef.current('create');
+          break;
+        case 'n':
+          e.preventDefault();
+          openModalRef.current('assistant');
           break;
         case 't':
           e.preventDefault();
@@ -215,10 +285,6 @@ export const ShellProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [router, shortcutsEnabled]);
 
-  const openModal = (modal: ShellModal) => {
-    setActiveModal(modal);
-  };
-
   const closeModal = () => {
     setActiveModal(null);
   };
@@ -251,6 +317,7 @@ export const ShellProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       <div
         dir={direction}
         style={{
+          ...themeVariables(palette, themeMode),
           backgroundColor: palette.background,
           color: palette.text.primary,
           minHeight: '100vh',
