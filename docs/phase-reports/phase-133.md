@@ -112,6 +112,8 @@ server, not the hosted one. The published download matches the built file
   account now names its zone (`accountTimeZone` in `packages/domain/src/invariants.ts`). Phase 10
   integration and domain tests: 19 of 19. App sign-in tests: 53 of 53. Items already saved at a wrong time
   stay as they were stored.
+  The phone walk-through passed 27 of 27 steps on an emulator set to Asia/Dhaka (run 52140933212).
+  The published phone app does not have this fix yet.
 - **Security.** Next.js 15.5.31. `node scripts/audit-dependencies.mjs` still lists 44 high or critical
   reports. 43 are in phone build and test tools. One is `zod`, whose fix is a new major version. No
   exceptions were added, so the Security check on GitHub stays red until they are updated.
