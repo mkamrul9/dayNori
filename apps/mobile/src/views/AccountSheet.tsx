@@ -171,6 +171,8 @@ export function AccountSheet({
 
       setPassword('');
       if (mode === 'signin' || result.requiresVerification === false) {
+        // The account exists by now, so trying again must not sign up a second time.
+        setMode('signin');
         // Successful sign-in bumps sessionGeneration itself — capture post-sign-in
         // generation so we only ignore provision results from a *later* transition.
         const generationAfterSignIn =
@@ -285,6 +287,7 @@ export function AccountSheet({
           .map((m) => (
             <MobileButton
               key={m}
+              testID={`account-mode-${m}`}
               variant="subtle"
               themeMode={themeMode}
               disabled={busy}

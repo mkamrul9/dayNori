@@ -85,6 +85,44 @@ describe('Phase 116: Native Android Release Journeys and Interaction Verificatio
       expect(closed).toBe(true);
       renderer.unmount();
     });
+
+    it('opens a new account at once, and never signs up twice when its space is slow', async () => {
+      const adapter = {
+        signInWithPassword: vi.fn(),
+        signUp: vi.fn().mockResolvedValue({ success: true, requiresVerification: false }),
+        recoverPassword: vi.fn(),
+        provisionPersonalWorkspace: vi.fn().mockResolvedValueOnce(null).mockResolvedValue('ws-new'),
+      };
+      const onClose = vi.fn();
+      let renderer!: ReactTestRenderer;
+      act(() => {
+        renderer = TestRenderer.create(
+          React.createElement(AccountSheet, {
+            themeMode: 'light',
+            adapter: adapter as unknown as React.ComponentProps<typeof AccountSheet>['adapter'],
+            onClose,
+          })
+        );
+      });
+      const field = (testID: string) => renderer.root.findByProps({ testID }).props;
+      const submit = async () => {
+        act(() => field('account-submit').onPress());
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      };
+
+      act(() => field('account-mode-signup').onPress());
+      act(() => field('account-email').onChangeText('new@example.com'));
+      act(() => field('account-password').onChangeText('SecurePass123!'));
+      await submit();
+      expect(onClose).not.toHaveBeenCalled();
+      expect(field('account-submit').accessibilityLabel).toBe('Retry workspace setup');
+
+      await submit();
+      expect(onClose).toHaveBeenCalledOnce();
+      expect(adapter.signUp).toHaveBeenCalledOnce();
+      expect(adapter.signInWithPassword).not.toHaveBeenCalled();
+      renderer.unmount();
+    });
   });
 
   describe('Journey 2: Local Storage Recovery and Create/Save/Reopen', () => {

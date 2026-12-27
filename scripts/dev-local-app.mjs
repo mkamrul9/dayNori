@@ -7,6 +7,8 @@
  *
  * `--sample` (what `pnpm local:start` uses) fills the first account with a made-up day.
  *
+ * `--open-signup` signs new accounts in at once, like a server that sends no confirmation email.
+ *
  * Accounts are written to the ignored artifacts/local/dev-app/accounts.json.
  */
 import http from 'node:http';
@@ -124,6 +126,12 @@ const auth = http.createServer(async (req, res) => {
   }
   if (url.pathname.endsWith('/signup') && input.email && input.password) {
     let account = accounts.find((a) => a.email === input.email);
+    if (process.argv.includes('--open-signup')) {
+      if (account) return reply(422, { msg: 'User already registered' });
+      account = { id: crypto.randomUUID(), ...input };
+      accounts.push(account);
+      return reply(200, await issueSession(account));
+    }
     if (!account) {
       account = { id: crypto.randomUUID(), ...input, unconfirmed: true };
       accounts.push(account);

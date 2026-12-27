@@ -43,9 +43,11 @@ function screen() {
 }
 
 const fits = (node, target) =>
-  target instanceof RegExp
-    ? target.test(node.text) || target.test(node.label)
-    : node.id === target || node.text === target || node.label === target;
+  Array.isArray(target)
+    ? target.some((one) => fits(node, one))
+    : target instanceof RegExp
+      ? target.test(node.text) || target.test(node.label)
+      : node.id === target || node.text === target || node.label === target;
 
 async function find(target, seconds = 25) {
   const end = Date.now() + seconds * 1000;
@@ -113,6 +115,22 @@ async function home() {
 }
 
 await step('Welcome', () => find('welcome-sign-in', 90));
+await step('New account is signed in at once', async () => {
+  await tap('welcome-sign-in');
+  await tap('account-mode-signup');
+  await type('account-email', `new-${Date.now()}@example.test`);
+  await type('account-password', 'made-up-for-this-run');
+  await back();
+  await tap('account-submit');
+  // A new person gets Nori's guide first.
+  await find(['onboarding-next', 'nav-tab-today'], 60);
+  await wait(4000);
+});
+await step('Welcome again on a cleared phone', async () => {
+  shell('pm clear com.daynori.app');
+  shell('am start -W -n com.daynori.app/.MainActivity');
+  await find('welcome-sign-in', 90);
+});
 await step('Sign in', async () => {
   await tap('welcome-sign-in');
   await type('account-email', accounts[0].email);
