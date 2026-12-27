@@ -41,7 +41,8 @@ const result = spawnSync(pnpmCmd, ['audit', '--audit-level=high', '--json'], {
   cwd: root,
   encoding: 'utf8',
   shell: process.platform === 'win32',
-  maxBuffer: 50 * 1024 * 1024,
+  // The report repeats every path to a package, so it can pass 50 MB.
+  maxBuffer: 1024 * 1024 * 1024,
 });
 
 const processProblem = checkProcessResult(result);

@@ -594,6 +594,7 @@ export class DaynoriWorker {
 
       if (leaseRes.rowCount === 0) {
         await client.query('COMMIT');
+        client.release();
         return null;
       }
 

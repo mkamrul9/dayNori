@@ -19,23 +19,26 @@ describe('Phase 118: Daynori Web-Core Release Packaging & Capacity Planning Unit
   );
 
   // The archives are too large for Git, so only the computer that built them can check them.
-  it.skipIf(process.env.CI)('verifies Candidate 2.0.0-rc4 Web and API immutable release archives exist and match exact SHA-256 digests', () => {
-    const webTarballPath = path.join(artifactsReleaseDir, 'daynori-web-v2.0.0-rc4.tar.gz');
-    const apiTarballPath = path.join(artifactsReleaseDir, 'daynori-api-v2.0.0-rc4.tar.gz');
+  it.skipIf(process.env.CI)(
+    'verifies Candidate 2.0.0-rc4 Web and API immutable release archives exist and match exact SHA-256 digests',
+    () => {
+      const webTarballPath = path.join(artifactsReleaseDir, 'daynori-web-v2.0.0-rc4.tar.gz');
+      const apiTarballPath = path.join(artifactsReleaseDir, 'daynori-api-v2.0.0-rc4.tar.gz');
 
-    expect(fs.existsSync(webTarballPath)).toBe(true);
-    expect(fs.existsSync(apiTarballPath)).toBe(true);
+      expect(fs.existsSync(webTarballPath)).toBe(true);
+      expect(fs.existsSync(apiTarballPath)).toBe(true);
 
-    const webBytes = fs.readFileSync(webTarballPath);
-    const webSha256 = crypto.createHash('sha256').update(webBytes).digest('hex');
-    expect(webSha256).toBe('9c67b4009a802c9a60ac96731b43dae55d0c126503ea624d99975e6d691eb280');
-    expect(webBytes.length).toBe(1825996);
+      const webBytes = fs.readFileSync(webTarballPath);
+      const webSha256 = crypto.createHash('sha256').update(webBytes).digest('hex');
+      expect(webSha256).toBe('9c67b4009a802c9a60ac96731b43dae55d0c126503ea624d99975e6d691eb280');
+      expect(webBytes.length).toBe(1825996);
 
-    const apiBytes = fs.readFileSync(apiTarballPath);
-    const apiSha256 = crypto.createHash('sha256').update(apiBytes).digest('hex');
-    expect(apiSha256).toBe('42b5f7222422796847f3987ae95ce58fb65aaa13be2bd9e484555a0c0dc43d37');
-    expect(apiBytes.length).toBe(559223);
-  });
+      const apiBytes = fs.readFileSync(apiTarballPath);
+      const apiSha256 = crypto.createHash('sha256').update(apiBytes).digest('hex');
+      expect(apiSha256).toBe('42b5f7222422796847f3987ae95ce58fb65aaa13be2bd9e484555a0c0dc43d37');
+      expect(apiBytes.length).toBe(559223);
+    }
+  );
 
   it('verifies release candidate manifest records build SHA, git revision, and toolchain Node v24.21.0', () => {
     expect(fs.existsSync(manifestPath)).toBe(true);

@@ -106,6 +106,24 @@ including adding a PDF and refusing an 11 MB one with the reason. It used the em
 server, not the hosted one. The published download matches the built file
 (SHA-256 `1d6b36a791e353ae56bb46c93fa4df945175d79f19a8c381a775701e2f3f87b2`).
 
+## Time zones, open source and first steps (2026-12-27, ADR 0135)
+
+- **Time zones.** Every account stayed on UTC because no app said where it was. The first device to open an
+  account now names its zone (`accountTimeZone` in `packages/domain/src/invariants.ts`). Phase 10
+  integration and domain tests: 19 of 19. App sign-in tests: 53 of 53. Items already saved at a wrong time
+  stay as they were stored.
+- **Security.** Next.js 15.5.31. `node scripts/audit-dependencies.mjs` still lists 44 high or critical
+  reports. 43 are in phone build and test tools. One is `zod`, whose fix is a new major version. No
+  exceptions were added, so the Security check on GitHub stays red until they are updated.
+- **Worker.** `pollAndProcessNextJob` never released its connection when no job was due. An empty database
+  showed it. `apps/worker/src/emptyQueue.test.ts` covers it.
+- **First steps.** `pnpm install`, `pnpm local:setup` and `pnpm local:start` work from a fresh clone, on
+  Windows with an installed PostgreSQL and on GitHub's Linux with Docker.
+- **GitHub checks.** They stopped at `format:check` on every run before. They now run the unit, integration,
+  security and contract tests on an empty PostgreSQL 17. Two tests of files that exist on one computer only
+  are skipped there. Three phase 130 documents are listed in the roadmap but were never added, so
+  `validate:planning` reports without blocking.
+
 ## Not verified
 
 - Migrations `00077` to `00081` on the hosted database. Applying them needs the owner's approval.
