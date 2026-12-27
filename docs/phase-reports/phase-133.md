@@ -145,9 +145,15 @@ Not checked yet: a real email from the hosted server. It needs the owner's email
 Until then the owner chose to turn off "Confirm email" in the hosted Supabase project (2026-12-28), so
 people outside the team can join. The cost: addresses are not checked, fake accounts are easier, and
 people outside the team cannot reset a password. Sign-up now signs a person in when the service asks for
-no confirmation. The published Android app does not have this yet and still mentions an email.
+no confirmation.
 Checked on the live site with one made-up account: signed in at once, and a task was still there after a
 reload. `vitest run apps/web`: 85 of 85. `vitest run apps/mobile/src`: 185 of 185, plus one new sign-up test.
+
+**Phone app `preview-2026-12-28-2`,** built from `c133d07` (run 52158795034), signs new people in at once.
+The walk-through (run 52158800004) passed 30 of 30 steps with no logged errors, and now makes a new account
+first. It used an emulator with its own test server, not the hosted one. `vitest run apps/mobile/src`: 187 of
+187. The published download matches the built file
+(SHA-256 `868fc5365b172ab103defbd18a6cd3776efc1cff3eb4855cb0cb38676fb24d81`).
 
 ## Not verified
 
