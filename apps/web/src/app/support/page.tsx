@@ -57,8 +57,7 @@ export default function SupportPage() {
 
   const [reportType, setReportType] = useState<FeedbackReportType>('bug');
   const [draft, setDraft] = useState<FeedbackDraft>(() => createFeedbackDraft('bug'));
-  const [submissionState, setSubmissionState] =
-    useState<FeedbackClientSubmissionState>('draft');
+  const [submissionState, setSubmissionState] = useState<FeedbackClientSubmissionState>('draft');
   const [receipt, setReceipt] = useState<FeedbackReportReceipt | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [showDiagnosticsPreview, setShowDiagnosticsPreview] = useState(false);
@@ -125,10 +124,7 @@ export default function SupportPage() {
     }));
   };
 
-  const handleFieldChange = (
-    field: keyof FeedbackDraft,
-    value: unknown
-  ) => {
+  const handleFieldChange = (field: keyof FeedbackDraft, value: unknown) => {
     let resolvedValue = value;
     if (
       value !== null &&
@@ -137,7 +133,8 @@ export default function SupportPage() {
       (value as { target?: unknown }).target !== null &&
       typeof (value as { target?: unknown }).target === 'object'
     ) {
-      const target = (value as { target: { type?: string; value?: unknown; checked?: boolean } }).target;
+      const target = (value as { target: { type?: string; value?: unknown; checked?: boolean } })
+        .target;
       resolvedValue = target.type === 'checkbox' ? target.checked : target.value;
     }
     const next = {
@@ -199,8 +196,12 @@ export default function SupportPage() {
         category: draft.category || 'general',
         summary: trimmedSummary,
         description: trimmedDesc,
-        stepsToReproduce: draft.stepsToReproduce ? String(draft.stepsToReproduce).trim() : undefined,
-        expectedBehavior: draft.expectedBehavior ? String(draft.expectedBehavior).trim() : undefined,
+        stepsToReproduce: draft.stepsToReproduce
+          ? String(draft.stepsToReproduce).trim()
+          : undefined,
+        expectedBehavior: draft.expectedBehavior
+          ? String(draft.expectedBehavior).trim()
+          : undefined,
         actualBehavior: draft.actualBehavior ? String(draft.actualBehavior).trim() : undefined,
         frequency: draft.frequency || undefined,
         severity: draft.severity || undefined,
@@ -264,15 +265,23 @@ export default function SupportPage() {
         Support &amp; Feedback
       </h1>
       <p className="daynori-break" style={{ color: palette.text.secondary, fontSize: 14 }}>
-        Submit durable bug reports, suggestions, or contact requests. Reports are saved
-        privately to your workspace with idempotent server receipts.
+        Submit durable bug reports, suggestions, or contact requests. Reports are saved privately to
+        your workspace with idempotent server receipts.
       </p>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.base }}>
         {/* Active Feedback Intake Section */}
         <Card themeMode={themeMode}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.md }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.sm }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: spacing.sm,
+              }}
+            >
               <h2 style={{ margin: 0, color: palette.text.primary, fontSize: 18 }}>
                 Submit a Report
               </h2>
@@ -295,7 +304,8 @@ export default function SupportPage() {
                 }}
               >
                 <p style={{ color: palette.text.primary, margin: 0, marginBottom: spacing.sm }}>
-                  Sign in to submit reports linked to your workspace, or browse self-serve help below.
+                  Sign in to submit reports linked to your workspace, or browse self-serve help
+                  below.
                 </p>
                 <Button
                   themeMode={themeMode}
@@ -339,11 +349,18 @@ export default function SupportPage() {
                   }}
                 >
                   <span style={{ color: palette.text.secondary }}>Receipt ID:</span>
-                  <code data-testid="receipt-id" style={{ color: palette.text.primary }}>{receipt.id}</code>
+                  <code data-testid="receipt-id" style={{ color: palette.text.primary }}>
+                    {receipt.id}
+                  </code>
                   <span style={{ color: palette.text.secondary }}>Client ID:</span>
-                  <code data-testid="receipt-client-id" style={{ color: palette.text.primary }}>{receipt.clientReportId}</code>
+                  <code data-testid="receipt-client-id" style={{ color: palette.text.primary }}>
+                    {receipt.clientReportId}
+                  </code>
                   <span style={{ color: palette.text.secondary }}>Status:</span>
-                  <span data-testid="receipt-status" style={{ color: palette.status.success, fontWeight: 600 }}>
+                  <span
+                    data-testid="receipt-status"
+                    style={{ color: palette.status.success, fontWeight: 600 }}
+                  >
                     {receipt.status}
                   </span>
                   <span style={{ color: palette.text.secondary }}>Delivery:</span>
@@ -361,13 +378,27 @@ export default function SupportPage() {
                       borderRadius: radii.sm,
                     }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.xs }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: spacing.xs,
+                        marginBottom: spacing.xs,
+                      }}
+                    >
                       <Icon name="help" />
                       <strong style={{ color: palette.text.primary, fontSize: 14 }}>
                         Developer Response (Verified Support Route)
                       </strong>
                     </div>
-                    <p style={{ margin: `0 0 ${spacing.xs}px`, color: palette.text.primary, fontSize: 14, whiteSpace: 'pre-wrap' }}>
+                    <p
+                      style={{
+                        margin: `0 0 ${spacing.xs}px`,
+                        color: palette.text.primary,
+                        fontSize: 14,
+                        whiteSpace: 'pre-wrap',
+                      }}
+                    >
                       {receipt.responseText}
                     </p>
                     {receipt.respondedAt && (
@@ -378,7 +409,14 @@ export default function SupportPage() {
                   </div>
                 )}
 
-                <div style={{ marginTop: spacing.md, display: 'flex', gap: spacing.sm, alignItems: 'center' }}>
+                <div
+                  style={{
+                    marginTop: spacing.md,
+                    display: 'flex',
+                    gap: spacing.sm,
+                    alignItems: 'center',
+                  }}
+                >
                   <Button
                     themeMode={themeMode}
                     variant="secondary"
@@ -386,7 +424,10 @@ export default function SupportPage() {
                     onClick={async () => {
                       if (!workspaceId || !receipt) return;
                       try {
-                        const refreshed = await apiClient.getFeedbackReport(workspaceId, receipt.id);
+                        const refreshed = await apiClient.getFeedbackReport(
+                          workspaceId,
+                          receipt.id
+                        );
                         setReceipt(refreshed.data);
                       } catch {
                         // ignore
@@ -407,7 +448,10 @@ export default function SupportPage() {
               </div>
             ) : (
               /* Report Intake Form */
-              <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: spacing.md }}>
+              <form
+                onSubmit={handleSubmit}
+                style={{ display: 'flex', flexDirection: 'column', gap: spacing.md }}
+              >
                 {errorMessage && (
                   <Feedback
                     severity="danger"
@@ -433,11 +477,7 @@ export default function SupportPage() {
                     <span style={{ fontSize: 13, color: palette.status.danger }}>
                       Submission failed. Your draft is preserved with stable ID.
                     </span>
-                    <Button
-                      themeMode={themeMode}
-                      variant="primary"
-                      onClick={() => handleSubmit()}
-                    >
+                    <Button themeMode={themeMode} variant="primary" onClick={() => handleSubmit()}>
                       Retry submission
                     </Button>
                   </div>
@@ -505,7 +545,15 @@ export default function SupportPage() {
 
                 {/* Bug Specific Fields */}
                 {reportType === 'bug' && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.md, borderLeft: `3px solid ${palette.border}`, paddingLeft: spacing.md }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: spacing.md,
+                      borderLeft: `3px solid ${palette.border}`,
+                      paddingLeft: spacing.md,
+                    }}
+                  >
                     <TextArea
                       themeMode={themeMode}
                       id="feedback-steps"
@@ -517,7 +565,9 @@ export default function SupportPage() {
                       rows={3}
                     />
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: spacing.md }}>
+                    <div
+                      style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: spacing.md }}
+                    >
                       <TextField
                         themeMode={themeMode}
                         id="feedback-expected"
@@ -538,15 +588,22 @@ export default function SupportPage() {
                       />
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: spacing.md }}>
+                    <div
+                      style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: spacing.md }}
+                    >
                       <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.xs }}>
-                        <label htmlFor="feedback-frequency" style={{ fontSize: 14, fontWeight: 600, color: palette.text.primary }}>
+                        <label
+                          htmlFor="feedback-frequency"
+                          style={{ fontSize: 14, fontWeight: 600, color: palette.text.primary }}
+                        >
                           Frequency
                         </label>
                         <select
                           id="feedback-frequency"
                           value={draft.frequency || 'sometimes'}
-                          onChange={(e) => handleFieldChange('frequency', e.target.value as FeedbackFrequency)}
+                          onChange={(e) =>
+                            handleFieldChange('frequency', e.target.value as FeedbackFrequency)
+                          }
                           style={{
                             padding: `${spacing.sm}px ${spacing.md}px`,
                             borderRadius: radii.sm,
@@ -564,13 +621,18 @@ export default function SupportPage() {
                       </div>
 
                       <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.xs }}>
-                        <label htmlFor="feedback-severity" style={{ fontSize: 14, fontWeight: 600, color: palette.text.primary }}>
+                        <label
+                          htmlFor="feedback-severity"
+                          style={{ fontSize: 14, fontWeight: 600, color: palette.text.primary }}
+                        >
                           Severity
                         </label>
                         <select
                           id="feedback-severity"
                           value={draft.severity || 'medium'}
-                          onChange={(e) => handleFieldChange('severity', e.target.value as FeedbackSeverity)}
+                          onChange={(e) =>
+                            handleFieldChange('severity', e.target.value as FeedbackSeverity)
+                          }
                           style={{
                             padding: `${spacing.sm}px ${spacing.md}px`,
                             borderRadius: radii.sm,
@@ -603,7 +665,8 @@ export default function SupportPage() {
                       placeholder="you@example.com"
                     />
                     <span style={{ fontSize: 12, color: palette.text.secondary }}>
-                      Optional. Only provide if you request a response. The login email is not assumed to be a monitored mailbox.
+                      Optional. Only provide if you request a response. The login email is not
+                      assumed to be a monitored mailbox.
                     </span>
                   </div>
                 )}
@@ -620,7 +683,13 @@ export default function SupportPage() {
                     gap: spacing.sm,
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                    }}
+                  >
                     <Checkbox
                       themeMode={themeMode}
                       id="feedback-diagnostics-optin"
@@ -662,7 +731,13 @@ export default function SupportPage() {
                       <pre style={{ margin: 0 }}>
                         {JSON.stringify(sanitizeDiagnostics(clientDiagnostics), null, 2)}
                       </pre>
-                      <span style={{ display: 'block', marginTop: spacing.xs, color: palette.status.info }}>
+                      <span
+                        style={{
+                          display: 'block',
+                          marginTop: spacing.xs,
+                          color: palette.status.info,
+                        }}
+                      >
                         Tokens, credentials, journal text, passwords, and private data are excluded.
                       </span>
                     </div>
@@ -688,7 +763,14 @@ export default function SupportPage() {
                 </div>
 
                 {/* Actions */}
-                <div style={{ display: 'flex', gap: spacing.md, alignItems: 'center', marginTop: spacing.sm }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    gap: spacing.md,
+                    alignItems: 'center',
+                    marginTop: spacing.sm,
+                  }}
+                >
                   <Button
                     themeMode={themeMode}
                     variant="primary"
@@ -760,7 +842,9 @@ export default function SupportPage() {
 
         {/* Contact Status */}
         <Card themeMode={themeMode}>
-          <h2 style={{ marginTop: 0, color: palette.text.primary, fontSize: 18 }}>Contact Status</h2>
+          <h2 style={{ marginTop: 0, color: palette.text.primary, fontSize: 18 }}>
+            Contact Status
+          </h2>
           <p className="daynori-break" style={{ color: palette.text.secondary, margin: 0 }}>
             Reports submitted above are durably recorded with server receipts. There is no live
             chat, and a reply may take some time.

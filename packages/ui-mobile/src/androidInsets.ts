@@ -13,12 +13,7 @@
  *    under-reports StatusBar.currentHeight. View padding is already in dp, so this is never
  *    multiplied by the pixel ratio.
  */
-import {
-  Keyboard,
-  Platform,
-  StatusBar,
-  type EmitterSubscription,
-} from 'react-native';
+import { Keyboard, Platform, StatusBar, type EmitterSubscription } from 'react-native';
 
 const FALLBACK_STATUS_BAR_DP = 48;
 
@@ -30,8 +25,7 @@ export interface AndroidInsetsSnapshot {
 }
 
 export function readAndroidInsets(keyboardHeight = 0): AndroidInsetsSnapshot {
-  const statusBarHeight =
-    Platform.OS === 'android' ? Math.max(0, StatusBar.currentHeight ?? 0) : 0;
+  const statusBarHeight = Platform.OS === 'android' ? Math.max(0, StatusBar.currentHeight ?? 0) : 0;
   const bottomChromePad =
     Platform.OS === 'android' ? Math.max(8, keyboardHeight > 0 ? 8 : 12) + keyboardHeight : 0;
   return { statusBarHeight, keyboardHeight, bottomChromePad };

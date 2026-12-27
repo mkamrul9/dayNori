@@ -142,8 +142,9 @@ export class ReminderScheduleCoordinator {
           // Undefined lets the person's own lock-screen choice in Settings decide.
           privacyLevel: (inst.targetType as string) === 'journal' ? 'confidential' : undefined,
           quietHoursConfig: this.quietHoursConfig,
-          quietHoursBehavior: (inst as unknown as { quietHoursBehavior?: QuietHoursBehavior })
-            .quietHoursBehavior ?? 'allow',
+          quietHoursBehavior:
+            (inst as unknown as { quietHoursBehavior?: QuietHoursBehavior }).quietHoursBehavior ??
+            'allow',
         });
 
         if (scheduleResult.scheduled && scheduleResult.nativeNotificationId) {

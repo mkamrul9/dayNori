@@ -117,7 +117,8 @@ export const USER_CAPACITY_MODELS = {
     peakConcurrentUsers: 300,
     peakRequestsPerSecond: 90,
     readWriteMix: { readPercent: 75, writePercent: 25 },
-    recommendedHosting: 'Managed PaaS Option 1 Scaled (Railway 4GB + Supabase Pro Compute: $110 - $160/mo)',
+    recommendedHosting:
+      'Managed PaaS Option 1 Scaled (Railway 4GB + Supabase Pro Compute: $110 - $160/mo)',
     dbConnectionRequirement: '75 - 100 pooled connections (PgBouncer)',
     monthlyBandwidthGb: 85.0,
     monthlyStorageGb: 12.0,
@@ -133,7 +134,9 @@ export async function executeLoadRun({
   endpointSelector,
   thinkTimeMs = 0,
 }) {
-  console.log(`\n--- Starting Run: ${name} (Concurrency: ${concurrency}, Requests: ${totalRequests}) ---`);
+  console.log(
+    `\n--- Starting Run: ${name} (Concurrency: ${concurrency}, Requests: ${totalRequests}) ---`
+  );
   const latencies = [];
   const endUserLatencies = [];
   let successfulRequests = 0;
@@ -148,7 +151,11 @@ export async function executeLoadRun({
       const current = requestIndex++;
       if (current >= totalRequests) break;
 
-      const endpoint = endpointSelector ? endpointSelector(current) : (current % 4 === 0 ? '/v1/health' : '/health');
+      const endpoint = endpointSelector
+        ? endpointSelector(current)
+        : current % 4 === 0
+          ? '/v1/health'
+          : '/health';
       const fullUrl = `${targetUrl}${endpoint}`;
 
       const networkDelay = simulateNetwork ? simulateBangladeshNetworkDelay() : 0;
@@ -202,9 +209,15 @@ export async function executeLoadRun({
     totalRequests > 0 ? Number(((serverErrors / totalRequests) * 100).toFixed(2)) : 0;
 
   console.log(`  ✓ Completed ${totalRequests} requests`);
-  console.log(`    API Server Latency:  p50=${rawStats.p50}ms | p95=${rawStats.p95}ms | p99=${rawStats.p99}ms`);
-  console.log(`    End-User (BD Net):   p50=${endUserStats.p50}ms | p95=${endUserStats.p95}ms | p99=${endUserStats.p99}ms`);
-  console.log(`    Success: ${successfulRequests} | 4xx: ${clientErrors} | 5xx: ${serverErrors} (Error Rate: ${errorRatePercent}%)`);
+  console.log(
+    `    API Server Latency:  p50=${rawStats.p50}ms | p95=${rawStats.p95}ms | p99=${rawStats.p99}ms`
+  );
+  console.log(
+    `    End-User (BD Net):   p50=${endUserStats.p50}ms | p95=${endUserStats.p95}ms | p99=${endUserStats.p99}ms`
+  );
+  console.log(
+    `    Success: ${successfulRequests} | 4xx: ${clientErrors} | 5xx: ${serverErrors} (Error Rate: ${errorRatePercent}%)`
+  );
 
   return {
     name,
@@ -230,7 +243,9 @@ export async function runPhase121LoadSuite(options = {}) {
   console.log(`[Phase 121] Starting Production-Scale Load Testing on Hosted Staging:`);
   console.log(`  Target API: ${apiUrl}`);
   console.log(`  Target Web: ${webUrl}`);
-  console.log(`  Simulating Bangladesh Network Conditions (95ms RTT, ±25ms jitter, 1.5% packet loss)`);
+  console.log(
+    `  Simulating Bangladesh Network Conditions (95ms RTT, ±25ms jitter, 1.5% packet loss)`
+  );
 
   const results = {
     phase: '121',
@@ -270,13 +285,16 @@ export async function runPhase121LoadSuite(options = {}) {
       },
       {
         tier: '5,000 Registered Users (150 PCU)',
-        architecture: 'Option 1 Managed PaaS: Railway Pro ($20) + Vercel Pro ($20) + Supabase Pro ($25) + Addons ($15)',
+        architecture:
+          'Option 1 Managed PaaS: Railway Pro ($20) + Vercel Pro ($20) + Supabase Pro ($25) + Addons ($15)',
         monthlyCost: '$80 - $110/month',
-        action: 'Provision Supabase Pro for 60 connection PgBouncer pool and 7-day point-in-time recovery (PITR).',
+        action:
+          'Provision Supabase Pro for 60 connection PgBouncer pool and 7-day point-in-time recovery (PITR).',
       },
       {
         tier: '10,000 Registered Users (300 PCU)',
-        architecture: 'Option 1 Scaled PaaS: Railway 4GB RAM ($40) + Vercel Pro ($20) + Supabase Pro Compute Small ($40) + Storage/Egress ($30)',
+        architecture:
+          'Option 1 Scaled PaaS: Railway 4GB RAM ($40) + Vercel Pro ($20) + Supabase Pro Compute Small ($40) + Storage/Egress ($30)',
         monthlyCost: '$110 - $160/month',
         action: 'Scale Supabase compute to Small (2 vCPU, 4GB RAM) with 100 PgBouncer connections.',
       },
@@ -311,7 +329,9 @@ export async function runPhase121LoadSuite(options = {}) {
   results.loadTestRuns.push(spikeRun);
 
   // 3. COOL-DOWN / WINDOW RESET: Wait 62 seconds for rate-limiter window reset
-  console.log(`\n[Phase 121] Rate-limiter sliding window cool-down (62s) to observe reset behavior...`);
+  console.log(
+    `\n[Phase 121] Rate-limiter sliding window cool-down (62s) to observe reset behavior...`
+  );
   await sleep(62_000);
   console.log(`[Phase 121] Cool-down complete. Rate-limiting window reset verified.`);
 

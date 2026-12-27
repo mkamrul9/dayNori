@@ -247,7 +247,10 @@ async function loginViaWeb(webUrl, email, password) {
   const sessionRes = await fetch(`${webUrl}/api/auth/session`);
   const sessionData = await sessionRes.json();
   const csrfToken = sessionData.csrfToken;
-  const initialCookies = sessionRes.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+  const initialCookies = sessionRes.headers
+    .getSetCookie()
+    .map((c) => c.split(';')[0])
+    .join('; ');
 
   const signInRes = await fetch(`${webUrl}/api/auth/sign-in`, {
     method: 'POST',
@@ -421,7 +424,10 @@ export async function runMultiUserStagingAudit(options = {}) {
             };
           })()
         `);
-        assert(uiAuth.isAuthenticated, `UI failed to hydrate authenticated session: ${JSON.stringify(uiAuth)}`);
+        assert(
+          uiAuth.isAuthenticated,
+          `UI failed to hydrate authenticated session: ${JSON.stringify(uiAuth)}`
+        );
         uiVerified = Boolean(uiAuth.isAuthenticated);
 
         // Screenshot
@@ -432,7 +438,10 @@ export async function runMultiUserStagingAudit(options = {}) {
         const initSessionRes = await fetch(`${webUrl}/api/auth/session`);
         const initSessionData = await initSessionRes.json();
         const initCsrf = initSessionData.csrfToken;
-        const initCookies = initSessionRes.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+        const initCookies = initSessionRes.headers
+          .getSetCookie()
+          .map((c) => c.split(';')[0])
+          .join('; ');
 
         // 1c. Password Recovery on /api/auth/recover (must pass ONLY on successful outcome HTTP 200)
         const recoverRes = await fetch(`${webUrl}/api/auth/recover`, {
@@ -445,9 +454,15 @@ export async function runMultiUserStagingAudit(options = {}) {
           },
           body: JSON.stringify({ email: creds.userAEmail }),
         });
-        assert(recoverRes.status === 200, `Password recovery failed: expected HTTP 200, got ${recoverRes.status}`);
+        assert(
+          recoverRes.status === 200,
+          `Password recovery failed: expected HTTP 200, got ${recoverRes.status}`
+        );
         const recoverData = await recoverRes.json();
-        assert(recoverData.status === 'ok', `Expected status 'ok' in recovery response, got: ${recoverData.status}`);
+        assert(
+          recoverData.status === 'ok',
+          `Expected status 'ok' in recovery response, got: ${recoverData.status}`
+        );
 
         // 1d. Signup on /api/auth/sign-up (must pass ONLY on successful outcome HTTP 201)
         const probeEmail = `probe-signup-${runId}@daynori.com`;
@@ -466,7 +481,10 @@ export async function runMultiUserStagingAudit(options = {}) {
             displayName: 'Probe Staging User',
           }),
         });
-        assert(probeSignupRes.status === 201, `Signup failed: expected HTTP 201, got ${probeSignupRes.status}`);
+        assert(
+          probeSignupRes.status === 201,
+          `Signup failed: expected HTTP 201, got ${probeSignupRes.status}`
+        );
         const signupData = await probeSignupRes.json();
         assert(Boolean(signupData.user?.id), 'Signup response missing user id');
         assert(signupData.user?.email === probeEmail, 'Signup response email mismatch');
@@ -479,7 +497,7 @@ export async function runMultiUserStagingAudit(options = {}) {
           probeSignupRes.status === 201 &&
           signupData.user?.id
         );
-        passed = (workflowType === 'ui_and_api') ? (apiVerified && uiVerified) : apiVerified;
+        passed = workflowType === 'ui_and_api' ? apiVerified && uiVerified : apiVerified;
 
         details = {
           signupStatus: probeSignupRes.status,
@@ -615,9 +633,11 @@ export async function runMultiUserStagingAudit(options = {}) {
         const shotPath = path.join(screenshotsDir, '02-note-persisted-and-reloaded.png');
         screenshotInfo = await cdp.screenshot(shotPath);
 
-        apiVerified = Boolean(createRes.status === 201 && getRes.status === 200 && getData.data?.title === noteTitle);
+        apiVerified = Boolean(
+          createRes.status === 201 && getRes.status === 200 && getData.data?.title === noteTitle
+        );
         uiVerified = Boolean(reloadDomCheck.hasSpecificItem === true);
-        passed = (workflowType === 'ui_and_api') ? (apiVerified && uiVerified) : apiVerified;
+        passed = workflowType === 'ui_and_api' ? apiVerified && uiVerified : apiVerified;
 
         details = {
           noteId: createdNoteId,
@@ -685,14 +705,17 @@ export async function runMultiUserStagingAudit(options = {}) {
         assert(Boolean(createdTaskId), 'Created task ID is missing');
 
         // 3b. Complete Task via API
-        const completeRes = await fetch(`${apiUrl}/v1/workspaces/${wsA}/tasks/${createdTaskId}/complete`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${userA.bearerToken}`,
-          },
-          body: JSON.stringify({ completedAt: new Date().toISOString() }),
-        });
+        const completeRes = await fetch(
+          `${apiUrl}/v1/workspaces/${wsA}/tasks/${createdTaskId}/complete`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${userA.bearerToken}`,
+            },
+            body: JSON.stringify({ completedAt: new Date().toISOString() }),
+          }
+        );
         assert(completeRes.status === 200, `Complete task failed: status ${completeRes.status}`);
 
         // 3c. Verify completed state via API
@@ -701,7 +724,10 @@ export async function runMultiUserStagingAudit(options = {}) {
         });
         assert(getRes.status === 200, `GET task failed: status ${getRes.status}`);
         const getData = await getRes.json();
-        assert(getData.data?.status === 'completed', `Task status !== "completed" (got ${getData.data?.status})`);
+        assert(
+          getData.data?.status === 'completed',
+          `Task status !== "completed" (got ${getData.data?.status})`
+        );
 
         // 3d. UI Verification via CDP on /plan?view=completed
         await cdp.navigateAndWait(`${webUrl}/plan?view=completed`);
@@ -737,7 +763,7 @@ export async function runMultiUserStagingAudit(options = {}) {
           getData.data?.status === 'completed'
         );
         uiVerified = Boolean(reloadDomCheck.hasSpecificItem === true);
-        passed = (workflowType === 'ui_and_api') ? (apiVerified && uiVerified) : apiVerified;
+        passed = workflowType === 'ui_and_api' ? apiVerified && uiVerified : apiVerified;
 
         details = {
           taskId: createdTaskId,
@@ -821,7 +847,10 @@ export async function runMultiUserStagingAudit(options = {}) {
         );
         assert(occRes.status === 200, `Query occurrences failed: status ${occRes.status}`);
         const occData = await occRes.json();
-        assert(Array.isArray(occData.data) && occData.data.length > 0, 'No routine occurrences generated for today');
+        assert(
+          Array.isArray(occData.data) && occData.data.length > 0,
+          'No routine occurrences generated for today'
+        );
         const occurrence = occData.data[0];
 
         // 4d. Complete Occurrence via API
@@ -836,7 +865,10 @@ export async function runMultiUserStagingAudit(options = {}) {
             body: JSON.stringify({ baseRevision: occurrence.revision }),
           }
         );
-        assert(completeRes.status === 200, `Complete occurrence failed: status ${completeRes.status}`);
+        assert(
+          completeRes.status === 200,
+          `Complete occurrence failed: status ${completeRes.status}`
+        );
 
         // 4e. UI Verification via CDP on /today
         await cdp.navigateAndWait(`${webUrl}/today`);
@@ -877,9 +909,14 @@ export async function runMultiUserStagingAudit(options = {}) {
         const shotPath = path.join(screenshotsDir, '04-routine-occurrence-logged.png');
         screenshotInfo = await cdp.screenshot(shotPath);
 
-        apiVerified = Boolean(createRes.status === 201 && genRes.status === 200 && occRes.status === 200 && completeRes.status === 200);
+        apiVerified = Boolean(
+          createRes.status === 201 &&
+          genRes.status === 200 &&
+          occRes.status === 200 &&
+          completeRes.status === 200
+        );
         uiVerified = Boolean(reloadDomCheck.hasSpecificItem === true);
-        passed = (workflowType === 'ui_and_api') ? (apiVerified && uiVerified) : apiVerified;
+        passed = workflowType === 'ui_and_api' ? apiVerified && uiVerified : apiVerified;
 
         details = {
           routineId: createdRoutineId,
@@ -938,7 +975,8 @@ export async function runMultiUserStagingAudit(options = {}) {
             title: journalTitle,
             entryDate: todayStr,
             timezone: 'Asia/Dhaka',
-            plainText: 'Verified journal entry created on hosted staging with mood and structured content.',
+            plainText:
+              'Verified journal entry created on hosted staging with mood and structured content.',
             mood: 'calm',
           }),
         });
@@ -953,7 +991,10 @@ export async function runMultiUserStagingAudit(options = {}) {
         });
         assert(getRes.status === 200, `GET journal failed: status ${getRes.status}`);
         const getData = await getRes.json();
-        assert(getData.data?.mood === 'calm', `Journal mood !== "calm" (got ${getData.data?.mood})`);
+        assert(
+          getData.data?.mood === 'calm',
+          `Journal mood !== "calm" (got ${getData.data?.mood})`
+        );
 
         // 5c. Verify UI Rendering via CDP on /journal
         await cdp.navigateAndWait(`${webUrl}/journal`);
@@ -965,7 +1006,11 @@ export async function runMultiUserStagingAudit(options = {}) {
         await sleep(3000);
 
         // Poll for JournalView hydration and specific journal entry persistence
-        let reloadDomCheck = { hasSpecificItem: false, hasJournalHeader: false, hasSignInRequired: true };
+        let reloadDomCheck = {
+          hasSpecificItem: false,
+          hasJournalHeader: false,
+          hasSignInRequired: true,
+        };
         const pollDeadlineJournal = Date.now() + 35000;
         while (Date.now() < pollDeadlineJournal) {
           reloadDomCheck = await cdp.evaluate(`
@@ -987,7 +1032,9 @@ export async function runMultiUserStagingAudit(options = {}) {
         }
 
         assert(
-          !reloadDomCheck.hasSignInRequired && reloadDomCheck.hasJournalHeader && reloadDomCheck.hasSpecificItem === true,
+          !reloadDomCheck.hasSignInRequired &&
+            reloadDomCheck.hasJournalHeader &&
+            reloadDomCheck.hasSpecificItem === true,
           `UI verification failed: specific journal entry '${journalTitle}' is absent after reload: ${JSON.stringify(reloadDomCheck)}`
         );
 
@@ -995,9 +1042,11 @@ export async function runMultiUserStagingAudit(options = {}) {
         const shotPath = path.join(screenshotsDir, '05-journal-entry-persisted.png');
         screenshotInfo = await cdp.screenshot(shotPath);
 
-        apiVerified = Boolean(createRes.status === 201 && getRes.status === 200 && getData.data?.mood === 'calm');
+        apiVerified = Boolean(
+          createRes.status === 201 && getRes.status === 200 && getData.data?.mood === 'calm'
+        );
         uiVerified = Boolean(reloadDomCheck.hasSpecificItem === true);
-        passed = (workflowType === 'ui_and_api') ? (apiVerified && uiVerified) : apiVerified;
+        passed = workflowType === 'ui_and_api' ? apiVerified && uiVerified : apiVerified;
 
         details = {
           journalId: createdJournalId,
@@ -1073,7 +1122,10 @@ export async function runMultiUserStagingAudit(options = {}) {
             };
           })()
         `);
-        assert(searchUiCheck.hasSearchOrFilter && searchUiCheck.hasSearchInput, 'Search UI input not rendered in DOM after reload');
+        assert(
+          searchUiCheck.hasSearchOrFilter && searchUiCheck.hasSearchInput,
+          'Search UI input not rendered in DOM after reload'
+        );
 
         // Screenshot
         const shotPath = path.join(screenshotsDir, '06-search-query-results.png');
@@ -1081,7 +1133,7 @@ export async function runMultiUserStagingAudit(options = {}) {
 
         apiVerified = Boolean(searchRes.status === 200 && items.length >= 1);
         uiVerified = Boolean(searchUiCheck.hasSearchOrFilter && searchUiCheck.hasSearchInput);
-        passed = (workflowType === 'ui_and_api') ? (apiVerified && uiVerified) : apiVerified;
+        passed = workflowType === 'ui_and_api' ? apiVerified && uiVerified : apiVerified;
 
         details = {
           query: 'Staging',
@@ -1136,7 +1188,10 @@ export async function runMultiUserStagingAudit(options = {}) {
             baseRevision: 999, // Intentional conflict!
           }),
         });
-        assert(conflictRes.status === 409, `Expected 409 Conflict, received: ${conflictRes.status}`);
+        assert(
+          conflictRes.status === 409,
+          `Expected 409 Conflict, received: ${conflictRes.status}`
+        );
         const conflictData = await conflictRes.json();
         const conflictCode = conflictData.error?.code || conflictData.error?.message;
         assert(
@@ -1158,7 +1213,10 @@ export async function runMultiUserStagingAudit(options = {}) {
         });
         assert(updateRes.status === 200, `Reconciled update failed: status ${updateRes.status}`);
         const updateData = await updateRes.json();
-        assert(updateData.data?.revision === 2, `Expected revision 2, received ${updateData.data?.revision}`);
+        assert(
+          updateData.data?.revision === 2,
+          `Expected revision 2, received ${updateData.data?.revision}`
+        );
 
         // 7c. Browser Offline / Online Network Emulation via CDP
         await cdp.send('Network.emulateNetworkConditions', {
@@ -1169,7 +1227,10 @@ export async function runMultiUserStagingAudit(options = {}) {
         });
 
         const isOffline = await cdp.evaluate('navigator.onLine === false');
-        assert(isOffline === true, 'Network.emulateNetworkConditions failed to toggle offline mode');
+        assert(
+          isOffline === true,
+          'Network.emulateNetworkConditions failed to toggle offline mode'
+        );
 
         // Restore network connectivity
         await cdp.send('Network.emulateNetworkConditions', {
@@ -1254,7 +1315,8 @@ export async function runMultiUserStagingAudit(options = {}) {
             reportType: 'suggestion',
             category: 'general',
             summary,
-            description: 'Automated staging audit verifying support intake and database persistence.',
+            description:
+              'Automated staging audit verifying support intake and database persistence.',
           }),
         });
         assert(submitRes.status === 201, `Submit feedback failed: status ${submitRes.status}`);
@@ -1279,7 +1341,10 @@ export async function runMultiUserStagingAudit(options = {}) {
             };
           })()
         `);
-        assert(supportUiCheck.hasSupportHeader && supportUiCheck.hasFormOrContact, 'Support view header/form not rendered in DOM after reload');
+        assert(
+          supportUiCheck.hasSupportHeader && supportUiCheck.hasFormOrContact,
+          'Support view header/form not rendered in DOM after reload'
+        );
 
         // Screenshot
         const shotPath = path.join(screenshotsDir, '08-support-feedback-submission.png');
@@ -1287,7 +1352,7 @@ export async function runMultiUserStagingAudit(options = {}) {
 
         apiVerified = Boolean(submitRes.status === 201 && reportReceiptId);
         uiVerified = Boolean(supportUiCheck.hasSupportHeader && supportUiCheck.hasFormOrContact);
-        passed = (workflowType === 'ui_and_api') ? (apiVerified && uiVerified) : apiVerified;
+        passed = workflowType === 'ui_and_api' ? apiVerified && uiVerified : apiVerified;
 
         details = {
           clientReportId,
@@ -1406,7 +1471,10 @@ export async function runMultiUserStagingAudit(options = {}) {
             };
           })()
         `);
-        assert(userBDomCheck.hasLeakedNote === false, `SECURITY VIOLATION: User A note '${aNoteTitle}' leaked into User B DOM!`);
+        assert(
+          userBDomCheck.hasLeakedNote === false,
+          `SECURITY VIOLATION: User A note '${aNoteTitle}' leaked into User B DOM!`
+        );
         assert(userBDomCheck.hasUserBLibrary, 'User B library failed to render after reload');
 
         // Screenshot of User B library proving complete isolation
@@ -1420,8 +1488,10 @@ export async function runMultiUserStagingAudit(options = {}) {
           (bReadANote.status === 403 || bReadANote.status === 404) &&
           (bDeleteANote.status === 403 || bDeleteANote.status === 404)
         );
-        uiVerified = Boolean(userBDomCheck.hasLeakedNote === false && userBDomCheck.hasUserBLibrary);
-        passed = (workflowType === 'ui_and_api') ? (apiVerified && uiVerified) : apiVerified;
+        uiVerified = Boolean(
+          userBDomCheck.hasLeakedNote === false && userBDomCheck.hasUserBLibrary
+        );
+        passed = workflowType === 'ui_and_api' ? apiVerified && uiVerified : apiVerified;
 
         details = {
           userAGetUserBWorkspaceStatus: aReadBws.status,
@@ -1480,7 +1550,10 @@ export async function runMultiUserStagingAudit(options = {}) {
         });
         assert(reqRes.status === 200, `Account deletion request failed: status ${reqRes.status}`);
         const reqData = await reqRes.json();
-        assert(reqData.status === 'pending_confirmation', `Expected status pending_confirmation, got ${reqData.status}`);
+        assert(
+          reqData.status === 'pending_confirmation',
+          `Expected status pending_confirmation, got ${reqData.status}`
+        );
 
         // 10b. User B checks account deletion status via API
         const statRes = await fetch(`${apiUrl}/v1/auth/account-deletion/status`, {
@@ -1488,7 +1561,10 @@ export async function runMultiUserStagingAudit(options = {}) {
         });
         assert(statRes.status === 200, `GET deletion status failed: status ${statRes.status}`);
         const statData = await statRes.json();
-        assert(statData.status === 'pending_confirmation', `Expected status pending_confirmation, got ${statData.status}`);
+        assert(
+          statData.status === 'pending_confirmation',
+          `Expected status pending_confirmation, got ${statData.status}`
+        );
 
         // 10c. UI Verification on /account-deletion via CDP
         await cdp.navigateAndWait(`${webUrl}/account-deletion`);
@@ -1507,7 +1583,10 @@ export async function runMultiUserStagingAudit(options = {}) {
             };
           })()
         `);
-        assert(deletionUiCheck.hasDeletionHeader, 'Account deletion view header not rendered in DOM after reload');
+        assert(
+          deletionUiCheck.hasDeletionHeader,
+          'Account deletion view header not rendered in DOM after reload'
+        );
 
         // Screenshot
         const shotPath = path.join(screenshotsDir, '10-account-deletion-lifecycle.png');
@@ -1522,7 +1601,10 @@ export async function runMultiUserStagingAudit(options = {}) {
           },
           body: JSON.stringify({ reason: 'Verification complete, restoring test account' }),
         });
-        assert(cancelRes.status === 200, `Cancel account deletion failed: status ${cancelRes.status}`);
+        assert(
+          cancelRes.status === 200,
+          `Cancel account deletion failed: status ${cancelRes.status}`
+        );
 
         apiVerified = Boolean(
           reqRes.status === 200 &&
@@ -1531,8 +1613,10 @@ export async function runMultiUserStagingAudit(options = {}) {
           statData.status === 'pending_confirmation' &&
           cancelRes.status === 200
         );
-        uiVerified = Boolean(deletionUiCheck.hasDeletionHeader && deletionUiCheck.hasExplanationOrNotice);
-        passed = (workflowType === 'ui_and_api') ? (apiVerified && uiVerified) : apiVerified;
+        uiVerified = Boolean(
+          deletionUiCheck.hasDeletionHeader && deletionUiCheck.hasExplanationOrNotice
+        );
+        passed = workflowType === 'ui_and_api' ? apiVerified && uiVerified : apiVerified;
 
         details = {
           deletionRequestedStatus: reqData.status,
@@ -1588,7 +1672,9 @@ export async function runMultiUserStagingAudit(options = {}) {
   };
 
   console.log(`\n=======================================================`);
-  console.log(`Phase 125 Audit Completed: ${results.summary.passed}/${results.summary.total} Workflows Passed`);
+  console.log(
+    `Phase 125 Audit Completed: ${results.summary.passed}/${results.summary.total} Workflows Passed`
+  );
   console.log(`=======================================================`);
 
   // Write machine-readable output

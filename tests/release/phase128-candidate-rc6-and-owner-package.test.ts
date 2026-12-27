@@ -5,7 +5,10 @@ import crypto from 'node:crypto';
 
 describe('Phase 128: Candidate 2.0.0-rc6 Rebuild, Multi-Dimensional Staging Reconciliation & Owner Package Suite', () => {
   const repoRoot = path.resolve(__dirname, '../..');
-  const reviewPackagePath = path.join(repoRoot, 'artifacts/phase128/candidate-rc6-review-package.json');
+  const reviewPackagePath = path.join(
+    repoRoot,
+    'artifacts/phase128/candidate-rc6-review-package.json'
+  );
   const manifestPath = path.join(repoRoot, 'artifacts/release/candidate-2.0.0-rc6-manifest.json');
 
   it('verifies candidate-rc6-review-package.json exists and conforms to schema', () => {
@@ -156,10 +159,14 @@ describe('Phase 128: Candidate 2.0.0-rc6 Rebuild, Multi-Dimensional Staging Reco
       expect(dim4.testsPassed).toBe(6);
       expect(dim4.tier1_safeEnvelope.concurrency).toBe('30 CCU');
       expect(dim4.tier1_safeEnvelope.serverErrorRate).toBe('0.00%');
-      expect(dim4.tier1_safeEnvelope.dbPoolActivePeak).toBeLessThanOrEqual(dim4.tier1_safeEnvelope.dbPoolCap);
+      expect(dim4.tier1_safeEnvelope.dbPoolActivePeak).toBeLessThanOrEqual(
+        dim4.tier1_safeEnvelope.dbPoolCap
+      );
       expect(dim4.tier1_safeEnvelope.verdict).toBe('DEMONSTRABLY_SUPPORTED_ON_FREE_TIER');
       expect(dim4.tier2_breakingPoint.concurrency).toBe('150 CCU');
-      expect(dim4.tier2_breakingPoint.verdict).toBe('PHYSICAL_BREAKING_POINT_REQUIRES_MANAGED_PAAS');
+      expect(dim4.tier2_breakingPoint.verdict).toBe(
+        'PHYSICAL_BREAKING_POINT_REQUIRES_MANAGED_PAAS'
+      );
       expect(dim4.tier3_hardSaturation.concurrency).toBe('300 CCU');
     });
   });
@@ -174,7 +181,9 @@ describe('Phase 128: Candidate 2.0.0-rc6 Rebuild, Multi-Dimensional Staging Reco
       expect(owner.initialCohortProposal).toContain('25–50');
       expect(owner.hostingAccountOptions).toHaveLength(2);
       expect(owner.remainingDisabledFeaturesFailClosed.length).toBeGreaterThanOrEqual(7);
-      expect(owner.publicationGateDecision).toBe('STRICTLY_BLOCKED_PENDING_EXPLICIT_OWNER_AUTHORIZATION');
+      expect(owner.publicationGateDecision).toBe(
+        'STRICTLY_BLOCKED_PENDING_EXPLICIT_OWNER_AUTHORIZATION'
+      );
     });
 
     it('verifies operational roles remain clearly marked as pending owner confirmation', () => {
@@ -191,14 +200,14 @@ describe('Phase 128: Candidate 2.0.0-rc6 Rebuild, Multi-Dimensional Staging Reco
       const pkg = JSON.parse(fs.readFileSync(reviewPackagePath, 'utf8'));
       const disabled = pkg.ownerApprovalPresentation.remainingDisabledFeaturesFailClosed;
 
-      expect(disabled.some(d => d.includes('Vault'))).toBe(true);
-      expect(disabled.some(d => d.includes('AI Assistant'))).toBe(true);
-      expect(disabled.some(d => d.includes('Rooms'))).toBe(true);
-      expect(disabled.some(d => d.includes('Voice'))).toBe(true);
-      expect(disabled.some(d => d.includes('Billing'))).toBe(true);
-      expect(disabled.some(d => d.includes('Google Drive'))).toBe(true);
-      expect(disabled.some(d => d.includes('Native Push'))).toBe(true);
-      expect(disabled.some(d => d.includes('Native Android App'))).toBe(true);
+      expect(disabled.some((d) => d.includes('Vault'))).toBe(true);
+      expect(disabled.some((d) => d.includes('AI Assistant'))).toBe(true);
+      expect(disabled.some((d) => d.includes('Rooms'))).toBe(true);
+      expect(disabled.some((d) => d.includes('Voice'))).toBe(true);
+      expect(disabled.some((d) => d.includes('Billing'))).toBe(true);
+      expect(disabled.some((d) => d.includes('Google Drive'))).toBe(true);
+      expect(disabled.some((d) => d.includes('Native Push'))).toBe(true);
+      expect(disabled.some((d) => d.includes('Native Android App'))).toBe(true);
     });
   });
 });

@@ -11,9 +11,12 @@ fs.mkdirSync(releaseDir, { recursive: true });
 
 const webTar = path.join(releaseDir, 'daynori-web-v2.0.0-rc6.tar.gz');
 console.log('Packaging Web rc6 tarball...');
-execSync(`tar --exclude=.next/cache -czf "${webTar}" -C "${path.join(root, 'apps', 'web')}" .next public package.json next.config.mjs`, {
-  stdio: 'inherit',
-});
+execSync(
+  `tar --exclude=.next/cache -czf "${webTar}" -C "${path.join(root, 'apps', 'web')}" .next public package.json next.config.mjs`,
+  {
+    stdio: 'inherit',
+  }
+);
 
 const apiTar = path.join(releaseDir, 'daynori-api-v2.0.0-rc6.tar.gz');
 console.log('Packaging API rc6 tarball...');

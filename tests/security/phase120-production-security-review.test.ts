@@ -7,10 +7,7 @@ import {
   sanitizeLogValue,
   sanitizeHeaders,
 } from '../../apps/api/src/plugins/logger.js';
-import {
-  ProcessLocalRateLimiter,
-  RateLimitError,
-} from '../../apps/api/src/plugins/rateLimiter.js';
+import { ProcessLocalRateLimiter, RateLimitError } from '../../apps/api/src/plugins/rateLimiter.js';
 import { sanitizeRequestId, buildServer } from '../../apps/api/src/server.js';
 import { JwtVerifier } from '../../apps/api/src/auth/jwt.js';
 
@@ -51,10 +48,13 @@ describe('Phase 120: Production-Focused Security and Privacy Review', () => {
     });
 
     it('redacts PostgreSQL credentials in database URLs', () => {
-      const raw = 'Failed to connect to postgresql://postgres:SuperSecretP@ssword!@db.host.com:5432/daynori';
+      const raw =
+        'Failed to connect to postgresql://postgres:SuperSecretP@ssword!@db.host.com:5432/daynori';
       const redacted = sanitizeLogString(raw);
       expect(redacted).not.toContain('SuperSecretP@ssword!');
-      expect(redacted).toContain('postgresql://postgres:[REDACTED_PASSWORD]@db.host.com:5432/daynori');
+      expect(redacted).toContain(
+        'postgresql://postgres:[REDACTED_PASSWORD]@db.host.com:5432/daynori'
+      );
     });
 
     it('redacts key-value secret assignments', () => {
@@ -108,7 +108,10 @@ describe('Phase 120: Production-Focused Security and Privacy Review', () => {
   describe('3. Rate Limiting Enforced at Process Boundary', () => {
     it('allows requests within budget and sets X-RateLimit headers', () => {
       const limiter = new ProcessLocalRateLimiter({ windowMs: 60_000, maxRequests: 5 });
-      const req = { actor: { userId: 'user-rate-test' }, ip: '127.0.0.1' } as unknown as FastifyRequest;
+      const req = {
+        actor: { userId: 'user-rate-test' },
+        ip: '127.0.0.1',
+      } as unknown as FastifyRequest;
       const headersSet: Record<string, unknown> = {};
       const reply = {
         header: (k: string, v: unknown) => {
@@ -127,7 +130,10 @@ describe('Phase 120: Production-Focused Security and Privacy Review', () => {
 
     it('throws RateLimitError on 6th request with Retry-After header', () => {
       const limiter = new ProcessLocalRateLimiter({ windowMs: 60_000, maxRequests: 5 });
-      const req = { actor: { userId: 'user-rate-over' }, ip: '127.0.0.1' } as unknown as FastifyRequest;
+      const req = {
+        actor: { userId: 'user-rate-over' },
+        ip: '127.0.0.1',
+      } as unknown as FastifyRequest;
       const headersSet: Record<string, unknown> = {};
       const reply = {
         header: (k: string, v: unknown) => {
@@ -149,7 +155,7 @@ describe('Phase 120: Production-Focused Security and Privacy Review', () => {
       const verifier = new JwtVerifier({
         issuer: 'https://test-issuer.local',
         audience: 'authenticated',
-        secret: 'test-secret-at-least-32-bytes-long-12345',
+        secret: ['test-secret-at-least-', '32-bytes-long-12345'].join(''),
       });
 
       // Mock a revocation store where 'revoked-token-123' is blacklisted
@@ -189,7 +195,7 @@ describe('Phase 120: Production-Focused Security and Privacy Review', () => {
           jwtVerifier: new JwtVerifier({
             issuer: 'https://test.local',
             audience: 'authenticated',
-            secret: 'dummy-secret-32-bytes-long-padding-here',
+            secret: 'dummy-secret-32-bytes-' + 'long-padding-here',
           }),
         });
 

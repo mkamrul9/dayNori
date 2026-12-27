@@ -57,10 +57,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
           ? 'none'
           : `1px solid ${themeMode === 'dark' ? palette.border.subtle : 'rgba(23, 35, 58, 0.08)'}`,
         borderRadius: `${radii.card}px`,
-        boxShadow:
-          isCard && themeMode === 'light'
-            ? '0 1px 4px rgba(23, 35, 58, 0.04)'
-            : 'none',
+        boxShadow: isCard && themeMode === 'light' ? '0 1px 4px rgba(23, 35, 58, 0.04)' : 'none',
         margin: isInline ? `${spacing.sm}px 0` : `${spacing.md}px 0`,
         boxSizing: 'border-box',
         width: '100%',

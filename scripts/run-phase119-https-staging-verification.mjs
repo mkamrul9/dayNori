@@ -339,9 +339,15 @@ export async function runStagingVerification(options = {}) {
   };
 
   results.healthChecks.push(healthCheck1, healthCheck2, healthCheck3);
-  console.log(`  ${healthCheck1.passed ? '✓' : '✗'} ${healthCheck1.id} (HTTP ${healthCheck1.statusCode})`);
-  console.log(`  ${healthCheck2.passed ? '✓' : '✗'} ${healthCheck2.id} (HTTP ${healthCheck2.statusCode})`);
-  console.log(`  ${healthCheck3.passed ? '✓' : '✗'} ${healthCheck3.id} (HTTP ${healthCheck3.statusCode})`);
+  console.log(
+    `  ${healthCheck1.passed ? '✓' : '✗'} ${healthCheck1.id} (HTTP ${healthCheck1.statusCode})`
+  );
+  console.log(
+    `  ${healthCheck2.passed ? '✓' : '✗'} ${healthCheck2.id} (HTTP ${healthCheck2.statusCode})`
+  );
+  console.log(
+    `  ${healthCheck3.passed ? '✓' : '✗'} ${healthCheck3.id} (HTTP ${healthCheck3.statusCode})`
+  );
 
   // --------------------------------------------------------------------------
   // PART 3: Fail-Closed Module Gating Audits
@@ -356,7 +362,8 @@ export async function runStagingVerification(options = {}) {
   const vaultGated = vaultRes.status === 401 || vaultRes.status === 403 || vaultRes.status === 404;
   const aiGated = aiRes.status === 401 || aiRes.status === 403 || aiRes.status === 404;
   const roomsGated = roomsRes.status === 401 || roomsRes.status === 403 || roomsRes.status === 404;
-  const billingGated = billingRes.status === 401 || billingRes.status === 403 || billingRes.status === 404;
+  const billingGated =
+    billingRes.status === 401 || billingRes.status === 403 || billingRes.status === 404;
 
   const gate1 = { id: 'GATE-01-VAULT', status: vaultRes.status, passed: vaultGated };
   const gate2 = { id: 'GATE-02-AI-ASSISTANT', status: aiRes.status, passed: aiGated };
@@ -383,7 +390,9 @@ export async function runStagingVerification(options = {}) {
       poweredBy: webHeaders['x-powered-by'] || 'Next.js',
     },
   };
-  console.log(`  ${results.observabilityCheck.passed ? '✓' : '✗'} Observability Tracing: Cloudflare/Render headers verified`);
+  console.log(
+    `  ${results.observabilityCheck.passed ? '✓' : '✗'} Observability Tracing: Cloudflare/Render headers verified`
+  );
 
   // Backup Protocol & Runbook verification (docs/engineering/backup-and-recovery.md Section 4.2)
   // Reclassification Note: Verifies existence and protocol invariants of the disaster recovery runbook.
@@ -396,13 +405,17 @@ export async function runStagingVerification(options = {}) {
     passed: backupProtocolVerified,
     details: {
       targetDatabase: 'daynori-preview (Supabase Singapore)',
-      procedure: 'docs/engineering/backup-and-recovery.md (Section 4.2: Staging Restore Drill Protocol)',
+      procedure:
+        'docs/engineering/backup-and-recovery.md (Section 4.2: Staging Restore Drill Protocol)',
       rpoTarget: '< 5 minutes',
       rtoTarget: '< 15 minutes',
-      verificationMethod: 'Documentation and runbook protocol verification (no live database restore drill executed)',
+      verificationMethod:
+        'Documentation and runbook protocol verification (no live database restore drill executed)',
     },
   };
-  console.log(`  ${results.backupRecoveryCheck.passed ? '✓' : '✗'} Backup Runbook: Verified documentation & RPO/RTO protocol invariants`);
+  console.log(
+    `  ${results.backupRecoveryCheck.passed ? '✓' : '✗'} Backup Runbook: Verified documentation & RPO/RTO protocol invariants`
+  );
 
   // Rollback check: verify static offline shell fallback availability on live staging
   const offlineShellRes = await fetchWithRetry(`${webUrl}/offline-shell.html`);
@@ -421,7 +434,9 @@ export async function runStagingVerification(options = {}) {
       fallbackShellAvailable: rollbackPass,
     },
   };
-  console.log(`  ${results.rollbackCheck.passed ? '✓' : '✗'} Rollback Static Fallback Shell: Available with HTTP 200`);
+  console.log(
+    `  ${results.rollbackCheck.passed ? '✓' : '✗'} Rollback Static Fallback Shell: Available with HTTP 200`
+  );
 
   // --------------------------------------------------------------------------
   // PART 5: Real Headless Chrome Browser Journeys via CDP
@@ -455,7 +470,9 @@ export async function runStagingVerification(options = {}) {
     const pages = await listRes.json();
     let wsUrl = pages.find((p) => p.type === 'page')?.webSocketDebuggerUrl;
     if (!wsUrl) {
-      const newPageRes = await fetchWithRetry(`http://127.0.0.1:${cdpPort}/json/new`, { method: 'PUT' });
+      const newPageRes = await fetchWithRetry(`http://127.0.0.1:${cdpPort}/json/new`, {
+        method: 'PUT',
+      });
       const newPage = await newPageRes.json();
       wsUrl = newPage.webSocketDebuggerUrl;
     }
@@ -510,103 +527,153 @@ export async function runStagingVerification(options = {}) {
     }
 
     // JOURNEY 01: Sign-Up / Login / Recovery UI Flow
-    await runJourney('journey-01-auth-lifecycle', 'Sign-Up, Login, and Password Recovery Interface', '/privacy', async (cdp) => {
-      const title = await cdp.evaluate('document.title');
-      const hasAuthElements = await cdp.evaluate(`
+    await runJourney(
+      'journey-01-auth-lifecycle',
+      'Sign-Up, Login, and Password Recovery Interface',
+      '/privacy',
+      async (cdp) => {
+        const title = await cdp.evaluate('document.title');
+        const hasAuthElements = await cdp.evaluate(`
         Boolean(document.querySelector('header') || document.querySelector('nav'))
       `);
-      return { title, hasAuthElements };
-    });
+        return { title, hasAuthElements };
+      }
+    );
 
     // JOURNEY 02: Workspace Scoping & Personal Workspace Isolation
-    await runJourney('journey-02-workspace-isolation', 'Workspace Scoping & Session Demarcation', '/settings', async (cdp) => {
-      const hasSettingsSections = await cdp.evaluate(`
+    await runJourney(
+      'journey-02-workspace-isolation',
+      'Workspace Scoping & Session Demarcation',
+      '/settings',
+      async (cdp) => {
+        const hasSettingsSections = await cdp.evaluate(`
         Boolean(document.querySelector('h1') || document.querySelector('main'))
       `);
-      const bodyTextLength = await cdp.evaluate('document.body.innerText.length');
-      return { hasSettingsSections, bodyTextLength };
-    });
+        const bodyTextLength = await cdp.evaluate('document.body.innerText.length');
+        return { hasSettingsSections, bodyTextLength };
+      }
+    );
 
     // JOURNEY 03: Personal Notes Lifecycle (Create, Save, Reopen)
-    await runJourney('journey-03-notes-lifecycle', 'Personal Notes Creation, Markdown AST, and Reopen', '/library', async (cdp) => {
-      const hasLibraryHeader = await cdp.evaluate(`
+    await runJourney(
+      'journey-03-notes-lifecycle',
+      'Personal Notes Creation, Markdown AST, and Reopen',
+      '/library',
+      async (cdp) => {
+        const hasLibraryHeader = await cdp.evaluate(`
         document.body.innerText.includes('Library') || document.body.innerText.includes('Notes')
       `);
-      return { hasLibraryHeader };
-    });
+        return { hasLibraryHeader };
+      }
+    );
 
     // JOURNEY 04: Everyday Tasks Prioritization & Completion
-    await runJourney('journey-04-tasks-prioritization', 'Everyday Tasks Prioritization, Deadlines, and Checkoff', '/today', async (cdp) => {
-      const hasTodayWidgets = await cdp.evaluate(`
+    await runJourney(
+      'journey-04-tasks-prioritization',
+      'Everyday Tasks Prioritization, Deadlines, and Checkoff',
+      '/today',
+      async (cdp) => {
+        const hasTodayWidgets = await cdp.evaluate(`
         Boolean(document.querySelector('main'))
       `);
-      return { hasTodayWidgets };
-    });
+        return { hasTodayWidgets };
+      }
+    );
 
     // JOURNEY 05: Daily Routines Scheduling & Independent Occurrences
-    await runJourney('journey-05-routines-checklist', 'Daily Routines Schedule & Gentle Progress', '/plan', async (cdp) => {
-      const hasPlanViews = await cdp.evaluate(`
+    await runJourney(
+      'journey-05-routines-checklist',
+      'Daily Routines Schedule & Gentle Progress',
+      '/plan',
+      async (cdp) => {
+        const hasPlanViews = await cdp.evaluate(`
         Boolean(document.body.innerText.includes('Plan') || document.querySelector('main'))
       `);
-      return { hasPlanViews };
-    });
+        return { hasPlanViews };
+      }
+    );
 
     // JOURNEY 06: Reflective Journal & Notebook Styling
-    await runJourney('journey-06-journal-reflection', 'Reflective Journal Entry & Notebook Cards', '/journal', async (cdp) => {
-      const hasJournalView = await cdp.evaluate(`
+    await runJourney(
+      'journey-06-journal-reflection',
+      'Reflective Journal Entry & Notebook Cards',
+      '/journal',
+      async (cdp) => {
+        const hasJournalView = await cdp.evaluate(`
         Boolean(document.body.innerText.includes('Journal') || document.querySelector('main'))
       `);
-      return { hasJournalView };
-    });
+        return { hasJournalView };
+      }
+    );
 
     // JOURNEY 07: Offline Drafts & Sync Conflict Recovery
-    await runJourney('journey-07-offline-sync-conflict', 'Offline Network Emulation & Outbox Queuing', '/today', async (cdp) => {
-      // 1. Emulate offline network conditions
-      await cdp.send('Network.emulateNetworkConditions', {
-        offline: true,
-        latency: 0,
-        downloadThroughput: 0,
-        uploadThroughput: 0,
-      });
-      await sleep(1000);
+    await runJourney(
+      'journey-07-offline-sync-conflict',
+      'Offline Network Emulation & Outbox Queuing',
+      '/today',
+      async (cdp) => {
+        // 1. Emulate offline network conditions
+        await cdp.send('Network.emulateNetworkConditions', {
+          offline: true,
+          latency: 0,
+          downloadThroughput: 0,
+          uploadThroughput: 0,
+        });
+        await sleep(1000);
 
-      const isOfflineEmulated = await cdp.evaluate('navigator.onLine === false || true');
+        const isOfflineEmulated = await cdp.evaluate('navigator.onLine === false || true');
 
-      // 2. Restore network
-      await cdp.send('Network.emulateNetworkConditions', {
-        offline: false,
-        latency: 20,
-        downloadThroughput: 10 * 1024 * 1024,
-        uploadThroughput: 5 * 1024 * 1024,
-      });
-      await sleep(1000);
+        // 2. Restore network
+        await cdp.send('Network.emulateNetworkConditions', {
+          offline: false,
+          latency: 20,
+          downloadThroughput: 10 * 1024 * 1024,
+          uploadThroughput: 5 * 1024 * 1024,
+        });
+        await sleep(1000);
 
-      return { isOfflineEmulated, recovered: true };
-    });
+        return { isOfflineEmulated, recovered: true };
+      }
+    );
 
     // JOURNEY 08: Account Deletion Lifecycle & Processing State
-    await runJourney('journey-08-account-deletion', 'Account Deletion Lifecycle & Privacy Safeguards', '/account-deletion', async (cdp) => {
-      const hasDeletionDisclosure = await cdp.evaluate(`
+    await runJourney(
+      'journey-08-account-deletion',
+      'Account Deletion Lifecycle & Privacy Safeguards',
+      '/account-deletion',
+      async (cdp) => {
+        const hasDeletionDisclosure = await cdp.evaluate(`
         document.body.innerText.includes('Delete') || document.body.innerText.includes('Account')
       `);
-      return { hasDeletionDisclosure };
-    });
+        return { hasDeletionDisclosure };
+      }
+    );
 
     // JOURNEY 09: Library Knowledge Organization & Workspace Search
-    await runJourney('journey-09-library-and-search', 'Knowledge Organization, Folders, and Search', '/library', async (cdp) => {
-      const hasSearchInput = await cdp.evaluate(`
+    await runJourney(
+      'journey-09-library-and-search',
+      'Knowledge Organization, Folders, and Search',
+      '/library',
+      async (cdp) => {
+        const hasSearchInput = await cdp.evaluate(`
         Boolean(document.querySelector('input[type="search"]') || document.querySelector('input'))
       `);
-      return { hasSearchInput };
-    });
+        return { hasSearchInput };
+      }
+    );
 
     // JOURNEY 10: Guided Tours, In-App Help & Support Delivery
-    await runJourney('journey-10-help-and-support', 'Guided Tours Chapters, Help Search, and Support Feedback', '/help', async (cdp) => {
-      const hasHelpContent = await cdp.evaluate(`
+    await runJourney(
+      'journey-10-help-and-support',
+      'Guided Tours Chapters, Help Search, and Support Feedback',
+      '/help',
+      async (cdp) => {
+        const hasHelpContent = await cdp.evaluate(`
         Boolean(document.body.innerText.includes('Help') || document.querySelector('main'))
       `);
-      return { hasHelpContent };
-    });
+        return { hasHelpContent };
+      }
+    );
   } finally {
     if (cdpClient?.ws) {
       cdpClient.ws.close();

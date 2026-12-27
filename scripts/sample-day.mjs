@@ -33,16 +33,18 @@ export async function addSampleDay({ client, workspaceId, apiUrl, timeZone, now 
   const at = (offset, time) => instant(day(offset), time, timeZone);
 
   const folders = {};
+  const { data: existing } = await client.listFolders(workspaceId);
   for (const template of FOLDER_TEMPLATES) {
-    const { data: parent } = await client.createFolder(workspaceId, {
-      name: template.name,
-      color: template.color,
-      icon: template.icon,
-    });
+    const { name, color, icon } = template;
+    // The phone walk-through has already made and renamed one of these.
+    const mine = existing.find((folder) => !folder.parentId && folder.icon === icon);
+    const { data: parent } = mine
+      ? await client.updateFolder(workspaceId, mine.id, { name, baseRevision: mine.revision })
+      : await client.createFolder(workspaceId, { name, color, icon });
     folders[template.id] = parent.id;
-    if (template.id !== 'government') continue;
-    for (const name of template.children)
-      await client.createFolder(workspaceId, { name, parentId: parent.id, color: template.color });
+    if (template.id !== 'government' || mine) continue;
+    for (const child of template.children)
+      await client.createFolder(workspaceId, { name: child, parentId: parent.id, color });
   }
 
   for (const [title, priority, deadline] of [

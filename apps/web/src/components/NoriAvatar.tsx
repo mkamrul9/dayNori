@@ -29,15 +29,9 @@ export function NoriAvatar({
   const isDark = themeMode === 'dark';
   const palette = colors[themeMode];
 
-  const frontFill = state === 'offline'
-    ? palette.text.muted
-    : palette.action.primary;
-  const leftWingFill = state === 'offline'
-    ? palette.text.secondary
-    : palette.action.primaryHover;
-  const rightWingFill = state === 'offline'
-    ? palette.text.muted
-    : palette.action.primary;
+  const frontFill = state === 'offline' ? palette.text.muted : palette.action.primary;
+  const leftWingFill = state === 'offline' ? palette.text.secondary : palette.action.primaryHover;
+  const rightWingFill = state === 'offline' ? palette.text.muted : palette.action.primary;
 
   // Crest / Fold
   let crestFill: string = palette.accent.warm;
@@ -106,9 +100,27 @@ export function NoriAvatar({
 
       {state === 'greeting' && (
         <>
-          <path d="M23 27 Q26 23.5 29 27" stroke={inkColor} strokeWidth="2.2" fill="none" strokeLinecap="round" />
-          <path d="M35 27 Q38 23.5 41 27" stroke={inkColor} strokeWidth="2.2" fill="none" strokeLinecap="round" />
-          <path d="M29 33 Q32 36 35 33" stroke={inkColor} strokeWidth="1.6" fill="none" strokeLinecap="round" />
+          <path
+            d="M23 27 Q26 23.5 29 27"
+            stroke={inkColor}
+            strokeWidth="2.2"
+            fill="none"
+            strokeLinecap="round"
+          />
+          <path
+            d="M35 27 Q38 23.5 41 27"
+            stroke={inkColor}
+            strokeWidth="2.2"
+            fill="none"
+            strokeLinecap="round"
+          />
+          <path
+            d="M29 33 Q32 36 35 33"
+            stroke={inkColor}
+            strokeWidth="1.6"
+            fill="none"
+            strokeLinecap="round"
+          />
         </>
       )}
 
@@ -130,17 +142,26 @@ export function NoriAvatar({
         <>
           <circle cx="26" cy="24" r="2.4" fill={inkColor} />
           <circle cx="38" cy="24" r="2.4" fill={inkColor} />
-          <path
-            d="M46 10 L48 6 L50 10 L54 12 L50 14 L48 18 L46 14 L42 12 Z"
-            fill={warmAccent}
-          />
+          <path d="M46 10 L48 6 L50 10 L54 12 L50 14 L48 18 L46 14 L42 12 Z" fill={warmAccent} />
         </>
       )}
 
       {state === 'success' && (
         <>
-          <path d="M23 26 Q26 22.5 29 26" stroke={inkColor} strokeWidth="2.2" fill="none" strokeLinecap="round" />
-          <path d="M35 26 Q38 22.5 41 26" stroke={inkColor} strokeWidth="2.2" fill="none" strokeLinecap="round" />
+          <path
+            d="M23 26 Q26 22.5 29 26"
+            stroke={inkColor}
+            strokeWidth="2.2"
+            fill="none"
+            strokeLinecap="round"
+          />
+          <path
+            d="M35 26 Q38 22.5 41 26"
+            stroke={inkColor}
+            strokeWidth="2.2"
+            fill="none"
+            strokeLinecap="round"
+          />
           <path
             d="M27 34 L30 37 L37 30"
             stroke={paperColor}
@@ -162,18 +183,41 @@ export function NoriAvatar({
 
       {state === 'offline' && (
         <>
-          <path d="M23 26 H29" stroke={inkColor} strokeWidth="2.2" fill="none" strokeLinecap="round" />
-          <path d="M35 26 H41" stroke={inkColor} strokeWidth="2.2" fill="none" strokeLinecap="round" />
+          <path
+            d="M23 26 H29"
+            stroke={inkColor}
+            strokeWidth="2.2"
+            fill="none"
+            strokeLinecap="round"
+          />
+          <path
+            d="M35 26 H41"
+            stroke={inkColor}
+            strokeWidth="2.2"
+            fill="none"
+            strokeLinecap="round"
+          />
         </>
       )}
 
       {state === 'sleeping' && (
         <>
-          <path d="M23 28 Q26 30 29 28" stroke={inkColor} strokeWidth="2.2" fill="none" strokeLinecap="round" />
-          <path d="M35 28 Q38 30 41 28" stroke={inkColor} strokeWidth="2.2" fill="none" strokeLinecap="round" />
+          <path
+            d="M23 28 Q26 30 29 28"
+            stroke={inkColor}
+            strokeWidth="2.2"
+            fill="none"
+            strokeLinecap="round"
+          />
+          <path
+            d="M35 28 Q38 30 41 28"
+            stroke={inkColor}
+            strokeWidth="2.2"
+            fill="none"
+            strokeLinecap="round"
+          />
         </>
       )}
     </svg>
   );
 }
-

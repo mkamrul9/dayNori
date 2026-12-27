@@ -18,7 +18,8 @@ export interface WebPushCapabilityState {
 export function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
   const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
-  const rawData = typeof atob !== 'undefined' ? atob(base64) : Buffer.from(base64, 'base64').toString('binary');
+  const rawData =
+    typeof atob !== 'undefined' ? atob(base64) : Buffer.from(base64, 'base64').toString('binary');
   const outputArray = new Uint8Array(rawData.length);
   for (let i = 0; i < rawData.length; ++i) {
     outputArray[i] = rawData.charCodeAt(i);
@@ -36,7 +37,8 @@ export function arrayBufferToBase64Url(buffer: ArrayBuffer | null): string {
   for (let i = 0; i < bytes.byteLength; i++) {
     binary += String.fromCharCode(bytes[i]!);
   }
-  const base64 = typeof btoa !== 'undefined' ? btoa(binary) : Buffer.from(binary, 'binary').toString('base64');
+  const base64 =
+    typeof btoa !== 'undefined' ? btoa(binary) : Buffer.from(binary, 'binary').toString('base64');
   return base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
@@ -106,7 +108,8 @@ export async function getWebPushCapabilityStateAsync(): Promise<WebPushCapabilit
 
   let statusDetails = '';
   if (permission === 'denied') {
-    statusDetails = 'Notifications are blocked for this site. Allow them in your browser’s site settings. Until then, reminders show inside Daynori.';
+    statusDetails =
+      'Notifications are blocked for this site. Allow them in your browser’s site settings. Until then, reminders show inside Daynori.';
   } else if (permission === 'default') {
     statusDetails = 'Turn on notifications to hear about things when they are due.';
   } else if (isSubscribed) {
@@ -482,8 +485,7 @@ export function getMobilePwaPlatformInfo(): MobilePwaPlatformInfo {
       guidanceText =
         'Notification permission is blocked. Check Chrome site settings and Android system App notification settings.';
     } else {
-      guidanceText =
-        'Android Chrome Web Push is active (best-effort delivery via Google FCM).';
+      guidanceText = 'Android Chrome Web Push is active (best-effort delivery via Google FCM).';
     }
   } else {
     if (permission === 'denied') {

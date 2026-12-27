@@ -1,12 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  View,
-  Text,
-  ScrollView,
-  StyleSheet,
-  BackHandler,
-  Pressable,
-} from 'react-native';
+import { View, Text, ScrollView, StyleSheet, BackHandler, Pressable } from 'react-native';
 import { colors, radii, spacing, type ThemeMode } from '@daynori/design-tokens';
 import {
   Icon,
@@ -61,8 +54,7 @@ export function SupportFeedbackView({
 
   const [reportType, setReportType] = useState<FeedbackReportType>('bug');
   const [draft, setDraft] = useState<FeedbackDraft>(() => createFeedbackDraft('bug'));
-  const [submissionState, setSubmissionState] =
-    useState<FeedbackClientSubmissionState>('draft');
+  const [submissionState, setSubmissionState] = useState<FeedbackClientSubmissionState>('draft');
   const [receipt, setReceipt] = useState<FeedbackReportReceipt | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [showDiagnosticsPreview, setShowDiagnosticsPreview] = useState(false);
@@ -117,9 +109,7 @@ export function SupportFeedbackView({
   const persistDraft = useCallback(
     (nextDraft: FeedbackDraft) => {
       setDraft(nextDraft);
-      defaultSecureStorage
-        .setItemAsync(storageKey, JSON.stringify(nextDraft))
-        .catch(() => {});
+      defaultSecureStorage.setItemAsync(storageKey, JSON.stringify(nextDraft)).catch(() => {});
     },
     [storageKey]
   );
@@ -232,7 +222,10 @@ export function SupportFeedbackView({
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: palette.background }]} testID="support-feedback-sheet">
+    <View
+      style={[styles.container, { backgroundColor: palette.background }]}
+      testID="support-feedback-sheet"
+    >
       {/* Header Bar */}
       <View style={[styles.header, { borderBottomColor: palette.border.subtle }]}>
         <Pressable
@@ -244,7 +237,9 @@ export function SupportFeedbackView({
           <Icon name="arrow-left" />
           <Text style={[styles.backText, { color: palette.text.primary }]}>Back</Text>
         </Pressable>
-        <Text style={[styles.headerTitle, { color: palette.text.primary }]}>Support &amp; Feedback</Text>
+        <Text style={[styles.headerTitle, { color: palette.text.primary }]}>
+          Support &amp; Feedback
+        </Text>
         <View style={{ width: 44 }} />
       </View>
 
@@ -261,7 +256,8 @@ export function SupportFeedbackView({
                 style={[
                   styles.typeButton,
                   {
-                    backgroundColor: reportType === t.value ? palette.action.primary : palette.surface,
+                    backgroundColor:
+                      reportType === t.value ? palette.action.primary : palette.surface,
                     borderColor: palette.border.subtle,
                   },
                 ]}
@@ -294,16 +290,35 @@ export function SupportFeedbackView({
               </Text>
 
               <View style={styles.receiptMetaGrid}>
-                <Text style={[styles.receiptMetaLabel, { color: palette.text.secondary }]}>Receipt ID:</Text>
-                <Text style={[styles.receiptMetaValue, { color: palette.text.primary }]}>{receipt.id}</Text>
-                <Text style={[styles.receiptMetaLabel, { color: palette.text.secondary }]}>Client ID:</Text>
-                <Text style={[styles.receiptMetaValue, { color: palette.text.primary }]}>{receipt.clientReportId}</Text>
-                <Text style={[styles.receiptMetaLabel, { color: palette.text.secondary }]}>Status:</Text>
-                <Text style={[styles.receiptMetaValue, { color: palette.status.success, fontWeight: '700' }]}>
+                <Text style={[styles.receiptMetaLabel, { color: palette.text.secondary }]}>
+                  Receipt ID:
+                </Text>
+                <Text style={[styles.receiptMetaValue, { color: palette.text.primary }]}>
+                  {receipt.id}
+                </Text>
+                <Text style={[styles.receiptMetaLabel, { color: palette.text.secondary }]}>
+                  Client ID:
+                </Text>
+                <Text style={[styles.receiptMetaValue, { color: palette.text.primary }]}>
+                  {receipt.clientReportId}
+                </Text>
+                <Text style={[styles.receiptMetaLabel, { color: palette.text.secondary }]}>
+                  Status:
+                </Text>
+                <Text
+                  style={[
+                    styles.receiptMetaValue,
+                    { color: palette.status.success, fontWeight: '700' },
+                  ]}
+                >
                   {receipt.status}
                 </Text>
-                <Text style={[styles.receiptMetaLabel, { color: palette.text.secondary }]}>Delivery:</Text>
-                <Text style={[styles.receiptMetaValue, { color: palette.text.primary }]}>{receipt.deliveryNotice}</Text>
+                <Text style={[styles.receiptMetaLabel, { color: palette.text.secondary }]}>
+                  Delivery:
+                </Text>
+                <Text style={[styles.receiptMetaValue, { color: palette.text.primary }]}>
+                  {receipt.deliveryNotice}
+                </Text>
               </View>
 
               <View style={{ marginTop: spacing.md }}>
@@ -325,10 +340,15 @@ export function SupportFeedbackView({
               <View
                 style={[
                   styles.errorBanner,
-                  { backgroundColor: palette.status.dangerBg, borderColor: palette.status.dangerBorder },
+                  {
+                    backgroundColor: palette.status.dangerBg,
+                    borderColor: palette.status.dangerBorder,
+                  },
                 ]}
               >
-                <Text style={[styles.errorText, { color: palette.status.danger }]}>{errorMessage}</Text>
+                <Text style={[styles.errorText, { color: palette.status.danger }]}>
+                  {errorMessage}
+                </Text>
                 {submissionState === 'failed_retry' && (
                   <View style={{ marginTop: spacing.xs }}>
                     <MobileButton
@@ -358,7 +378,11 @@ export function SupportFeedbackView({
             {/* Category selection */}
             <View style={styles.section}>
               <Text style={[styles.label, { color: palette.text.primary }]}>Category</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryRow}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.categoryRow}
+              >
                 {CATEGORIES_BY_TYPE[reportType].map((cat) => (
                   <Pressable
                     key={cat}
@@ -367,7 +391,10 @@ export function SupportFeedbackView({
                     style={[
                       styles.categoryChip,
                       {
-                        backgroundColor: (draft.category || 'general') === cat ? palette.action.primary : palette.surface,
+                        backgroundColor:
+                          (draft.category || 'general') === cat
+                            ? palette.action.primary
+                            : palette.surface,
                         borderColor: palette.border.subtle,
                       },
                     ]}
@@ -377,7 +404,9 @@ export function SupportFeedbackView({
                         styles.categoryChipText,
                         {
                           color:
-                            (draft.category || 'general') === cat ? palette.action.label : palette.text.primary,
+                            (draft.category || 'general') === cat
+                              ? palette.action.label
+                              : palette.text.primary,
                         },
                       ]}
                     >
@@ -444,7 +473,8 @@ export function SupportFeedbackView({
                   accessibilityLabel="Reply Email"
                 />
                 <Text style={[styles.subtext, { color: palette.text.secondary }]}>
-                  Optional. Only provide if you request a response. The login email is not assumed to be a monitored mailbox.
+                  Optional. Only provide if you request a response. The login email is not assumed
+                  to be a monitored mailbox.
                 </Text>
               </View>
             )}
@@ -456,7 +486,9 @@ export function SupportFeedbackView({
                   label="Include technical diagnostics"
                   description="Platform, version, and route template."
                   checked={draft.includeDiagnostics}
-                  onCheckedChange={(checked: boolean) => handleFieldChange('includeDiagnostics', checked)}
+                  onCheckedChange={(checked: boolean) =>
+                    handleFieldChange('includeDiagnostics', checked)
+                  }
                   themeMode={themeMode}
                 />
               </View>
@@ -467,7 +499,9 @@ export function SupportFeedbackView({
                     onPress={() => setShowDiagnosticsPreview((p) => !p)}
                   >
                     <Text style={[styles.linkText, { color: palette.action.primary }]}>
-                      {showDiagnosticsPreview ? 'Hide diagnostics details' : 'Review diagnostics payload'}
+                      {showDiagnosticsPreview
+                        ? 'Hide diagnostics details'
+                        : 'Review diagnostics payload'}
                     </Text>
                   </Pressable>
                   {showDiagnosticsPreview && (

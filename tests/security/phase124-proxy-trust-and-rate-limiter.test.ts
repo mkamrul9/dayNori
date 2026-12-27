@@ -10,10 +10,7 @@ import {
   PRIVATE_PROXY_CIDRS,
   TRUSTED_PROXY_CIDRS,
 } from '../../apps/api/src/config/trustedProxies.js';
-import {
-  ProcessLocalRateLimiter,
-  RateLimitError,
-} from '../../apps/api/src/plugins/rateLimiter.js';
+import { ProcessLocalRateLimiter, RateLimitError } from '../../apps/api/src/plugins/rateLimiter.js';
 
 function createMockReply(): { reply: FastifyReply; headers: Record<string, unknown> } {
   const headers: Record<string, unknown> = {};
@@ -332,7 +329,10 @@ describe('Phase 124: Proxy Trust, Rate Limiter Ingress Hardening & Spoofing Defe
         limiter.check(req, reply);
       }
       expect(() =>
-        limiter.check(createMockRequest({ socketIp: clientIp2, url: '/v1/deletion/request' }), reply)
+        limiter.check(
+          createMockRequest({ socketIp: clientIp2, url: '/v1/deletion/request' }),
+          reply
+        )
       ).toThrow(RateLimitError);
     });
 
@@ -368,9 +368,9 @@ describe('Phase 124: Proxy Trust, Rate Limiter Ingress Hardening & Spoofing Defe
       }
 
       // Instance 1 is exhausted
-      expect(() =>
-        instance1.check(createMockRequest({ socketIp: clientIp }), reply)
-      ).toThrow(RateLimitError);
+      expect(() => instance1.check(createMockRequest({ socketIp: clientIp }), reply)).toThrow(
+        RateLimitError
+      );
 
       // Because instance 2 has a separate in-memory bucket, it still allows requests
       // This proves that effective cluster throughput is N * maxRequests
@@ -380,9 +380,9 @@ describe('Phase 124: Proxy Trust, Rate Limiter Ingress Hardening & Spoofing Defe
       }
 
       // After 5 requests on instance 2, it is also exhausted
-      expect(() =>
-        instance2.check(createMockRequest({ socketIp: clientIp }), reply)
-      ).toThrow(RateLimitError);
+      expect(() => instance2.check(createMockRequest({ socketIp: clientIp }), reply)).toThrow(
+        RateLimitError
+      );
     });
   });
 });

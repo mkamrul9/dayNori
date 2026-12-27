@@ -81,7 +81,9 @@ describe('Phase 118: Web-Core Production Startup, Health, and Gating Tests', () 
     expect(listing.length).toBeGreaterThan(100);
 
     // Verify .next/cache is strictly excluded
-    const cacheEntries = listing.filter((entry) => entry.startsWith('.next/cache/') || entry.includes('/cache/webpack'));
+    const cacheEntries = listing.filter(
+      (entry) => entry.startsWith('.next/cache/') || entry.includes('/cache/webpack')
+    );
     expect(cacheEntries.length).toBe(0);
 
     // Verify required runtime files exist

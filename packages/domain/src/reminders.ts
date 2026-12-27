@@ -11,13 +11,7 @@ export type QuietHoursBehavior = 'defer' | 'allow' | 'drop';
 export type ReminderPrivacyLevel = 'generic' | 'detailed';
 export type ReminderChannel = 'in_app' | 'push' | 'local';
 export type ReminderInstanceStatus =
-  | 'scheduled'
-  | 'snoozed'
-  | 'processing'
-  | 'dispatched'
-  | 'invalidated'
-  | 'dismissed'
-  | 'observed';
+  'scheduled' | 'snoozed' | 'processing' | 'dispatched' | 'invalidated' | 'dismissed' | 'observed';
 
 export interface ReminderRule {
   id: string;
@@ -114,7 +108,10 @@ export function isTimeInQuietHours(timeUtc: string | Date, config: QuietHoursCon
  * Calculates the next UTC instant when quiet hours end.
  * If currently in quiet hours (e.g. 22:00 to 08:00), returns the instant corresponding to 08:00 in the target timezone.
  */
-export function calculateNextQuietHoursEnd(timeUtc: string | Date, config: QuietHoursConfig): string {
+export function calculateNextQuietHoursEnd(
+  timeUtc: string | Date,
+  config: QuietHoursConfig
+): string {
   const dateObj = typeof timeUtc === 'string' ? new Date(timeUtc) : timeUtc;
   const tz = config.timezone && isValidIanaTimezone(config.timezone) ? config.timezone : 'UTC';
   const localParts = getCalendarDateTimeParts(dateObj, tz);
@@ -140,7 +137,10 @@ export function calculateNextQuietHoursEnd(timeUtc: string | Date, config: Quiet
     return disambig.utcTimestamp;
   }
   if (disambig.type === 'nonexistent') {
-    return disambig.suggestedUtcTimestamp || new Date(`${targetDate}T${config.end}:00.000Z`).toISOString();
+    return (
+      disambig.suggestedUtcTimestamp ||
+      new Date(`${targetDate}T${config.end}:00.000Z`).toISOString()
+    );
   }
   return disambig.earlierUtcTimestamp;
 }
@@ -215,7 +215,11 @@ export function materializeReminderOccurrences(params: {
     }
   }
 
-  const results: Array<{ occurrenceKey: string; scheduledAt: string; originalScheduledAt: string }> = [];
+  const results: Array<{
+    occurrenceKey: string;
+    scheduledAt: string;
+    originalScheduledAt: string;
+  }> = [];
 
   // 1. One-time offset before due/start timestamp (for non-recurrent rules)
   if (rule.recurrence === 'none') {
@@ -236,12 +240,17 @@ export function materializeReminderOccurrences(params: {
       }
     } else if (target.startDate && rule.scheduleTime) {
       // Date-only target with fixed schedule time
-      const disambig = checkLocalTimeDisambiguation(target.startDate, rule.scheduleTime, rule.timezone);
+      const disambig = checkLocalTimeDisambiguation(
+        target.startDate,
+        rule.scheduleTime,
+        rule.timezone
+      );
       const scheduledIso =
         disambig.type === 'exact'
           ? disambig.utcTimestamp
           : disambig.type === 'nonexistent'
-            ? disambig.suggestedUtcTimestamp || new Date(`${target.startDate}T${rule.scheduleTime}:00.000Z`).toISOString()
+            ? disambig.suggestedUtcTimestamp ||
+              new Date(`${target.startDate}T${rule.scheduleTime}:00.000Z`).toISOString()
             : disambig.earlierUtcTimestamp;
 
       results.push({
@@ -277,7 +286,11 @@ export function materializeReminderOccurrences(params: {
       if (routine.frequency === 'weekdays' && !hasChosenDays && (utcDay === 0 || utcDay === 6)) {
         continue;
       }
-      if (routine.weekdays && routine.weekdays.length > 0 && !routine.weekdays.includes(isoWeekday)) {
+      if (
+        routine.weekdays &&
+        routine.weekdays.length > 0 &&
+        !routine.weekdays.includes(isoWeekday)
+      ) {
         continue;
       }
 
@@ -286,7 +299,8 @@ export function materializeReminderOccurrences(params: {
         disambig.type === 'exact'
           ? disambig.utcTimestamp
           : disambig.type === 'nonexistent'
-            ? disambig.suggestedUtcTimestamp || new Date(`${candidateDate}T${timeStr}:00.000Z`).toISOString()
+            ? disambig.suggestedUtcTimestamp ||
+              new Date(`${candidateDate}T${timeStr}:00.000Z`).toISOString()
             : disambig.earlierUtcTimestamp;
 
       const scheduledMs = new Date(scheduledIso).getTime() - (rule.offsetMinutes ?? 0) * 60 * 1000;
@@ -317,7 +331,9 @@ export function materializeReminderOccurrences(params: {
 
     if (rule.recurrence === 'weekly') {
       // Once per week matching target start day or day 1
-      const ruleDay = target.startDate ? new Date(`${target.startDate}T12:00:00.000Z`).getUTCDay() : 1;
+      const ruleDay = target.startDate
+        ? new Date(`${target.startDate}T12:00:00.000Z`).getUTCDay()
+        : 1;
       if (dayOfWeek !== ruleDay) {
         continue;
       }
@@ -328,7 +344,8 @@ export function materializeReminderOccurrences(params: {
       disambig.type === 'exact'
         ? disambig.utcTimestamp
         : disambig.type === 'nonexistent'
-          ? disambig.suggestedUtcTimestamp || new Date(`${candidateDate}T${timeStr}:00.000Z`).toISOString()
+          ? disambig.suggestedUtcTimestamp ||
+            new Date(`${candidateDate}T${timeStr}:00.000Z`).toISOString()
           : disambig.earlierUtcTimestamp;
 
     const scheduledMs = new Date(scheduledIso).getTime();
@@ -364,11 +381,7 @@ export function redactReminderPayload(params: {
 
   // Detailed mode: includes item title, but redacts body to avoid exposing sensitive text
   const typeLabel =
-    targetType === 'task'
-      ? 'Task'
-      : targetType === 'routine'
-        ? 'Routine'
-        : 'Calendar Event';
+    targetType === 'task' ? 'Task' : targetType === 'routine' ? 'Routine' : 'Calendar Event';
 
   return {
     title: `${typeLabel}: ${title.slice(0, 80)}`,

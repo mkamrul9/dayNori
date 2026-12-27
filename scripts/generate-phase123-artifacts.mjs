@@ -34,7 +34,10 @@ for (const f of untracked) {
   untrackedByDirectory[top] = (untrackedByDirectory[top] || 0) + 1;
 }
 
-const dialogDiff = execSync('git diff packages/ui-web/src/Dialog.tsx', { cwd: REPO_ROOT, encoding: 'utf8' });
+const dialogDiff = execSync('git diff packages/ui-web/src/Dialog.tsx', {
+  cwd: REPO_ROOT,
+  encoding: 'utf8',
+});
 
 const inventory = {
   phase: '123',
@@ -52,15 +55,18 @@ const inventory = {
     {
       file: 'packages/ui-web/src/Dialog.tsx',
       status: 'TRACKED_MODIFIED_UNCOMMITTED',
-      natureOfChange: 'Theme-aware modal backdrop color, backdrop blur (3px), border, and shadow adjustments',
-      impactOnRc5: 'ABSENT from rc5. The rc5 web archive was compiled from apps/web/.next without these packages/ui-web updates.',
+      natureOfChange:
+        'Theme-aware modal backdrop color, backdrop blur (3px), border, and shadow adjustments',
+      impactOnRc5:
+        'ABSENT from rc5. The rc5 web archive was compiled from apps/web/.next without these packages/ui-web updates.',
       diffSnippet: dialogDiff.slice(0, 500),
     },
     {
       file: 'infra/supabase/migrations/00077_moderation_takedown_enforcement.sql',
       status: 'TRACKED_MODIFIED_UNCOMMITTED',
       natureOfChange: 'Database migration for automated content moderation takedowns',
-      impactOnRc5: 'ABSENT from rc5. Staging Supabase database runs migrations through 00069 only (preflight db-roles check confirms).',
+      impactOnRc5:
+        'ABSENT from rc5. Staging Supabase database runs migrations through 00069 only (preflight db-roles check confirms).',
     },
     {
       file: 'assets/brand/nori/nori-geometry.json',
@@ -92,7 +98,10 @@ fs.writeFileSync(
 );
 
 // 2. Preflight Reconciliation Record
-execSync('node scripts/release-preflight.mjs --allow-partial-local', { cwd: REPO_ROOT, encoding: 'utf8' });
+execSync('node scripts/release-preflight.mjs --allow-partial-local', {
+  cwd: REPO_ROOT,
+  encoding: 'utf8',
+});
 const preflightJson = JSON.parse(
   fs.readFileSync(path.join(REPO_ROOT, 'artifacts', 'release', 'preflight-last.json'), 'utf8')
 );
@@ -148,18 +157,28 @@ const reclassificationMatrix = {
         'scripts/run-phase119-https-staging-verification.mjs lines 388-403 executed fs.existsSync(path.join(REPO_ROOT, "docs", "engineering", "backup-and-recovery.md")). No database restoration drill was executed on hosted staging.',
       honestReclassifiedClaim:
         'Documentation and runbook protocol existence verification (docs/engineering/backup-and-recovery.md Section 4.2). Live database restore drill was NOT executed.',
-      prohibitedLabels: ['restore drill verified', 'staging restore drill', 'recovery drill passed'],
-      approvedLabel: 'runbook documentation verification (evidence-backupRecoveryEvidence remains blocked)',
+      prohibitedLabels: [
+        'restore drill verified',
+        'staging restore drill',
+        'recovery drill passed',
+      ],
+      approvedLabel:
+        'runbook documentation verification (evidence-backupRecoveryEvidence remains blocked)',
     },
     {
       phase: '121',
       claimCategory: 'Staging Performance and Capacity',
-      previousOverclaim: 'Production-scale load testing and capacity envelope verification for 10,000 users',
+      previousOverclaim:
+        'Production-scale load testing and capacity envelope verification for 10,000 users',
       actualAssertionInScript:
         'scripts/run-phase121-load-testing.mjs executed ~140 HTTP GET requests to health endpoints (/health, /v1/health, /api/health) and static assets (/, /offline-shell.html) with simulated delay. No authenticated database queries or transactional writes were executed at scale.',
       honestReclassifiedClaim:
         'Health-endpoint throughput profiling, proxy rate-limiter boundary verification, and mathematical queuing capacity modeling under Bangladesh network conditions (~140 health requests). Transactional database load testing for 10,000 users remains unexecuted.',
-      prohibitedLabels: ['proof of 10,000-user capacity', '10,000-user load test', '10k capacity proven'],
+      prohibitedLabels: [
+        'proof of 10,000-user capacity',
+        '10,000-user load test',
+        '10k capacity proven',
+      ],
       approvedLabel: 'health-request runs and mathematical capacity modeling',
     },
     {
@@ -171,7 +190,11 @@ const reclassificationMatrix = {
         'tests/release/phase122-launch-package-and-governance.test.ts asserted presence of launch package and release document reconciliation.',
       honestReclassifiedClaim:
         'Consolidated reclassified evidence: 10 page checks, runbook documentation verification, and health runs with mathematical models. Reconciled release documents to confirm 13 preflight gates remain blocked, including backupRecoveryEvidence and owner launch authorization.',
-      prohibitedLabels: ['all staging gates passed', 'restore drill verified in package', 'proven 10k capacity in package'],
+      prohibitedLabels: [
+        'all staging gates passed',
+        'restore drill verified in package',
+        'proven 10k capacity in package',
+      ],
       approvedLabel: 'reconciled launch package with transparent blocked gates',
     },
   ],

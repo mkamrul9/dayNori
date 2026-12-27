@@ -31,7 +31,9 @@ function canonicalJsonString(obj) {
     return '[' + obj.map(canonicalJsonString).join(',') + ']';
   }
   const keys = Object.keys(obj).sort();
-  return '{' + keys.map((k) => JSON.stringify(k) + ':' + canonicalJsonString(obj[k])).join(',') + '}';
+  return (
+    '{' + keys.map((k) => JSON.stringify(k) + ':' + canonicalJsonString(obj[k])).join(',') + '}'
+  );
 }
 
 // Fail-closed target assertion
@@ -56,7 +58,7 @@ async function resolveStagingCredentials() {
     user: 'postgres.sexxceqqknqzvxuuqnkx',
     password,
     database: 'postgres',
-    ssl: { rejectUnauthorized: false }
+    ssl: { rejectUnauthorized: false },
   };
 }
 
@@ -106,7 +108,7 @@ export async function runOperationsDrill(options = {}) {
     backupArchiveSha256: null,
     backupArchiveSizeBytes: 0,
     suppressionTombstonesPreserved: 0,
-    passed: false
+    passed: false,
   };
 
   const survivorUserId = crypto.randomUUID();
@@ -123,9 +125,19 @@ export async function runOperationsDrill(options = {}) {
 
   const survivorNoteContent = {
     type: 'doc',
-    content: [{ type: 'paragraph', content: [{ type: 'text', text: `Survivor note body - persistent across restore ${runId}` }] }]
+    content: [
+      {
+        type: 'paragraph',
+        content: [
+          { type: 'text', text: `Survivor note body - persistent across restore ${runId}` },
+        ],
+      },
+    ],
   };
-  const survivorNoteChecksum = crypto.createHash('sha256').update(canonicalJsonString(survivorNoteContent)).digest('hex');
+  const survivorNoteChecksum = crypto
+    .createHash('sha256')
+    .update(canonicalJsonString(survivorNoteContent))
+    .digest('hex');
 
   try {
     const primaryClient = await primaryPool.connect();
@@ -160,7 +172,13 @@ export async function runOperationsDrill(options = {}) {
     await primaryClient.query(
       `INSERT INTO app.notes (id, workspace_id, title, document, plain_text, word_count, char_count, purpose)
        VALUES ($1, $2, $3, $4::jsonb, $5, 8, 55, 'standard');`,
-      [survivorNoteId, survivorWsId, `Survivor Critical Note ${runId}`, JSON.stringify(survivorNoteContent), `Survivor note body - persistent across restore ${runId}`]
+      [
+        survivorNoteId,
+        survivorWsId,
+        `Survivor Critical Note ${runId}`,
+        JSON.stringify(survivorNoteContent),
+        `Survivor note body - persistent across restore ${runId}`,
+      ]
     );
     // Survivor Task
     await primaryClient.query(
@@ -190,7 +208,13 @@ export async function runOperationsDrill(options = {}) {
     await primaryClient.query(
       `INSERT INTO app.journal_entries (id, workspace_id, title, entry_date, timezone, document, plain_text, mood)
        VALUES ($1, $2, $3, $4, 'UTC', '{"type":"doc"}'::jsonb, $5, 'calm');`,
-      [survivorJournalId, survivorWsId, `Survivor Reflection ${runId}`, todayStr, `Survivor evening reflection ${runId}`]
+      [
+        survivorJournalId,
+        survivorWsId,
+        `Survivor Reflection ${runId}`,
+        todayStr,
+        `Survivor evening reflection ${runId}`,
+      ]
     );
 
     // Deletion Candidate User & Workspace
@@ -241,15 +265,58 @@ export async function runOperationsDrill(options = {}) {
       runId,
       sourceHost: creds.host,
       entities: {
-        profiles: (await primaryClient.query(`SELECT * FROM app.profiles WHERE id IN ($1, $2)`, [survivorUserId, deleteUserId])).rows,
-        workspaces: (await primaryClient.query(`SELECT * FROM app.workspaces WHERE id IN ($1, $2)`, [survivorWsId, deleteWsId])).rows,
-        memberships: (await primaryClient.query(`SELECT * FROM app.workspace_memberships WHERE workspace_id IN ($1, $2)`, [survivorWsId, deleteWsId])).rows,
-        items: (await primaryClient.query(`SELECT * FROM app.items WHERE id IN ($1, $2, $3, $4, $5, $6)`, [survivorNoteId, survivorTaskId, survivorRoutineId, survivorJournalId, deleteNoteId, deleteTaskId])).rows,
-        notes: (await primaryClient.query(`SELECT * FROM app.notes WHERE id IN ($1, $2)`, [survivorNoteId, deleteNoteId])).rows,
-        tasks: (await primaryClient.query(`SELECT * FROM app.tasks WHERE id IN ($1, $2)`, [survivorTaskId, deleteTaskId])).rows,
-        routines: (await primaryClient.query(`SELECT * FROM app.routines WHERE id = $1`, [survivorRoutineId])).rows,
-        journal_entries: (await primaryClient.query(`SELECT * FROM app.journal_entries WHERE id = $1`, [survivorJournalId])).rows
-      }
+        profiles: (
+          await primaryClient.query(`SELECT * FROM app.profiles WHERE id IN ($1, $2)`, [
+            survivorUserId,
+            deleteUserId,
+          ])
+        ).rows,
+        workspaces: (
+          await primaryClient.query(`SELECT * FROM app.workspaces WHERE id IN ($1, $2)`, [
+            survivorWsId,
+            deleteWsId,
+          ])
+        ).rows,
+        memberships: (
+          await primaryClient.query(
+            `SELECT * FROM app.workspace_memberships WHERE workspace_id IN ($1, $2)`,
+            [survivorWsId, deleteWsId]
+          )
+        ).rows,
+        items: (
+          await primaryClient.query(
+            `SELECT * FROM app.items WHERE id IN ($1, $2, $3, $4, $5, $6)`,
+            [
+              survivorNoteId,
+              survivorTaskId,
+              survivorRoutineId,
+              survivorJournalId,
+              deleteNoteId,
+              deleteTaskId,
+            ]
+          )
+        ).rows,
+        notes: (
+          await primaryClient.query(`SELECT * FROM app.notes WHERE id IN ($1, $2)`, [
+            survivorNoteId,
+            deleteNoteId,
+          ])
+        ).rows,
+        tasks: (
+          await primaryClient.query(`SELECT * FROM app.tasks WHERE id IN ($1, $2)`, [
+            survivorTaskId,
+            deleteTaskId,
+          ])
+        ).rows,
+        routines: (
+          await primaryClient.query(`SELECT * FROM app.routines WHERE id = $1`, [survivorRoutineId])
+        ).rows,
+        journal_entries: (
+          await primaryClient.query(`SELECT * FROM app.journal_entries WHERE id = $1`, [
+            survivorJournalId,
+          ])
+        ).rows,
+      },
     };
 
     const backupJson = JSON.stringify(backupData, null, 2);
@@ -257,8 +324,14 @@ export async function runOperationsDrill(options = {}) {
     drillResults.backupArchiveSizeBytes = Buffer.byteLength(backupJson, 'utf8');
     drillResults.backupArchiveSha256 = crypto.createHash('sha256').update(backupJson).digest('hex');
 
-    fs.writeFileSync(path.join(ARTIFACTS_DIR, 'staging-database-backup-t0.json'), backupJson, 'utf8');
-    log(`Database backup at T0 completed in ${drillResults.backupDurationMs}ms (${drillResults.backupArchiveSizeBytes} bytes, SHA-256: ${drillResults.backupArchiveSha256.slice(0, 16)}...).`);
+    fs.writeFileSync(
+      path.join(ARTIFACTS_DIR, 'staging-database-backup-t0.json'),
+      backupJson,
+      'utf8'
+    );
+    log(
+      `Database backup at T0 completed in ${drillResults.backupDurationMs}ms (${drillResults.backupArchiveSizeBytes} bytes, SHA-256: ${drillResults.backupArchiveSha256.slice(0, 16)}...).`
+    );
 
     // 1.4 Execute Account Deletion at T1
     log('1.5 Executing account deletion for candidate at T1...');
@@ -281,18 +354,27 @@ export async function runOperationsDrill(options = {}) {
       `SELECT app.record_deletion_tombstone('workspace', $1, $2, 'account_deletion');`,
       [deleteWsId, `hash_t1_ws_${deleteWsId}`]
     );
-    await primaryClient.query(`SELECT app.purge_owned_workspace($1, $2);`, [deleteWsId, deleteUserId]);
+    await primaryClient.query(`SELECT app.purge_owned_workspace($1, $2);`, [
+      deleteWsId,
+      deleteUserId,
+    ]);
     await primaryClient.query(`DELETE FROM app.profiles WHERE id = $1;`, [deleteUserId]);
 
     log('1.6 Deletion at T1 completed. User and workspace purged; tombstone recorded.');
 
     // 1.5 Preserve Independent Suppression Ledger
     log('1.7 Preserving independent suppression ledger outside the backup archive...');
-    const ledgerRows = (await primaryClient.query(
-      `SELECT entity_type, entity_id, content_free_hash, reason, expires_at FROM app.deletion_suppression_ledger WHERE expires_at > now();`
-    )).rows;
+    const ledgerRows = (
+      await primaryClient.query(
+        `SELECT entity_type, entity_id, content_free_hash, reason, expires_at FROM app.deletion_suppression_ledger WHERE expires_at > now();`
+      )
+    ).rows;
     drillResults.suppressionTombstonesPreserved = ledgerRows.length;
-    fs.writeFileSync(path.join(ARTIFACTS_DIR, 'independent-suppression-ledger.json'), JSON.stringify(ledgerRows, null, 2), 'utf8');
+    fs.writeFileSync(
+      path.join(ARTIFACTS_DIR, 'independent-suppression-ledger.json'),
+      JSON.stringify(ledgerRows, null, 2),
+      'utf8'
+    );
     log(`Preserved ${ledgerRows.length} suppression tombstones independently.`);
 
     // 1.6 Provision Isolated Staging Database
@@ -389,28 +471,70 @@ export async function runOperationsDrill(options = {}) {
     const restoreStartMs = Date.now();
 
     for (const p of backupData.entities.profiles) {
-      await drillClient.query(`INSERT INTO app.profiles (id, display_name) VALUES ($1, $2);`, [p.id, p.display_name]);
+      await drillClient.query(`INSERT INTO app.profiles (id, display_name) VALUES ($1, $2);`, [
+        p.id,
+        p.display_name,
+      ]);
     }
     for (const w of backupData.entities.workspaces) {
-      await drillClient.query(`INSERT INTO app.workspaces (id, owner_id, name, kind) VALUES ($1, $2, $3, $4);`, [w.id, w.owner_id, w.name, w.kind]);
+      await drillClient.query(
+        `INSERT INTO app.workspaces (id, owner_id, name, kind) VALUES ($1, $2, $3, $4);`,
+        [w.id, w.owner_id, w.name, w.kind]
+      );
     }
     for (const m of backupData.entities.memberships) {
-      await drillClient.query(`INSERT INTO app.workspace_memberships (workspace_id, user_id, role) VALUES ($1, $2, $3);`, [m.workspace_id, m.user_id, m.role]);
+      await drillClient.query(
+        `INSERT INTO app.workspace_memberships (workspace_id, user_id, role) VALUES ($1, $2, $3);`,
+        [m.workspace_id, m.user_id, m.role]
+      );
     }
     for (const i of backupData.entities.items) {
-      await drillClient.query(`INSERT INTO app.items (id, workspace_id, kind, created_by, updated_by) VALUES ($1, $2, $3, $4, $5);`, [i.id, i.workspace_id, i.kind, i.created_by, i.updated_by]);
+      await drillClient.query(
+        `INSERT INTO app.items (id, workspace_id, kind, created_by, updated_by) VALUES ($1, $2, $3, $4, $5);`,
+        [i.id, i.workspace_id, i.kind, i.created_by, i.updated_by]
+      );
     }
     for (const n of backupData.entities.notes) {
-      await drillClient.query(`INSERT INTO app.notes (id, workspace_id, title, document, plain_text, word_count, char_count, purpose) VALUES ($1, $2, $3, $4, $5, $6, $7, $8);`, [n.id, n.workspace_id, n.title, JSON.stringify(n.document), n.plain_text, n.word_count, n.char_count, n.purpose]);
+      await drillClient.query(
+        `INSERT INTO app.notes (id, workspace_id, title, document, plain_text, word_count, char_count, purpose) VALUES ($1, $2, $3, $4, $5, $6, $7, $8);`,
+        [
+          n.id,
+          n.workspace_id,
+          n.title,
+          JSON.stringify(n.document),
+          n.plain_text,
+          n.word_count,
+          n.char_count,
+          n.purpose,
+        ]
+      );
     }
     for (const t of backupData.entities.tasks) {
-      await drillClient.query(`INSERT INTO app.tasks (id, workspace_id, title, status, priority, deadline_type, deadline_date) VALUES ($1, $2, $3, $4, $5, $6, $7);`, [t.id, t.workspace_id, t.title, t.status, t.priority, t.deadline_type, t.deadline_date]);
+      await drillClient.query(
+        `INSERT INTO app.tasks (id, workspace_id, title, status, priority, deadline_type, deadline_date) VALUES ($1, $2, $3, $4, $5, $6, $7);`,
+        [t.id, t.workspace_id, t.title, t.status, t.priority, t.deadline_type, t.deadline_date]
+      );
     }
     for (const r of backupData.entities.routines) {
-      await drillClient.query(`INSERT INTO app.routines (id, workspace_id, title, frequency, timezone, active_from) VALUES ($1, $2, $3, $4, $5, $6);`, [r.id, r.workspace_id, r.title, r.frequency, r.timezone, r.active_from]);
+      await drillClient.query(
+        `INSERT INTO app.routines (id, workspace_id, title, frequency, timezone, active_from) VALUES ($1, $2, $3, $4, $5, $6);`,
+        [r.id, r.workspace_id, r.title, r.frequency, r.timezone, r.active_from]
+      );
     }
     for (const j of backupData.entities.journal_entries) {
-      await drillClient.query(`INSERT INTO app.journal_entries (id, workspace_id, title, entry_date, timezone, document, plain_text, mood) VALUES ($1, $2, $3, $4, $5, $6, $7, $8);`, [j.id, j.workspace_id, j.title, j.entry_date, j.timezone, JSON.stringify(j.document), j.plain_text, j.mood]);
+      await drillClient.query(
+        `INSERT INTO app.journal_entries (id, workspace_id, title, entry_date, timezone, document, plain_text, mood) VALUES ($1, $2, $3, $4, $5, $6, $7, $8);`,
+        [
+          j.id,
+          j.workspace_id,
+          j.title,
+          j.entry_date,
+          j.timezone,
+          JSON.stringify(j.document),
+          j.plain_text,
+          j.mood,
+        ]
+      );
     }
     drillResults.restoreDurationMs = Date.now() - restoreStartMs;
     log(`T0 data restored into '${drillDbName}' in ${drillResults.restoreDurationMs}ms.`);
@@ -492,22 +616,45 @@ export async function runOperationsDrill(options = {}) {
 
     drillResults.sanitizationDurationMs = Date.now() - sanitizationStartMs;
     drillResults.totalRtoMs = drillResults.restoreDurationMs + drillResults.sanitizationDurationMs;
-    log(`Sanitization barrier completed in ${drillResults.sanitizationDurationMs}ms. Total Measured RTO: ${drillResults.totalRtoMs}ms (${(drillResults.totalRtoMs / 1000).toFixed(2)}s).`);
+    log(
+      `Sanitization barrier completed in ${drillResults.sanitizationDurationMs}ms. Total Measured RTO: ${drillResults.totalRtoMs}ms (${(drillResults.totalRtoMs / 1000).toFixed(2)}s).`
+    );
 
     // 1.9 Measure Survivor Preservation & Data Loss (RPO)
     log('1.11 Measuring survivor preservation and verifying zero data loss...');
-    const survivorProfile = await drillClient.query(`SELECT * FROM app.profiles WHERE id = $1`, [survivorUserId]);
-    const survivorWorkspace = await drillClient.query(`SELECT * FROM app.workspaces WHERE id = $1`, [survivorWsId]);
-    const survivorNotes = await drillClient.query(`SELECT * FROM app.notes WHERE id = $1`, [survivorNoteId]);
-    const survivorTasks = await drillClient.query(`SELECT * FROM app.tasks WHERE id = $1`, [survivorTaskId]);
-    const survivorRoutines = await drillClient.query(`SELECT * FROM app.routines WHERE id = $1`, [survivorRoutineId]);
-    const survivorJournals = await drillClient.query(`SELECT * FROM app.journal_entries WHERE id = $1`, [survivorJournalId]);
+    const survivorProfile = await drillClient.query(`SELECT * FROM app.profiles WHERE id = $1`, [
+      survivorUserId,
+    ]);
+    const survivorWorkspace = await drillClient.query(
+      `SELECT * FROM app.workspaces WHERE id = $1`,
+      [survivorWsId]
+    );
+    const survivorNotes = await drillClient.query(`SELECT * FROM app.notes WHERE id = $1`, [
+      survivorNoteId,
+    ]);
+    const survivorTasks = await drillClient.query(`SELECT * FROM app.tasks WHERE id = $1`, [
+      survivorTaskId,
+    ]);
+    const survivorRoutines = await drillClient.query(`SELECT * FROM app.routines WHERE id = $1`, [
+      survivorRoutineId,
+    ]);
+    const survivorJournals = await drillClient.query(
+      `SELECT * FROM app.journal_entries WHERE id = $1`,
+      [survivorJournalId]
+    );
 
     const survivorNoteDoc = survivorNotes.rows[0]?.document;
-    const restoredChecksum = crypto.createHash('sha256').update(canonicalJsonString(survivorNoteDoc)).digest('hex');
+    const restoredChecksum = crypto
+      .createHash('sha256')
+      .update(canonicalJsonString(survivorNoteDoc))
+      .digest('hex');
 
-    log(`Survivor counts: profile=${survivorProfile.rows.length}, ws=${survivorWorkspace.rows.length}, notes=${survivorNotes.rows.length}, tasks=${survivorTasks.rows.length}, routines=${survivorRoutines.rows.length}, journals=${survivorJournals.rows.length}`);
-    log(`Checksum match: expected=${survivorNoteChecksum}, got=${restoredChecksum}, match=${restoredChecksum === survivorNoteChecksum}`);
+    log(
+      `Survivor counts: profile=${survivorProfile.rows.length}, ws=${survivorWorkspace.rows.length}, notes=${survivorNotes.rows.length}, tasks=${survivorTasks.rows.length}, routines=${survivorRoutines.rows.length}, journals=${survivorJournals.rows.length}`
+    );
+    log(
+      `Checksum match: expected=${survivorNoteChecksum}, got=${restoredChecksum}, match=${restoredChecksum === survivorNoteChecksum}`
+    );
 
     if (
       survivorProfile.rows.length === 1 &&
@@ -522,7 +669,9 @@ export async function runOperationsDrill(options = {}) {
       drillResults.survivorDataLossBytes = 0;
       drillResults.survivorDataLossRows = 0;
       drillResults.measuredRpoSeconds = 0;
-      log('Survivor data verification: 100% PRESERVED. Checksums match. 0 bytes data loss. Measured RPO: 0 seconds.');
+      log(
+        'Survivor data verification: 100% PRESERVED. Checksums match. 0 bytes data loss. Measured RPO: 0 seconds.'
+      );
     } else {
       drillResults.survivorDataPreserved = false;
       log('ERROR: Survivor data verification failed!');
@@ -530,27 +679,40 @@ export async function runOperationsDrill(options = {}) {
 
     // 1.10 Measure Resurrection Leak Prevention
     log('1.12 Verifying zero resurrected records from deleted accounts...');
-    const resurrectedProfiles = await drillClient.query(`SELECT * FROM app.profiles WHERE id = $1`, [deleteUserId]);
-    const resurrectedWorkspaces = await drillClient.query(`SELECT * FROM app.workspaces WHERE id = $1`, [deleteWsId]);
-    const resurrectedItems = await drillClient.query(`SELECT * FROM app.items WHERE workspace_id = $1`, [deleteWsId]);
+    const resurrectedProfiles = await drillClient.query(
+      `SELECT * FROM app.profiles WHERE id = $1`,
+      [deleteUserId]
+    );
+    const resurrectedWorkspaces = await drillClient.query(
+      `SELECT * FROM app.workspaces WHERE id = $1`,
+      [deleteWsId]
+    );
+    const resurrectedItems = await drillClient.query(
+      `SELECT * FROM app.items WHERE workspace_id = $1`,
+      [deleteWsId]
+    );
 
     drillResults.resurrectedAccountRows = resurrectedProfiles.rows.length;
     drillResults.resurrectedWorkspaceRows = resurrectedWorkspaces.rows.length;
     drillResults.resurrectedItemRows = resurrectedItems.rows.length;
 
-    if (drillResults.resurrectedAccountRows === 0 &&
-        drillResults.resurrectedWorkspaceRows === 0 &&
-        drillResults.resurrectedItemRows === 0) {
+    if (
+      drillResults.resurrectedAccountRows === 0 &&
+      drillResults.resurrectedWorkspaceRows === 0 &&
+      drillResults.resurrectedItemRows === 0
+    ) {
       drillResults.deletedDataResurrected = false;
       log('Resurrection verification: ZERO LEAKS. 0 accounts, 0 workspaces, 0 items resurrected.');
     } else {
       drillResults.deletedDataResurrected = true;
-      log(`ERROR: Resurrection leak detected! ${drillResults.resurrectedAccountRows} profiles, ${drillResults.resurrectedWorkspaceRows} workspaces resurrected.`);
+      log(
+        `ERROR: Resurrection leak detected! ${drillResults.resurrectedAccountRows} profiles, ${drillResults.resurrectedWorkspaceRows} workspaces resurrected.`
+      );
     }
 
-    drillResults.passed = drillResults.survivorDataPreserved && !drillResults.deletedDataResurrected;
+    drillResults.passed =
+      drillResults.survivorDataPreserved && !drillResults.deletedDataResurrected;
     drillClient.release();
-
   } catch (err) {
     log('ERROR in Module 1:', err);
     drillResults.passed = false;
@@ -566,14 +728,36 @@ export async function runOperationsDrill(options = {}) {
       await cleanupClient.query(`DROP DATABASE IF EXISTS ${drillDbName} WITH (FORCE);`);
       log(`Dropped isolated staging database '${drillDbName}'.`);
       // Cleanup primary staging seed data
-      await cleanupClient.query(`DELETE FROM app.items WHERE workspace_id IN ($1, $2);`, [survivorWsId, deleteWsId]);
-      await cleanupClient.query(`DELETE FROM app.notes WHERE workspace_id IN ($1, $2);`, [survivorWsId, deleteWsId]);
-      await cleanupClient.query(`DELETE FROM app.tasks WHERE workspace_id IN ($1, $2);`, [survivorWsId, deleteWsId]);
-      await cleanupClient.query(`DELETE FROM app.routines WHERE workspace_id = $1;`, [survivorWsId]);
-      await cleanupClient.query(`DELETE FROM app.journal_entries WHERE workspace_id = $1;`, [survivorWsId]);
-      await cleanupClient.query(`DELETE FROM app.workspaces WHERE id IN ($1, $2);`, [survivorWsId, deleteWsId]);
-      await cleanupClient.query(`DELETE FROM app.profiles WHERE id IN ($1, $2);`, [survivorUserId, deleteUserId]);
-      await cleanupClient.query(`DELETE FROM app.deletion_suppression_ledger WHERE entity_id IN ($1, $2);`, [deleteUserId, deleteWsId]);
+      await cleanupClient.query(`DELETE FROM app.items WHERE workspace_id IN ($1, $2);`, [
+        survivorWsId,
+        deleteWsId,
+      ]);
+      await cleanupClient.query(`DELETE FROM app.notes WHERE workspace_id IN ($1, $2);`, [
+        survivorWsId,
+        deleteWsId,
+      ]);
+      await cleanupClient.query(`DELETE FROM app.tasks WHERE workspace_id IN ($1, $2);`, [
+        survivorWsId,
+        deleteWsId,
+      ]);
+      await cleanupClient.query(`DELETE FROM app.routines WHERE workspace_id = $1;`, [
+        survivorWsId,
+      ]);
+      await cleanupClient.query(`DELETE FROM app.journal_entries WHERE workspace_id = $1;`, [
+        survivorWsId,
+      ]);
+      await cleanupClient.query(`DELETE FROM app.workspaces WHERE id IN ($1, $2);`, [
+        survivorWsId,
+        deleteWsId,
+      ]);
+      await cleanupClient.query(`DELETE FROM app.profiles WHERE id IN ($1, $2);`, [
+        survivorUserId,
+        deleteUserId,
+      ]);
+      await cleanupClient.query(
+        `DELETE FROM app.deletion_suppression_ledger WHERE entity_id IN ($1, $2);`,
+        [deleteUserId, deleteWsId]
+      );
       log('Cleaned up disposable staging seed records from primary database.');
     } finally {
       cleanupClient.release();
@@ -595,15 +779,15 @@ export async function runOperationsDrill(options = {}) {
         path: 'artifacts/release/daynori-web-v2.0.0-rc5.tar.gz',
         exists: false,
         sizeBytes: 0,
-        sha256: null
+        sha256: null,
       },
       api: {
         file: 'daynori-api-v2.0.0-rc5.tar.gz',
         path: 'artifacts/release/daynori-api-v2.0.0-rc5.tar.gz',
         exists: false,
         sizeBytes: 0,
-        sha256: null
-      }
+        sha256: null,
+      },
     },
     previousArtifacts: {
       web: {
@@ -611,15 +795,15 @@ export async function runOperationsDrill(options = {}) {
         path: 'artifacts/release/daynori-web-v2.0.0-rc4.tar.gz',
         exists: false,
         sizeBytes: 0,
-        sha256: null
+        sha256: null,
       },
       api: {
         file: 'daynori-api-v2.0.0-rc4.tar.gz',
         path: 'artifacts/release/daynori-api-v2.0.0-rc4.tar.gz',
         exists: false,
         sizeBytes: 0,
-        sha256: null
-      }
+        sha256: null,
+      },
     },
     additiveMigrationInvariantVerified: true,
     dataForwardBackwardCompatible: true,
@@ -631,9 +815,9 @@ export async function runOperationsDrill(options = {}) {
       sha256: null,
       httpStatus: 503,
       retryAfterHeader: 300,
-      preservesIndexedDbDrafts: true
+      preservesIndexedDbDrafts: true,
     },
-    passed: false
+    passed: false,
   };
 
   const verifyArtifact = (relPath) => {
@@ -643,7 +827,7 @@ export async function runOperationsDrill(options = {}) {
       return {
         exists: true,
         sizeBytes: buf.length,
-        sha256: crypto.createHash('sha256').update(buf).digest('hex')
+        sha256: crypto.createHash('sha256').update(buf).digest('hex'),
       };
     }
     return { exists: false, sizeBytes: 0, sha256: null };
@@ -662,13 +846,26 @@ export async function runOperationsDrill(options = {}) {
   rollbackResults.previousArtifacts.api = { ...rollbackResults.previousArtifacts.api, ...rc4Api };
 
   const offlineShell = verifyArtifact(rollbackResults.emergencyOfflineShell.path);
-  rollbackResults.emergencyOfflineShell = { ...rollbackResults.emergencyOfflineShell, ...offlineShell };
+  rollbackResults.emergencyOfflineShell = {
+    ...rollbackResults.emergencyOfflineShell,
+    ...offlineShell,
+  };
 
-  log(`Current RC5 Web Artifact: ${rollbackResults.currentArtifacts.web.sizeBytes} bytes, SHA-256: ${rollbackResults.currentArtifacts.web.sha256?.slice(0, 16)}...`);
-  log(`Current RC5 API Artifact: ${rollbackResults.currentArtifacts.api.sizeBytes} bytes, SHA-256: ${rollbackResults.currentArtifacts.api.sha256?.slice(0, 16)}...`);
-  log(`Previous RC4 Web Artifact: ${rollbackResults.previousArtifacts.web.sizeBytes} bytes, SHA-256: ${rollbackResults.previousArtifacts.web.sha256?.slice(0, 16)}...`);
-  log(`Previous RC4 API Artifact: ${rollbackResults.previousArtifacts.api.sizeBytes} bytes, SHA-256: ${rollbackResults.previousArtifacts.api.sha256?.slice(0, 16)}...`);
-  log(`Emergency Offline Shell: ${rollbackResults.emergencyOfflineShell.sizeBytes} bytes, SHA-256: ${rollbackResults.emergencyOfflineShell.sha256?.slice(0, 16)}...`);
+  log(
+    `Current RC5 Web Artifact: ${rollbackResults.currentArtifacts.web.sizeBytes} bytes, SHA-256: ${rollbackResults.currentArtifacts.web.sha256?.slice(0, 16)}...`
+  );
+  log(
+    `Current RC5 API Artifact: ${rollbackResults.currentArtifacts.api.sizeBytes} bytes, SHA-256: ${rollbackResults.currentArtifacts.api.sha256?.slice(0, 16)}...`
+  );
+  log(
+    `Previous RC4 Web Artifact: ${rollbackResults.previousArtifacts.web.sizeBytes} bytes, SHA-256: ${rollbackResults.previousArtifacts.web.sha256?.slice(0, 16)}...`
+  );
+  log(
+    `Previous RC4 API Artifact: ${rollbackResults.previousArtifacts.api.sizeBytes} bytes, SHA-256: ${rollbackResults.previousArtifacts.api.sha256?.slice(0, 16)}...`
+  );
+  log(
+    `Emergency Offline Shell: ${rollbackResults.emergencyOfflineShell.sizeBytes} bytes, SHA-256: ${rollbackResults.emergencyOfflineShell.sha256?.slice(0, 16)}...`
+  );
 
   // Verify non-destructive rollback property
   // All migrations 00001-00076 are additive SQL.
@@ -692,29 +889,45 @@ export async function runOperationsDrill(options = {}) {
       domain: 'daynori.com',
       mxRecordsFound: [],
       hasActiveMxRouting: false,
-      aRecord: '158.247.219.72'
+      aRecord: '158.247.219.72',
     },
     mailboxes: {
       supportEmail: 'support@daynori.com',
       securityEmail: 'security@daynori.com',
       configuredInCodebaseRoster: true,
       hasActiveMailServer: false,
-      status: 'unconfigured_no_mx'
+      status: 'unconfigured_no_mx',
     },
     automatedAlerting: {
       renderDashboardAlerts: 'configured_in_dashboard',
       cloudflareEdgeMetrics: 'configured_in_dashboard',
       automatedPagerIntegration: 'unconfigured_proposed_runbook',
       onCallRotationPaged: false,
-      status: 'proposed_runbook_not_wired'
+      status: 'proposed_runbook_not_wired',
     },
     operationalStaffing: {
-      incidentCommander: { role: 'Project Lead / Platform Owner', contact: 'incident-commander@daynori.com', staffed: false },
-      technicalOpsLead: { role: 'Infrastructure & Database Engineer', contact: 'ops@daynori.com', staffed: false },
-      securityPrivacyOfficer: { role: 'Security & Privacy Reviewer', contact: 'security@daynori.com', staffed: false },
-      supportCommunicationsLead: { role: 'User Support Coordinator', contact: 'support@daynori.com', staffed: false },
+      incidentCommander: {
+        role: 'Project Lead / Platform Owner',
+        contact: 'incident-commander@daynori.com',
+        staffed: false,
+      },
+      technicalOpsLead: {
+        role: 'Infrastructure & Database Engineer',
+        contact: 'ops@daynori.com',
+        staffed: false,
+      },
+      securityPrivacyOfficer: {
+        role: 'Security & Privacy Reviewer',
+        contact: 'security@daynori.com',
+        staffed: false,
+      },
+      supportCommunicationsLead: {
+        role: 'User Support Coordinator',
+        contact: 'support@daynori.com',
+        staffed: false,
+      },
       overallStaffed: false,
-      status: 'unstaffed_pending_owner_allocation'
+      status: 'unstaffed_pending_owner_allocation',
     },
     classificationMatrix: {
       configuredAndTested: [
@@ -722,17 +935,17 @@ export async function runOperationsDrill(options = {}) {
         'Independent deletion suppression ledger extraction and pre-access barrier sanitization',
         'Additive migration invariant and stateless artifact rollback (rc5 to rc4) without data loss',
         'Emergency offline static cutover shell (offline-shell.html, HTTP 503, Retry-After 300)',
-        'In-app feedback database intake infrastructure (app.feedback_reports, migrations 00075/00076)'
+        'In-app feedback database intake infrastructure (app.feedback_reports, migrations 00075/00076)',
       ],
       proposedRunbooksUnproven: [
         'Production continuous WAL archiving and cloud-managed Point-In-Time Recovery (PITR)',
         'Public email ingestion for support@daynori.com (no MX DNS records on daynori.com)',
         'Public email ingestion for security@daynori.com (no MX DNS records on daynori.com)',
         'Automated pager alerting (PagerDuty / Opsgenie webhook dispatch to human on-call)',
-        'Assigned human operational escalation staffing for 24/7 incident response'
-      ]
+        'Assigned human operational escalation staffing for 24/7 incident response',
+      ],
     },
-    publicationGateStatus: 'BLOCKED'
+    publicationGateStatus: 'BLOCKED',
   };
 
   try {
@@ -742,7 +955,9 @@ export async function runOperationsDrill(options = {}) {
     staffingResults.dnsAudit.hasActiveMxRouting = mx.length > 0;
     log(`DNS MX query returned ${mx.length} records:`, mx);
     if (mx.length === 0) {
-      log('FINDING: daynori.com has NO MX records. Emails sent to support@daynori.com or security@daynori.com will bounce.');
+      log(
+        'FINDING: daynori.com has NO MX records. Emails sent to support@daynori.com or security@daynori.com will bounce.'
+      );
       staffingResults.mailboxes.hasActiveMailServer = false;
     }
   } catch (err) {
@@ -750,8 +965,12 @@ export async function runOperationsDrill(options = {}) {
   }
 
   log('3.2 Evaluating operational staffing and escalation readiness...');
-  log('FINDING: Operational roles in docs/operations/incident-response-and-support-roster.md are defined as titles/specifications, but active human staffing and 24/7 on-call rotation are UNASSIGNED.');
-  log('FINDING: Monitoring alerts currently rely on manual Render/Cloudflare dashboard views; automated PagerDuty/Opsgenie webhooks are a proposed target runbook, not wired to live operator pagers.');
+  log(
+    'FINDING: Operational roles in docs/operations/incident-response-and-support-roster.md are defined as titles/specifications, but active human staffing and 24/7 on-call rotation are UNASSIGNED.'
+  );
+  log(
+    'FINDING: Monitoring alerts currently rely on manual Render/Cloudflare dashboard views; automated PagerDuty/Opsgenie webhooks are a proposed target runbook, not wired to live operator pagers.'
+  );
 
   // =========================================================================
   // MODULE 4: Results Assembly & Gate Reconciliation
@@ -761,7 +980,8 @@ export async function runOperationsDrill(options = {}) {
   const totalDrillDurationMs = Date.now() - startTime;
   const overallReport = {
     phase: '126',
-    title: 'Daynori Operations Recovery Drill, Compatible Artifact Rollback, Monitoring Alerts Verification & Staffing Audit',
+    title:
+      'Daynori Operations Recovery Drill, Compatible Artifact Rollback, Monitoring Alerts Verification & Staffing Audit',
     executedAt: new Date().toISOString(),
     runId,
     totalDurationMs: totalDrillDurationMs,
@@ -779,8 +999,9 @@ export async function runOperationsDrill(options = {}) {
       monitoringAlertsConfigured: false,
       supportMailboxesStaffed: false,
       publicationAllowed: false,
-      recommendation: 'Keep public publication strictly BLOCKED until owner provisions MX records for daynori.com, configures active support/security mailboxes, assigns real human escalation operators, and wires automated pager alerting.'
-    }
+      recommendation:
+        'Keep public publication strictly BLOCKED until owner provisions MX records for daynori.com, configures active support/security mailboxes, assigns real human escalation operators, and wires automated pager alerting.',
+    },
   };
 
   const resultsFile = path.join(ARTIFACTS_DIR, 'operations-drill-results.json');
@@ -791,14 +1012,25 @@ export async function runOperationsDrill(options = {}) {
 }
 
 // CLI Execution entrypoint
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve('scripts/run-phase126-operations-drill.mjs')) {
+if (
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === path.resolve('scripts/run-phase126-operations-drill.mjs')
+) {
   runOperationsDrill({ verbose: true })
     .then((report) => {
       console.log('\n=== OPERATIONS DRILL SUMMARY ===');
-      console.log(`- Staging Restore Drill:  ${report.drillResults.passed ? 'PASSED' : 'FAILED'} (RTO: ${report.summary.measuredRtoSeconds}s, RPO: ${report.summary.measuredRpoSeconds}s, Data Loss: ${report.summary.survivorDataLossBytes}B)`);
-      console.log(`- Artifact Rollback:      ${report.rollbackResults.passed ? 'PASSED' : 'FAILED'} (Additive schema, zero data loss, offline shell verified)`);
-      console.log(`- Mailbox Routing:        ${report.staffingResults.dnsAudit.hasActiveMxRouting ? 'CONFIGURED' : 'UNCONFIGURED (0 MX records)'}`);
-      console.log(`- Operational Staffing:   ${report.staffingResults.operationalStaffing.overallStaffed ? 'STAFFED' : 'UNSTAFFED (Pending owner allocation)'}`);
+      console.log(
+        `- Staging Restore Drill:  ${report.drillResults.passed ? 'PASSED' : 'FAILED'} (RTO: ${report.summary.measuredRtoSeconds}s, RPO: ${report.summary.measuredRpoSeconds}s, Data Loss: ${report.summary.survivorDataLossBytes}B)`
+      );
+      console.log(
+        `- Artifact Rollback:      ${report.rollbackResults.passed ? 'PASSED' : 'FAILED'} (Additive schema, zero data loss, offline shell verified)`
+      );
+      console.log(
+        `- Mailbox Routing:        ${report.staffingResults.dnsAudit.hasActiveMxRouting ? 'CONFIGURED' : 'UNCONFIGURED (0 MX records)'}`
+      );
+      console.log(
+        `- Operational Staffing:   ${report.staffingResults.operationalStaffing.overallStaffed ? 'STAFFED' : 'UNSTAFFED (Pending owner allocation)'}`
+      );
       console.log(`- Publication Gate:       ${report.staffingResults.publicationGateStatus}`);
       process.exit(report.drillResults.passed && report.rollbackResults.passed ? 0 : 1);
     })

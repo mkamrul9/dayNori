@@ -2,9 +2,16 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { assertHttpsStagingUrl, assert, RobustCdpClient } from '../../scripts/run-phase125-multi-user-staging-audit.mjs';
+import {
+  assertHttpsStagingUrl,
+  assert,
+  RobustCdpClient,
+} from '../../scripts/run-phase125-multi-user-staging-audit.mjs';
 
-const RESULTS_PATH = path.resolve(__dirname, '../../artifacts/phase125/staging-verification-results.json');
+const RESULTS_PATH = path.resolve(
+  __dirname,
+  '../../artifacts/phase125/staging-verification-results.json'
+);
 const SCREENSHOTS_DIR = path.resolve(__dirname, '../../artifacts/phase125/screenshots');
 
 describe('Phase 125 — Multi-User Authenticated Staging Verification & Tenant Isolation Suite', () => {
@@ -46,7 +53,9 @@ describe('Phase 125 — Multi-User Authenticated Staging Verification & Tenant I
     };
 
     const client = new RobustCdpClient(fakeWs as unknown as WebSocket);
-    await expect(client.send('Target.simulateFail')).rejects.toThrow('Simulated CDP error response');
+    await expect(client.send('Target.simulateFail')).rejects.toThrow(
+      'Simulated CDP error response'
+    );
   });
 
   it('validates the Phase 125 staging verification results artifact', () => {
@@ -100,10 +109,18 @@ describe('Phase 125 — Multi-User Authenticated Staging Verification & Tenant I
 
   it('asserts specific item persistence in UI after reload for organizer items', () => {
     const results = JSON.parse(fs.readFileSync(RESULTS_PATH, 'utf8'));
-    const wf2 = results.workflows.find((w: { id: string }) => w.id === 'workflow-02-note-create-save-reload');
-    const wf3 = results.workflows.find((w: { id: string }) => w.id === 'workflow-03-task-deadline-completion');
-    const wf4 = results.workflows.find((w: { id: string }) => w.id === 'workflow-04-routine-occurrence');
-    const wf5 = results.workflows.find((w: { id: string }) => w.id === 'workflow-05-journal-creation');
+    const wf2 = results.workflows.find(
+      (w: { id: string }) => w.id === 'workflow-02-note-create-save-reload'
+    );
+    const wf3 = results.workflows.find(
+      (w: { id: string }) => w.id === 'workflow-03-task-deadline-completion'
+    );
+    const wf4 = results.workflows.find(
+      (w: { id: string }) => w.id === 'workflow-04-routine-occurrence'
+    );
+    const wf5 = results.workflows.find(
+      (w: { id: string }) => w.id === 'workflow-05-journal-creation'
+    );
 
     expect(wf2.details.hasSpecificItemAfterReload).toBe(true);
     expect(wf3.details.hasSpecificItemAfterReload).toBe(true);
@@ -113,7 +130,9 @@ describe('Phase 125 — Multi-User Authenticated Staging Verification & Tenant I
 
   it('enforces that auth lifecycle passes only on expected successful outcomes without unconditional pass', () => {
     const results = JSON.parse(fs.readFileSync(RESULTS_PATH, 'utf8'));
-    const wf1 = results.workflows.find((w: { id: string }) => w.id === 'workflow-01-auth-lifecycle');
+    const wf1 = results.workflows.find(
+      (w: { id: string }) => w.id === 'workflow-01-auth-lifecycle'
+    );
     expect(wf1).toBeDefined();
     expect(wf1.workflowType).toBe('ui_and_api');
     // If Supabase hosted email rate limit is exceeded, wf1 correctly records failure instead of masking
@@ -140,7 +159,9 @@ describe('Phase 125 — Multi-User Authenticated Staging Verification & Tenant I
 
   it('asserts tenant isolation invariants between User A and User B', () => {
     const results = JSON.parse(fs.readFileSync(RESULTS_PATH, 'utf8'));
-    const wf9 = results.workflows.find((w: { id: string }) => w.id === 'workflow-09-tenant-isolation-proof');
+    const wf9 = results.workflows.find(
+      (w: { id: string }) => w.id === 'workflow-09-tenant-isolation-proof'
+    );
     expect(wf9).toBeDefined();
     expect(wf9.passed).toBe(true);
     expect(wf9.details.userAGetUserBWorkspaceStatus).toBe(404);
@@ -176,7 +197,9 @@ describe('Phase 125 — Multi-User Authenticated Staging Verification & Tenant I
     expect(wf10.details.deletionRequestedStatus).toBe('pending_confirmation');
     expect(wf10.details.statusPolled).toBe('pending_confirmation');
     expect(wf10.details.cancelStatusCode).toBe(200);
-    expect(wf10.details.retainedDataDisclosure).toContain('Confirmation removes your organizer records');
+    expect(wf10.details.retainedDataDisclosure).toContain(
+      'Confirmation removes your organizer records'
+    );
   });
 
   it('verifies existence and integrity of all 10 captured screenshots', () => {

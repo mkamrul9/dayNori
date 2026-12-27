@@ -20,9 +20,7 @@ describe('Phase 123: Release-Evidence Claims Reclassification and Preflight Reco
       }
 
       // Verify that backup check is classified as runbook documentation verification
-      expect(results.backupRecoveryCheck.id).toBe(
-        'BKP-01-RUNBOOK-DOCUMENTATION-VERIFICATION'
-      );
+      expect(results.backupRecoveryCheck.id).toBe('BKP-01-RUNBOOK-DOCUMENTATION-VERIFICATION');
       expect(results.backupRecoveryCheck.details.verificationMethod).toContain(
         'no live database restore drill executed'
       );
@@ -39,18 +37,15 @@ describe('Phase 123: Release-Evidence Claims Reclassification and Preflight Reco
       expect(summary.observabilityAndRollback.backupRestoreDrill.verificationType).toBe(
         'runbook-documentation-verification'
       );
-      expect(
-        summary.observabilityAndRollback.backupRestoreDrill.liveRestoreDrillExecuted
-      ).toBe(false);
+      expect(summary.observabilityAndRollback.backupRestoreDrill.liveRestoreDrillExecuted).toBe(
+        false
+      );
     });
   });
 
   describe('2. Phase 120 Security Review Backup Reclassification', () => {
     it('verifies Phase 120 findings document backup recovery as runbook verification with live drill unexecuted', () => {
-      const findingsPath = path.join(
-        repoRoot,
-        'artifacts/phase120/security-review-findings.json'
-      );
+      const findingsPath = path.join(repoRoot, 'artifacts/phase120/security-review-findings.json');
       expect(fs.existsSync(findingsPath)).toBe(true);
       const findings = JSON.parse(fs.readFileSync(findingsPath, 'utf8'));
 
@@ -66,10 +61,7 @@ describe('Phase 123: Release-Evidence Claims Reclassification and Preflight Reco
 
   describe('3. Phase 121 Load Testing Reclassification', () => {
     it('verifies Phase 121 load results are reclassified as health runs and capacity modeling', () => {
-      const loadResultsPath = path.join(
-        repoRoot,
-        'artifacts/phase121/load-test-results.json'
-      );
+      const loadResultsPath = path.join(repoRoot, 'artifacts/phase121/load-test-results.json');
       expect(fs.existsSync(loadResultsPath)).toBe(true);
       const loadResults = JSON.parse(fs.readFileSync(loadResultsPath, 'utf8'));
 
@@ -86,10 +78,7 @@ describe('Phase 123: Release-Evidence Claims Reclassification and Preflight Reco
 
   describe('4. Phase 122 Production Launch Package Reclassification', () => {
     it('verifies launch package hosted staging and backup proof sections reflect reclassified claims', () => {
-      const pkgPath = path.join(
-        repoRoot,
-        'artifacts/phase122/production-launch-package.json'
-      );
+      const pkgPath = path.join(repoRoot, 'artifacts/phase122/production-launch-package.json');
       expect(fs.existsSync(pkgPath)).toBe(true);
       const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
 
@@ -97,17 +86,17 @@ describe('Phase 123: Release-Evidence Claims Reclassification and Preflight Reco
       expect(pkg.hostedStagingEvidence.phase119BrowserJourneys.classification).toBe(
         'unauthenticated-page-presence-checks'
       );
-      expect(
-        pkg.hostedStagingEvidence.phase119BrowserJourneys.reclassificationNotice
-      ).toContain('Did not perform authenticated logins');
+      expect(pkg.hostedStagingEvidence.phase119BrowserJourneys.reclassificationNotice).toContain(
+        'Did not perform authenticated logins'
+      );
 
       // 2. Phase 121 load testing reclassification
       expect(pkg.hostedStagingEvidence.phase121LoadTesting.classification).toBe(
         'health-request-runs-and-capacity-modeling'
       );
-      expect(
-        pkg.hostedStagingEvidence.phase121LoadTesting.reclassificationNotice
-      ).toContain('Not proof of 10,000-user transactional capacity');
+      expect(pkg.hostedStagingEvidence.phase121LoadTesting.reclassificationNotice).toContain(
+        'Not proof of 10,000-user transactional capacity'
+      );
 
       // 3. Backup and restore proof reclassification
       expect(pkg.backupAndRestoreProof.stagingRestoreDrillEvidence).toContain(
@@ -121,10 +110,7 @@ describe('Phase 123: Release-Evidence Claims Reclassification and Preflight Reco
 
   describe('5. Dirty Working Tree Inventory & RC5 Delta', () => {
     it('verifies dirty-working-tree-inventory.json accurately catalogs working tree modifications', () => {
-      const invPath = path.join(
-        repoRoot,
-        'artifacts/phase123/dirty-working-tree-inventory.json'
-      );
+      const invPath = path.join(repoRoot, 'artifacts/phase123/dirty-working-tree-inventory.json');
       expect(fs.existsSync(invPath)).toBe(true);
       const inv = JSON.parse(fs.readFileSync(invPath, 'utf8'));
 
@@ -143,10 +129,7 @@ describe('Phase 123: Release-Evidence Claims Reclassification and Preflight Reco
 
   describe('6. Preflight Reconciliation & Gate Invariants', () => {
     it('verifies preflight-reconciliation-record.json records exact preflight invariant counts', () => {
-      const pfPath = path.join(
-        repoRoot,
-        'artifacts/phase123/preflight-reconciliation-record.json'
-      );
+      const pfPath = path.join(repoRoot, 'artifacts/phase123/preflight-reconciliation-record.json');
       expect(fs.existsSync(pfPath)).toBe(true);
       const pf = JSON.parse(fs.readFileSync(pfPath, 'utf8'));
 

@@ -210,7 +210,10 @@ export function sanitizeAndMigrateHomeLayout(
       validWidgets.push({
         id: id as HomeWidgetId,
         visible: Boolean(itemObj.visible),
-        order: typeof itemObj.order === 'number' && Number.isFinite(itemObj.order) ? itemObj.order : validWidgets.length,
+        order:
+          typeof itemObj.order === 'number' && Number.isFinite(itemObj.order)
+            ? itemObj.order
+            : validWidgets.length,
         customLabel: validateCustomLabel(itemObj.customLabel),
       });
     }
@@ -248,7 +251,10 @@ export function sanitizeAndMigrateHomeLayout(
       validShortcuts.push({
         id: id as ModuleShortcutId,
         visible: Boolean(itemObj.visible),
-        order: typeof itemObj.order === 'number' && Number.isFinite(itemObj.order) ? itemObj.order : validShortcuts.length,
+        order:
+          typeof itemObj.order === 'number' && Number.isFinite(itemObj.order)
+            ? itemObj.order
+            : validShortcuts.length,
         customLabel: validateCustomLabel(itemObj.customLabel),
       });
     }
@@ -275,9 +281,7 @@ export function sanitizeAndMigrateHomeLayout(
   const rawFolderIds = Array.isArray(raw.favoriteFolderIds) ? raw.favoriteFolderIds : [];
   const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const favoriteFolderIds = Array.from(
-    new Set(
-      rawFolderIds.filter((id): id is string => typeof id === 'string' && uuidRegex.test(id))
-    )
+    new Set(rawFolderIds.filter((id): id is string => typeof id === 'string' && uuidRegex.test(id)))
   );
 
   return {

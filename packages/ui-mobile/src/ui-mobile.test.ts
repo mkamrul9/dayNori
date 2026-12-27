@@ -246,7 +246,8 @@ describe('UI Mobile Primitives', () => {
   });
 
   it('instantiates MobileCustomSectionBuilderSheet with non-drag ordering and template props', async () => {
-    const { MobileCustomSectionBuilderSheet } = await import('./MobileCustomSectionBuilderSheet.js');
+    const { MobileCustomSectionBuilderSheet } =
+      await import('./MobileCustomSectionBuilderSheet.js');
 
     const sheet = React.createElement(MobileCustomSectionBuilderSheet, {
       visible: true,
@@ -274,9 +275,7 @@ describe('UI Mobile Primitives', () => {
           id: 'col-mob-1',
           type: 'field_collection',
           title: 'Books',
-          fields: [
-            { id: 'title', label: 'Title', type: 'text', required: true },
-          ],
+          fields: [{ id: 'title', label: 'Title', type: 'text', required: true }],
         },
       ],
       records: [

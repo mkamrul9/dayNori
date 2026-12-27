@@ -71,7 +71,7 @@ function ipv4InCidr(ip: string, cidr: string): boolean {
   const [subnet, bitsStr] = cidr.split('/');
   if (!subnet) return false;
   const bits = bitsStr ? parseInt(bitsStr, 10) : 32;
-  const mask = bits === 0 ? 0 : ((0xFFFFFFFF << (32 - bits)) >>> 0);
+  const mask = bits === 0 ? 0 : (0xffffffff << (32 - bits)) >>> 0;
   const ipInt = ipv4ToInt(ip);
   const subnetInt = ipv4ToInt(subnet);
   return (ipInt & mask) === (subnetInt & mask);
@@ -93,7 +93,7 @@ function ipv6InCidr(ip: string, cidr: string): boolean {
   const [subnet, bitsStr] = cidr.split('/');
   if (!subnet) return false;
   const bits = bitsStr ? BigInt(bitsStr) : 128n;
-  const mask = bits === 0n ? 0n : ((~0n) << (128n - bits)) & ((1n << 128n) - 1n);
+  const mask = bits === 0n ? 0n : (~0n << (128n - bits)) & ((1n << 128n) - 1n);
   const ipInt = ipv6ToBigInt(ip);
   const subnetInt = ipv6ToBigInt(subnet);
   return (ipInt & mask) === (subnetInt & mask);
@@ -198,7 +198,10 @@ export function resolveClientIp(request: FastifyRequest): string {
   const rawXff = request.headers?.['x-forwarded-for'];
 
   if (typeof rawXff === 'string' && rawXff.trim()) {
-    const hops = rawXff.split(',').map((h) => h.trim().replace(/^::ffff:/i, '')).filter(Boolean);
+    const hops = rawXff
+      .split(',')
+      .map((h) => h.trim().replace(/^::ffff:/i, ''))
+      .filter(Boolean);
     // Walk from right to left
     for (let i = hops.length - 1; i >= 0; i--) {
       const hop = hops[i];

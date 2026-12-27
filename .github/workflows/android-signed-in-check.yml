@@ -115,7 +115,11 @@ jobs:
             adb shell settings put global "$scale" 0
           done
           # Far from UTC, so a time shown in the wrong zone fails a step.
+          # Otherwise the phone sets itself back to the network's zone.
+          adb shell settings put global auto_time_zone 0
+          adb shell settings put system time_12_24 12
           adb shell cmd alarm set-timezone Asia/Dhaka
+          test "$(adb shell getprop persist.sys.timezone | tr -d '\r')" = Asia/Dhaka
           adb install apps/mobile/android/app/build/outputs/apk/release/app-release.apk
           adb shell am start -W -n com.daynori.app/.MainActivity
           node scripts/android-signed-in-check.mjs screens

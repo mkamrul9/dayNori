@@ -91,11 +91,21 @@ describe('Phase 121: Production-Scale Capacity and Load Verification Suite', () 
 
   describe('Fail-Closed Staging URL Verification', () => {
     it('rejects localhost, loopback, and non-HTTPS URLs immediately', () => {
-      expect(() => assertHttpsStagingUrl('http://api.daynori.com', 'Test')).toThrow(/must strictly use HTTPS/);
-      expect(() => assertHttpsStagingUrl('https://localhost:4000', 'Test')).toThrow(/cannot target localhost or loopback/);
-      expect(() => assertHttpsStagingUrl('https://127.0.0.1:4000', 'Test')).toThrow(/cannot target localhost or loopback/);
-      expect(() => assertHttpsStagingUrl('https://0.0.0.0:4000', 'Test')).toThrow(/cannot target localhost or loopback/);
-      expect(() => assertHttpsStagingUrl('https://[::1]:4000', 'Test')).toThrow(/cannot target localhost or loopback/);
+      expect(() => assertHttpsStagingUrl('http://api.daynori.com', 'Test')).toThrow(
+        /must strictly use HTTPS/
+      );
+      expect(() => assertHttpsStagingUrl('https://localhost:4000', 'Test')).toThrow(
+        /cannot target localhost or loopback/
+      );
+      expect(() => assertHttpsStagingUrl('https://127.0.0.1:4000', 'Test')).toThrow(
+        /cannot target localhost or loopback/
+      );
+      expect(() => assertHttpsStagingUrl('https://0.0.0.0:4000', 'Test')).toThrow(
+        /cannot target localhost or loopback/
+      );
+      expect(() => assertHttpsStagingUrl('https://[::1]:4000', 'Test')).toThrow(
+        /cannot target localhost or loopback/
+      );
     });
 
     it('accepts valid HTTPS staging URLs', () => {
@@ -229,7 +239,10 @@ describe('Phase 121: Production-Scale Capacity and Load Verification Suite', () 
 
   describe('Capacity Envelope Artifacts Verification', () => {
     it('verifies artifacts/phase121/capacity-envelope-matrix.json exists and conforms to schema', () => {
-      const matrixPath = path.resolve(__dirname, '../../artifacts/phase121/capacity-envelope-matrix.json');
+      const matrixPath = path.resolve(
+        __dirname,
+        '../../artifacts/phase121/capacity-envelope-matrix.json'
+      );
       expect(fs.existsSync(matrixPath)).toBe(true);
 
       const content = JSON.parse(fs.readFileSync(matrixPath, 'utf8'));
@@ -243,7 +256,10 @@ describe('Phase 121: Production-Scale Capacity and Load Verification Suite', () 
     });
 
     it('verifies artifacts/phase121/operational-envelope-and-thresholds.md exists and contains runbook sections', () => {
-      const docPath = path.resolve(__dirname, '../../artifacts/phase121/operational-envelope-and-thresholds.md');
+      const docPath = path.resolve(
+        __dirname,
+        '../../artifacts/phase121/operational-envelope-and-thresholds.md'
+      );
       expect(fs.existsSync(docPath)).toBe(true);
 
       const content = fs.readFileSync(docPath, 'utf8');

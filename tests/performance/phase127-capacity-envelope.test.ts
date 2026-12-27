@@ -5,7 +5,12 @@ import { describe, it, expect } from 'vitest';
 const REPO_ROOT = path.resolve(__dirname, '../..');
 const resultsPath = path.join(REPO_ROOT, 'artifacts', 'phase127', 'load-test-results.json');
 const matrixPath = path.join(REPO_ROOT, 'artifacts', 'phase127', 'capacity-envelope-matrix.json');
-const envelopeDocPath = path.join(REPO_ROOT, 'artifacts', 'phase127', 'operational-envelope-and-thresholds.md');
+const envelopeDocPath = path.join(
+  REPO_ROOT,
+  'artifacts',
+  'phase127',
+  'operational-envelope-and-thresholds.md'
+);
 
 describe('Phase 127: Authenticated Transactional Load Testing & Empirical Capacity Envelope', () => {
   it('loads valid results and capacity envelope matrix artifacts without schema errors', () => {
@@ -56,8 +61,12 @@ describe('Phase 127: Authenticated Transactional Load Testing & Empirical Capaci
     // Must execute representative mix of operations
     expect(allOperations.size).toBeGreaterThanOrEqual(4);
     const opList = Array.from(allOperations);
-    const hasWrite = opList.some((op) => ['create_note', 'create_task', 'update_note', 'complete_task'].includes(op));
-    const hasRead = opList.some((op) => ['read_notes', 'read_tasks', 'read_routines', 'search', 'sync_pull'].includes(op));
+    const hasWrite = opList.some((op) =>
+      ['create_note', 'create_task', 'update_note', 'complete_task'].includes(op)
+    );
+    const hasRead = opList.some((op) =>
+      ['read_notes', 'read_tasks', 'read_routines', 'search', 'sync_pull'].includes(op)
+    );
 
     expect(hasWrite).toBe(true);
     expect(hasRead).toBe(true);

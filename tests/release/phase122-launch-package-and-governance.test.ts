@@ -5,7 +5,10 @@ import crypto from 'node:crypto';
 
 describe('Phase 122: Production Launch Package, Artifact Identity, and Governance Suite', () => {
   const repoRoot = path.resolve(__dirname, '../..');
-  const launchPackagePath = path.join(repoRoot, 'artifacts/phase122/production-launch-package.json');
+  const launchPackagePath = path.join(
+    repoRoot,
+    'artifacts/phase122/production-launch-package.json'
+  );
 
   it('verifies artifacts/phase122/production-launch-package.json exists and conforms to schema', () => {
     expect(fs.existsSync(launchPackagePath)).toBe(true);
@@ -100,8 +103,12 @@ describe('Phase 122: Production Launch Package, Artifact Identity, and Governanc
   describe('Hosted Staging & Security Evidence Reconciliation', () => {
     it('reconciles Phase 119 browser audits and Phase 121 load testing evidence', () => {
       const pkg = JSON.parse(fs.readFileSync(launchPackagePath, 'utf8'));
-      expect(pkg.hostedStagingEvidence.stagingUrls.web).toBe('https://daynori-web-preview.onrender.com');
-      expect(pkg.hostedStagingEvidence.stagingUrls.api).toBe('https://daynori-api-preview.onrender.com');
+      expect(pkg.hostedStagingEvidence.stagingUrls.web).toBe(
+        'https://daynori-web-preview.onrender.com'
+      );
+      expect(pkg.hostedStagingEvidence.stagingUrls.api).toBe(
+        'https://daynori-api-preview.onrender.com'
+      );
       expect(pkg.hostedStagingEvidence.phase119BrowserJourneys.journeysPassed).toBe(10);
       expect(pkg.hostedStagingEvidence.phase121LoadTesting.runs.rampRun).toBeDefined();
       expect(pkg.hostedStagingEvidence.phase121LoadTesting.runs.spikeRun).toBeDefined();
@@ -113,31 +120,53 @@ describe('Phase 122: Production Launch Package, Artifact Identity, and Governanc
   });
 
   describe('Capacity Envelope, Operational Roster, and Governance', () => {
-    it('verifies capacity envelope boundaries and Little\'s Law queuing principle', () => {
+    it("verifies capacity envelope boundaries and Little's Law queuing principle", () => {
       const pkg = JSON.parse(fs.readFileSync(launchPackagePath, 'utf8'));
-      expect(pkg.capacityEnvelopeAndCosts.safeOperatingBoundaries.renderFreeTierSafeLimit).toContain('<= 35 CCU');
-      expect(pkg.capacityEnvelopeAndCosts.safeOperatingBoundaries.managedPaasRequired).toContain('150-300 CCU');
+      expect(
+        pkg.capacityEnvelopeAndCosts.safeOperatingBoundaries.renderFreeTierSafeLimit
+      ).toContain('<= 35 CCU');
+      expect(pkg.capacityEnvelopeAndCosts.safeOperatingBoundaries.managedPaasRequired).toContain(
+        '150-300 CCU'
+      );
       expect(pkg.capacityEnvelopeAndCosts.noExtrapolationPrinciple).toContain("Little's Law");
     });
 
     it('verifies operational support roster and monitoring alert thresholds', () => {
       const pkg = JSON.parse(fs.readFileSync(launchPackagePath, 'utf8'));
-      expect(pkg.supportAndOperations.designatedOperators.incidentCommander).toBe('incident-commander@daynori.com');
-      expect(pkg.supportAndOperations.designatedOperators.technicalOperationsLead).toBe('ops@daynori.com');
-      expect(pkg.supportAndOperations.designatedOperators.securityPrivacyOfficer).toBe('security@daynori.com');
-      expect(pkg.supportAndOperations.designatedOperators.supportCommunicationsLead).toBe('support@daynori.com');
+      expect(pkg.supportAndOperations.designatedOperators.incidentCommander).toBe(
+        'incident-commander@daynori.com'
+      );
+      expect(pkg.supportAndOperations.designatedOperators.technicalOperationsLead).toBe(
+        'ops@daynori.com'
+      );
+      expect(pkg.supportAndOperations.designatedOperators.securityPrivacyOfficer).toBe(
+        'security@daynori.com'
+      );
+      expect(pkg.supportAndOperations.designatedOperators.supportCommunicationsLead).toBe(
+        'support@daynori.com'
+      );
 
-      expect(pkg.monitoringAndObservability.operationalAlertThresholds.originLatencyP95WarningMs).toBe(500);
-      expect(pkg.monitoringAndObservability.operationalAlertThresholds.originLatencyP95CriticalMs).toBe(1000);
-      expect(pkg.monitoringAndObservability.operationalAlertThresholds.http5xxErrorRateCriticalPercent).toBe(1.0);
+      expect(
+        pkg.monitoringAndObservability.operationalAlertThresholds.originLatencyP95WarningMs
+      ).toBe(500);
+      expect(
+        pkg.monitoringAndObservability.operationalAlertThresholds.originLatencyP95CriticalMs
+      ).toBe(1000);
+      expect(
+        pkg.monitoringAndObservability.operationalAlertThresholds.http5xxErrorRateCriticalPercent
+      ).toBe(1.0);
     });
 
     it('verifies staged cohort rollout parameters and explicit owner approval gates', () => {
       const pkg = JSON.parse(fs.readFileSync(launchPackagePath, 'utf8'));
-      expect(pkg.stagedCohortRolloutPlan.phase1_smallInvitedCohort.targetSize).toContain('50 - 100 invited users');
+      expect(pkg.stagedCohortRolloutPlan.phase1_smallInvitedCohort.targetSize).toContain(
+        '50 - 100 invited users'
+      );
       expect(pkg.ownerApprovalGates.status).toBe('AWAITING_OWNER_AUTHORIZATION');
 
-      const gateIds = pkg.ownerApprovalGates.decisionRequired.map((d: { gateId: string }) => d.gateId);
+      const gateIds = pkg.ownerApprovalGates.decisionRequired.map(
+        (d: { gateId: string }) => d.gateId
+      );
       expect(gateIds).toContain('OWNER-PROD-DNS');
       expect(gateIds).toContain('OWNER-BUDGET-AUTH');
       expect(gateIds).toContain('OWNER-COHORT-SIZE');
@@ -161,7 +190,10 @@ describe('Phase 122: Production Launch Package, Artifact Identity, and Governanc
     });
 
     it('verifies artifacts/phase102/publication-review-record.json references Candidate 2.0.0-rc5', () => {
-      const reviewRecordPath = path.join(repoRoot, 'artifacts/phase102/publication-review-record.json');
+      const reviewRecordPath = path.join(
+        repoRoot,
+        'artifacts/phase102/publication-review-record.json'
+      );
       expect(fs.existsSync(reviewRecordPath)).toBe(true);
       const json = JSON.parse(fs.readFileSync(reviewRecordPath, 'utf8'));
 

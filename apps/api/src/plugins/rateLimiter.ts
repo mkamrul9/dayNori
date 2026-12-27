@@ -72,7 +72,7 @@ export class ProcessLocalRateLimiter {
   }
 
   private getKey(request: FastifyRequest, isSensitive: boolean): string {
-    const rawUrl = request.url ? (request.url.split('?')[0] || request.url) : '';
+    const rawUrl = request.url ? request.url.split('?')[0] || request.url : '';
     // If actor is authenticated, key by verified user ID
     if (request.actor?.userId) {
       return isSensitive
@@ -82,9 +82,7 @@ export class ProcessLocalRateLimiter {
 
     // Securely resolve genuine client IP via right-to-left traversal against trusted proxy CIDRs
     const clientIp = resolveClientIp(request);
-    return isSensitive
-      ? `ip:sensitive:${clientIp}:${rawUrl}`
-      : `ip:${clientIp}`;
+    return isSensitive ? `ip:sensitive:${clientIp}:${rawUrl}` : `ip:${clientIp}`;
   }
 
   private cleanup(): void {
@@ -101,7 +99,7 @@ export class ProcessLocalRateLimiter {
   }
 
   check(request: FastifyRequest, reply: FastifyReply): void {
-    const url = request.url ? (request.url.split('?')[0] || request.url) : '';
+    const url = request.url ? request.url.split('?')[0] || request.url : '';
     // Health probes must never be throttled by rate limiting to prevent false-positive alert flaps
     if (url === '/health' || url === '/api/health' || url === '/v1/health') {
       return;

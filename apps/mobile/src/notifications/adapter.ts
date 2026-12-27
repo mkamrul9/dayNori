@@ -581,7 +581,8 @@ export async function sendLocalTestNotificationAsync(options?: {
     const isDetailed = privacy === 'detailed';
     const title = isDetailed ? options?.title || 'Daynori Test Reminder' : 'Daynori Reminder';
     const body = isDetailed
-      ? options?.body || 'Test notification delivery proof - local reminder scheduling is operational.'
+      ? options?.body ||
+        'Test notification delivery proof - local reminder scheduling is operational.'
       : 'You have a scheduled reminder';
 
     const trigger: Notifications.NotificationTriggerInput =

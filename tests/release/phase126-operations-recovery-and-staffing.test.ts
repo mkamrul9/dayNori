@@ -4,8 +4,18 @@ import { describe, expect, it } from 'vitest';
 
 const REPO_ROOT = path.resolve('.');
 const RESULTS_FILE = path.join(REPO_ROOT, 'artifacts', 'phase126', 'operations-drill-results.json');
-const BACKUP_FILE = path.join(REPO_ROOT, 'artifacts', 'phase126', 'staging-database-backup-t0.json');
-const LEDGER_FILE = path.join(REPO_ROOT, 'artifacts', 'phase126', 'independent-suppression-ledger.json');
+const BACKUP_FILE = path.join(
+  REPO_ROOT,
+  'artifacts',
+  'phase126',
+  'staging-database-backup-t0.json'
+);
+const LEDGER_FILE = path.join(
+  REPO_ROOT,
+  'artifacts',
+  'phase126',
+  'independent-suppression-ledger.json'
+);
 
 describe('Phase 126: Operations Recovery, Compatible Rollback & Staffing Audit', () => {
   it('generates well-formed machine-readable operations drill artifacts', () => {
@@ -83,12 +93,18 @@ describe('Phase 126: Operations Recovery, Compatible Rollback & Staffing Audit',
     const data = JSON.parse(fs.readFileSync(RESULTS_FILE, 'utf8'));
     const { staffingResults, summary } = data;
 
-    expect(staffingResults.automatedAlerting.automatedPagerIntegration).toBe('unconfigured_proposed_runbook');
+    expect(staffingResults.automatedAlerting.automatedPagerIntegration).toBe(
+      'unconfigured_proposed_runbook'
+    );
     expect(staffingResults.operationalStaffing.overallStaffed).toBe(false);
     expect(staffingResults.operationalStaffing.status).toBe('unstaffed_pending_owner_allocation');
 
-    expect(staffingResults.classificationMatrix.configuredAndTested.length).toBeGreaterThanOrEqual(5);
-    expect(staffingResults.classificationMatrix.proposedRunbooksUnproven.length).toBeGreaterThanOrEqual(5);
+    expect(staffingResults.classificationMatrix.configuredAndTested.length).toBeGreaterThanOrEqual(
+      5
+    );
+    expect(
+      staffingResults.classificationMatrix.proposedRunbooksUnproven.length
+    ).toBeGreaterThanOrEqual(5);
 
     expect(staffingResults.publicationGateStatus).toBe('BLOCKED');
     expect(summary.publicationAllowed).toBe(false);

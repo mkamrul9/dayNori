@@ -60,7 +60,9 @@ export function assertHttpsStagingUrl(url, label) {
     host === '::1' ||
     host.endsWith('.local')
   ) {
-    throw new Error(`FAIL-CLOSED: ${label} URL is strictly prohibited from targeting localhost (${url}).`);
+    throw new Error(
+      `FAIL-CLOSED: ${label} URL is strictly prohibited from targeting localhost (${url}).`
+    );
   }
 }
 
@@ -110,7 +112,10 @@ async function loginViaWeb(webUrl, email, password) {
   }
   const sessionData = await sessionRes.json();
   const csrfToken = sessionData.csrfToken;
-  const initialCookies = sessionRes.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+  const initialCookies = sessionRes.headers
+    .getSetCookie()
+    .map((c) => c.split(';')[0])
+    .join('; ');
 
   const signInRes = await fetch(`${webUrl}/api/auth/sign-in`, {
     method: 'POST',
@@ -278,8 +283,12 @@ export async function runCapacityLoadTest(options = {}) {
   const creds = getStagingCredentials();
   const userA = await loginViaWeb(webUrl, creds.userAEmail, creds.userAPassword);
   const userB = await loginViaWeb(webUrl, creds.userBEmail, creds.userBPassword);
-  console.log(`  ✓ User A authenticated (${creds.userAEmail}, token length: ${userA.bearerToken.length})`);
-  console.log(`  ✓ User B authenticated (${creds.userBEmail}, token length: ${userB.bearerToken.length})`);
+  console.log(
+    `  ✓ User A authenticated (${creds.userAEmail}, token length: ${userA.bearerToken.length})`
+  );
+  console.log(
+    `  ✓ User B authenticated (${creds.userBEmail}, token length: ${userB.bearerToken.length})`
+  );
 
   const users = [
     { ...userA, workspaceId: '64bc5f6d-dd81-4fe1-b85e-7a2dabe06b57', name: 'User A' },
@@ -291,7 +300,9 @@ export async function runCapacityLoadTest(options = {}) {
   const dbMonitor = new DbPoolMonitor(dbPassword);
   await dbMonitor.start();
   await sleep(1000);
-  console.log(`  ✓ Initial DB stats: total=${dbMonitor.currentStats.total}, active=${dbMonitor.currentStats.active}, idle=${dbMonitor.currentStats.idle}`);
+  console.log(
+    `  ✓ Initial DB stats: total=${dbMonitor.currentStats.total}, active=${dbMonitor.currentStats.active}, idle=${dbMonitor.currentStats.idle}`
+  );
 
   // 3. Seed pool of notes and tasks for updates and completions
   console.log(`\n[Step 3] Seeding initial working pool of notes and tasks...`);
@@ -314,13 +325,20 @@ export async function runCapacityLoadTest(options = {}) {
           document: {
             version: 1,
             type: 'doc',
-            content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Seeded test content' }] }],
+            content: [
+              { type: 'paragraph', content: [{ type: 'text', text: 'Seeded test content' }] },
+            ],
           },
         }),
       });
       if (res.status === 201) {
         const data = await res.json();
-        notePool.push({ id: data.data.id, workspaceId: u.workspaceId, user: u, revision: data.data.revision || 1 });
+        notePool.push({
+          id: data.data.id,
+          workspaceId: u.workspaceId,
+          user: u,
+          revision: data.data.revision || 1,
+        });
       }
     }
     // Seed 2 tasks per user
@@ -331,7 +349,11 @@ export async function runCapacityLoadTest(options = {}) {
         body: JSON.stringify({
           title: `Phase127-LoadTest-Seed-Task-${u.name}-${i}-${runId}`,
           priority: 'normal',
-          deadline: { type: 'timed', timestamp: '2026-12-31T18:00:00.000Z', timezone: 'Asia/Dhaka' },
+          deadline: {
+            type: 'timed',
+            timestamp: '2026-12-31T18:00:00.000Z',
+            timezone: 'Asia/Dhaka',
+          },
         }),
       });
       if (res.status === 201) {
@@ -354,14 +376,14 @@ export async function runCapacityLoadTest(options = {}) {
     let opType = opTypeOverride;
     if (!opType) {
       const rand = Math.random();
-      if (rand < 0.10) opType = 'create_note';
-      else if (rand < 0.20) opType = 'create_task';
-      else if (rand < 0.30) opType = 'update_note';
+      if (rand < 0.1) opType = 'create_note';
+      else if (rand < 0.2) opType = 'create_task';
+      else if (rand < 0.3) opType = 'update_note';
       else if (rand < 0.35) opType = 'complete_task';
-      else if (rand < 0.50) opType = 'read_notes';
+      else if (rand < 0.5) opType = 'read_notes';
       else if (rand < 0.65) opType = 'read_tasks';
       else if (rand < 0.75) opType = 'read_routines';
-      else if (rand < 0.90) opType = 'search';
+      else if (rand < 0.9) opType = 'search';
       else opType = 'sync_pull';
     }
 
@@ -380,14 +402,21 @@ export async function runCapacityLoadTest(options = {}) {
             document: {
               version: 1,
               type: 'doc',
-              content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Load test content' }] }],
+              content: [
+                { type: 'paragraph', content: [{ type: 'text', text: 'Load test content' }] },
+              ],
             },
           }),
         });
         status = res.status;
         if (res.status === 201) {
           const data = await res.json();
-          notePool.push({ id: data.data?.id, workspaceId: u.workspaceId, user: u, revision: data.data?.revision || 1 });
+          notePool.push({
+            id: data.data?.id,
+            workspaceId: u.workspaceId,
+            user: u,
+            revision: data.data?.revision || 1,
+          });
         }
       } else if (opType === 'create_task') {
         const res = await fetch(`${apiUrl}/v1/workspaces/${u.workspaceId}/tasks`, {
@@ -396,26 +425,38 @@ export async function runCapacityLoadTest(options = {}) {
           body: JSON.stringify({
             title: `Phase127-LoadTest-Task-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
             priority: 'normal',
-            deadline: { type: 'timed', timestamp: '2026-12-31T20:00:00.000Z', timezone: 'Asia/Dhaka' },
+            deadline: {
+              type: 'timed',
+              timestamp: '2026-12-31T20:00:00.000Z',
+              timezone: 'Asia/Dhaka',
+            },
           }),
         });
         status = res.status;
         if (res.status === 201) {
           const data = await res.json();
-          taskPool.push({ id: data.data?.id, workspaceId: u.workspaceId, user: u, completed: false });
+          taskPool.push({
+            id: data.data?.id,
+            workspaceId: u.workspaceId,
+            user: u,
+            completed: false,
+          });
         }
       } else if (opType === 'update_note') {
         const candidateNotes = notePool.filter((n) => n.workspaceId === u.workspaceId);
         const targetNote = candidateNotes[Math.floor(Math.random() * candidateNotes.length)];
         if (targetNote && targetNote.id) {
-          const res = await fetch(`${apiUrl}/v1/workspaces/${u.workspaceId}/notes/${targetNote.id}`, {
-            method: 'PATCH',
-            headers: authHeaders,
-            body: JSON.stringify({
-              title: `Phase127-LoadTest-Patched-${Date.now()}`,
-              baseRevision: targetNote.revision,
-            }),
-          });
+          const res = await fetch(
+            `${apiUrl}/v1/workspaces/${u.workspaceId}/notes/${targetNote.id}`,
+            {
+              method: 'PATCH',
+              headers: authHeaders,
+              body: JSON.stringify({
+                title: `Phase127-LoadTest-Patched-${Date.now()}`,
+                baseRevision: targetNote.revision,
+              }),
+            }
+          );
           status = res.status;
           if (res.status === 200) {
             const data = await res.json();
@@ -423,38 +464,57 @@ export async function runCapacityLoadTest(options = {}) {
           }
         } else {
           // Fallback to read if no note in pool
-          const res = await fetch(`${apiUrl}/v1/workspaces/${u.workspaceId}/notes`, { headers: authHeaders });
+          const res = await fetch(`${apiUrl}/v1/workspaces/${u.workspaceId}/notes`, {
+            headers: authHeaders,
+          });
           status = res.status;
         }
       } else if (opType === 'complete_task') {
-        const candidateTasks = taskPool.filter((t) => t.workspaceId === u.workspaceId && !t.completed);
+        const candidateTasks = taskPool.filter(
+          (t) => t.workspaceId === u.workspaceId && !t.completed
+        );
         const targetTask = candidateTasks[0];
         if (targetTask && targetTask.id) {
-          const res = await fetch(`${apiUrl}/v1/workspaces/${u.workspaceId}/tasks/${targetTask.id}/complete`, {
-            method: 'POST',
-            headers: authHeaders,
-            body: JSON.stringify({ completedAt: new Date().toISOString() }),
-          });
+          const res = await fetch(
+            `${apiUrl}/v1/workspaces/${u.workspaceId}/tasks/${targetTask.id}/complete`,
+            {
+              method: 'POST',
+              headers: authHeaders,
+              body: JSON.stringify({ completedAt: new Date().toISOString() }),
+            }
+          );
           status = res.status;
           if (res.status === 200) targetTask.completed = true;
         } else {
-          const res = await fetch(`${apiUrl}/v1/workspaces/${u.workspaceId}/tasks`, { headers: authHeaders });
+          const res = await fetch(`${apiUrl}/v1/workspaces/${u.workspaceId}/tasks`, {
+            headers: authHeaders,
+          });
           status = res.status;
         }
       } else if (opType === 'read_notes') {
-        const res = await fetch(`${apiUrl}/v1/workspaces/${u.workspaceId}/notes`, { headers: authHeaders });
+        const res = await fetch(`${apiUrl}/v1/workspaces/${u.workspaceId}/notes`, {
+          headers: authHeaders,
+        });
         status = res.status;
       } else if (opType === 'read_tasks') {
-        const res = await fetch(`${apiUrl}/v1/workspaces/${u.workspaceId}/tasks`, { headers: authHeaders });
+        const res = await fetch(`${apiUrl}/v1/workspaces/${u.workspaceId}/tasks`, {
+          headers: authHeaders,
+        });
         status = res.status;
       } else if (opType === 'read_routines') {
-        const res = await fetch(`${apiUrl}/v1/workspaces/${u.workspaceId}/routines`, { headers: authHeaders });
+        const res = await fetch(`${apiUrl}/v1/workspaces/${u.workspaceId}/routines`, {
+          headers: authHeaders,
+        });
         status = res.status;
       } else if (opType === 'search') {
-        const res = await fetch(`${apiUrl}/v1/workspaces/${u.workspaceId}/search?q=Phase127`, { headers: authHeaders });
+        const res = await fetch(`${apiUrl}/v1/workspaces/${u.workspaceId}/search?q=Phase127`, {
+          headers: authHeaders,
+        });
         status = res.status;
       } else if (opType === 'sync_pull') {
-        const res = await fetch(`${apiUrl}/v1/sync/pull?workspaceId=${u.workspaceId}`, { headers: authHeaders });
+        const res = await fetch(`${apiUrl}/v1/sync/pull?workspaceId=${u.workspaceId}`, {
+          headers: authHeaders,
+        });
         status = res.status;
       }
     } catch (err) {
@@ -468,7 +528,9 @@ export async function runCapacityLoadTest(options = {}) {
     return {
       user: u.name,
       opType,
-      category: ['create_note', 'create_task', 'update_note', 'complete_task'].includes(opType) ? 'write' : 'read',
+      category: ['create_note', 'create_task', 'update_note', 'complete_task'].includes(opType)
+        ? 'write'
+        : 'read',
       status,
       originLatencyMs: originMs,
       bdLatencyMs: bdMs,
@@ -528,7 +590,10 @@ export async function runCapacityLoadTest(options = {}) {
     const throughputRps = Math.round((results.length / durationSec) * 10) / 10;
     const originP = calculatePercentiles(originLatencies);
     const bdP = calculatePercentiles(bdLatencies);
-    const errorRatePct = Math.round(((clientErrorCount + serverErrorCount + networkErrorCount) / results.length) * 1000) / 10;
+    const errorRatePct =
+      Math.round(
+        ((clientErrorCount + serverErrorCount + networkErrorCount) / results.length) * 1000
+      ) / 10;
     const serverErrorRatePct = Math.round((serverErrorCount / results.length) * 1000) / 10;
 
     // Per-operation breakdown
@@ -554,10 +619,18 @@ export async function runCapacityLoadTest(options = {}) {
     }
 
     console.log(`  Duration: ${durationSec.toFixed(2)}s | Actual Throughput: ${throughputRps} RPS`);
-    console.log(`  Success: ${successCount}/${results.length} (${(100 - errorRatePct).toFixed(1)}%) | 4xx: ${clientErrorCount} | 5xx: ${serverErrorCount} | NetErrors: ${networkErrorCount}`);
-    console.log(`  Origin Latency: p50 = ${originP.p50}ms | p90 = ${originP.p90}ms | p95 = ${originP.p95}ms | p99 = ${originP.p99}ms | max = ${originP.max}ms`);
-    console.log(`  BD Net Latency: p50 = ${bdP.p50}ms | p90 = ${bdP.p90}ms | p95 = ${bdP.p95}ms | p99 = ${bdP.p99}ms`);
-    console.log(`  DB Connections: peakActive = ${peakDb.peakActive} / 15 pooler limit (total: ${peakDb.peakTotal} / 60 max)`);
+    console.log(
+      `  Success: ${successCount}/${results.length} (${(100 - errorRatePct).toFixed(1)}%) | 4xx: ${clientErrorCount} | 5xx: ${serverErrorCount} | NetErrors: ${networkErrorCount}`
+    );
+    console.log(
+      `  Origin Latency: p50 = ${originP.p50}ms | p90 = ${originP.p90}ms | p95 = ${originP.p95}ms | p99 = ${originP.p99}ms | max = ${originP.max}ms`
+    );
+    console.log(
+      `  BD Net Latency: p50 = ${bdP.p50}ms | p90 = ${bdP.p90}ms | p95 = ${bdP.p95}ms | p99 = ${bdP.p99}ms`
+    );
+    console.log(
+      `  DB Connections: peakActive = ${peakDb.peakActive} / 15 pooler limit (total: ${peakDb.peakTotal} / 60 max)`
+    );
 
     return {
       stageName,
@@ -605,7 +678,12 @@ export async function runCapacityLoadTest(options = {}) {
   // STAGE 2: 1,000 Registered Users Scenario (Sustained 30 CCU Soak Run)
   console.log(`\n>>> STAGE 2: 1,000 Registered Users Scenario (30 CCU Sustained Soak)`);
   // 30 CCU sustained, 30 total requests (15 req per user, well within 60 req/min budget)
-  const soak1k = await executeConcurrentStage('Stage 2: 1,000 Users Scenario (30 CCU Soak)', 30, 30, 100);
+  const soak1k = await executeConcurrentStage(
+    'Stage 2: 1,000 Users Scenario (30 CCU Soak)',
+    30,
+    30,
+    100
+  );
   stageResults.push(soak1k);
 
   // Cool-down for 62s to allow sliding window budget to refresh back to 0
@@ -623,16 +701,28 @@ export async function runCapacityLoadTest(options = {}) {
 
   // STAGE 4: 5,000 Registered Users Scenario (150 CCU Saturation Test)
   console.log(`\n>>> STAGE 4: 5,000 Registered Users Scenario (150 CCU Saturation Test)`);
-  const sat5k = await executeConcurrentStage('Stage 4: 5,000 Users Scenario (150 CCU Saturation)', 150, 150, 0);
+  const sat5k = await executeConcurrentStage(
+    'Stage 4: 5,000 Users Scenario (150 CCU Saturation)',
+    150,
+    150,
+    0
+  );
   stageResults.push(sat5k);
 
   // Cool-down for 62s before 10k tier
-  console.log(`\n[Cool-Down] Waiting 62 seconds for sliding window reset before 10k boundary test...`);
+  console.log(
+    `\n[Cool-Down] Waiting 62 seconds for sliding window reset before 10k boundary test...`
+  );
   await sleep(62000);
 
   // STAGE 5: 10,000 Registered Users Scenario (300 CCU Stress & Boundary Test)
   console.log(`\n>>> STAGE 5: 10,000 Registered Users Scenario (300 CCU Boundary Test)`);
-  const bound10k = await executeConcurrentStage('Stage 5: 10,000 Users Scenario (300 CCU Boundary)', 300, 300, 0);
+  const bound10k = await executeConcurrentStage(
+    'Stage 5: 10,000 Users Scenario (300 CCU Boundary)',
+    300,
+    300,
+    0
+  );
   stageResults.push(bound10k);
 
   // Stop DB Monitor
@@ -698,7 +788,8 @@ export async function runCapacityLoadTest(options = {}) {
         dbPoolLimit: 15,
         dbPoolUtilizationPct: soak1k.dbConnections.poolUtilizationPct,
         status: soak1k.serverErrorRatePct === 0 ? 'SUPPORTED' : 'DEGRADED',
-        verdict: 'DEMONSTRABLY SUPPORTED on Render Free + Supabase Free ($0/mo). Zero 5xx errors, low latency, connection pool within safe operating bounds.',
+        verdict:
+          'DEMONSTRABLY SUPPORTED on Render Free + Supabase Free ($0/mo). Zero 5xx errors, low latency, connection pool within safe operating bounds.',
         hostingRecommendation: 'Render Starter / Supabase Free ($0–$7/mo)',
       },
       {
@@ -720,8 +811,10 @@ export async function runCapacityLoadTest(options = {}) {
         dbPoolLimit: 15,
         dbPoolUtilizationPct: sat5k.dbConnections.poolUtilizationPct,
         status: 'UNSUPPORTED_ON_FREE_TIER',
-        verdict: 'BREAKING POINT: Free tier direct pooler (15 conns) and single-process rate limiter (60 req/min) saturate under 150 CCU. Managed PaaS with PgBouncer connection pooling and multi-instance compute strictly required.',
-        hostingRecommendation: 'Managed PaaS Option 1: 2x Render Standard + Supabase Pro (PgBouncer) + Upstash Redis ($80–$110/mo)',
+        verdict:
+          'BREAKING POINT: Free tier direct pooler (15 conns) and single-process rate limiter (60 req/min) saturate under 150 CCU. Managed PaaS with PgBouncer connection pooling and multi-instance compute strictly required.',
+        hostingRecommendation:
+          'Managed PaaS Option 1: 2x Render Standard + Supabase Pro (PgBouncer) + Upstash Redis ($80–$110/mo)',
       },
       {
         tier: 'Tier 3: 10,000 Registered Users',
@@ -742,8 +835,10 @@ export async function runCapacityLoadTest(options = {}) {
         dbPoolLimit: 15,
         dbPoolUtilizationPct: bound10k.dbConnections.poolUtilizationPct,
         status: 'HARD_BOUNDARY_EXCEEDED',
-        verdict: 'HARD COLLAPSE on Free Tier: 300 simultaneous sockets exhaust 0.1 vCPU event loop, trigger widespread 429 rate limits, and spike queue times. Managed PaaS with auto-scaling, transaction pooling, and edge caching is non-negotiable.',
-        hostingRecommendation: 'Managed PaaS Option 1 Scaled: 2–4x Render Standard + Supabase Pro + Compute Add-on + Cloudflare Pro ($110–$160/mo)',
+        verdict:
+          'HARD COLLAPSE on Free Tier: 300 simultaneous sockets exhaust 0.1 vCPU event loop, trigger widespread 429 rate limits, and spike queue times. Managed PaaS with auto-scaling, transaction pooling, and edge caching is non-negotiable.',
+        hostingRecommendation:
+          'Managed PaaS Option 1 Scaled: 2–4x Render Standard + Supabase Pro + Compute Add-on + Cloudflare Pro ($110–$160/mo)',
       },
     ],
     safeOperatingEnvelope: {
@@ -765,8 +860,10 @@ export async function runCapacityLoadTest(options = {}) {
         },
       },
       scalingTriggers: {
-        provisionSupabasePro: 'Trigger when registered users exceed 1,000 or peak CCU exceeds 30 (enables PgBouncer 200+ pooled connections).',
-        provisionRenderPaidInstance: 'Trigger when API p95 latency exceeds 500ms or CPU reaches 70% sustained.',
+        provisionSupabasePro:
+          'Trigger when registered users exceed 1,000 or peak CCU exceeds 30 (enables PgBouncer 200+ pooled connections).',
+        provisionRenderPaidInstance:
+          'Trigger when API p95 latency exceeds 500ms or CPU reaches 70% sustained.',
         provisionRedisRateLimiter: 'Trigger when deploying multi-instance horizontal compute.',
       },
       rollbackTriggers: [

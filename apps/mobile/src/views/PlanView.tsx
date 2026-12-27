@@ -86,7 +86,9 @@ export type MobileTaskFilter = 'all' | 'today' | 'upcoming' | 'overdue' | 'compl
 
 export interface PlanViewProps {
   onCaptureTourEvidence?: () => (event: Partial<TourEvidenceEvent>) => void;
-  onGetPracticeCreationId?: (entityType: 'task' | 'routine' | 'calendar_event') => string | undefined;
+  onGetPracticeCreationId?: (
+    entityType: 'task' | 'routine' | 'calendar_event'
+  ) => string | undefined;
   themeMode: ThemeMode;
   initialSubView?: PlanSubView;
   onSubViewChange?: (subView: PlanSubView) => void;
@@ -1706,7 +1708,11 @@ export const PlanView: React.FC<PlanViewProps> = ({
                                 },
                               ]}
                             >
-                              {task.priority === 'urgent' ? 'Urgent' : task.priority === 'high' ? 'High' : 'Low'}
+                              {task.priority === 'urgent'
+                                ? 'Urgent'
+                                : task.priority === 'high'
+                                  ? 'High'
+                                  : 'Low'}
                             </Text>
                           )}
 
@@ -1986,9 +1992,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
                   { color: filterIncludeTasks ? palette.action.label : palette.text.secondary },
                 ]}
               >
-                {filterIncludeTasks && (
-                  <Icon name="check" size={16} color={palette.action.label} />
-                )}{' '}
+                {filterIncludeTasks && <Icon name="check" size={16} color={palette.action.label} />}{' '}
                 Tasks
               </Text>
             </Pressable>
@@ -2472,7 +2476,6 @@ export const PlanView: React.FC<PlanViewProps> = ({
               </View>
             </View>
           )}
-
         </View>
       )}
 

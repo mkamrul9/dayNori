@@ -141,9 +141,12 @@ await step('Meeting is in the plan', async () => {
   await wait(1500);
 });
 await step('Meeting keeps its time on Today', async () => {
-  // The account has no time zone yet and the phone is six hours from UTC.
+  // The account has no time zone yet and the phone is six hours from UTC. Android puts a narrow
+  // space before AM.
+  const zone = shell('getprop persist.sys.timezone').trim();
+  if (zone !== 'Asia/Dhaka') throw new Error(`The phone moved itself to ${zone}`);
   await home();
-  await find(/^Tomorrow, 10:00 AM$/);
+  await find(/^Tomorrow, 10:00\sAM$/);
 });
 await step('Journal', async () => {
   await tap('nav-tab-journal');
@@ -256,7 +259,7 @@ shell('pm grant com.daynori.app android.permission.POST_NOTIFICATIONS');
 shell('settings put global sysui_demo_allowed 1');
 for (const extras of [
   'enter',
-  'clock -e hhmm 0930',
+  `clock -e hhmm ${shell('date +%H%M').trim()}`,
   'battery -e level 100 -e plugged false',
   'network -e wifi show -e level 4 -e mobile hide',
   'notifications -e visible false',
@@ -275,7 +278,7 @@ await step('Sample Nori', async () => {
   await tap('nav-nori');
   await type('nori-input', 'tomorrow call the bank at 11 am set alarm at 10:45 am');
   await tap('nori-send');
-  await find(/^nori-entry-/, 25);
+  await find('nori-entry-task', 25);
   await back();
   await wait(1500);
 });
