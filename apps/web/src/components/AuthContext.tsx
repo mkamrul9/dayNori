@@ -60,7 +60,7 @@ export interface QuarantinedWebDraft {
 /** What someone was trying to do when they were asked to sign in. */
 export interface AuthRequest {
   reason?: string;
-  tab?: 'signin' | 'signup';
+  tab?: 'signin' | 'signup' | 'recover';
 }
 
 export interface AuthContextType {
@@ -88,6 +88,11 @@ export interface AuthContextType {
   recoverPassword: (
     email: string
   ) => Promise<{ success: boolean; message?: string; error?: string }>;
+  /** Uses the token from an email link. `expired` means a new email is needed. */
+  redeemEmailLink: (
+    action: 'confirm-email' | 'reset-password',
+    body: { token: string; newPassword?: string }
+  ) => Promise<{ success: boolean; expired?: boolean; error?: string }>;
   provisionPersonalWorkspace: () => Promise<string | null>;
   loadPreferences: () => Promise<UserPreferencesState | null>;
   savePreferences: (
@@ -659,6 +664,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const redeemEmailLink: AuthContextType['redeemEmailLink'] = async (action, body) => {
+    try {
+      const res = await fetch(`/api/auth/${action}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(csrfToken ? { 'x-csrf-token': csrfToken } : {}),
+        },
+        body: JSON.stringify(body),
+      });
+      if (res.ok) return { success: true };
+      const data = await res.json().catch(() => null);
+      return {
+        success: false,
+        expired: res.status === 410,
+        error:
+          res.status === 503
+            ? 'Daynori can’t be reached right now. Wait a moment and try again.'
+            : (data?.error?.message ?? 'Something went wrong. Try again.'),
+      };
+    } catch {
+      return { success: false, error: 'Check your internet connection and try again.' };
+    }
+  };
+
   const openAuthModal = (request?: string | AuthRequest) => {
     if (typeof request === 'string') setPendingDestination(request);
     setAuthRequest(typeof request === 'object' ? request : null);
@@ -825,6 +855,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signUp,
         signOut,
         recoverPassword,
+        redeemEmailLink,
         provisionPersonalWorkspace,
         loadPreferences,
         savePreferences,

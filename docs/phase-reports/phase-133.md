@@ -129,6 +129,19 @@ server, not the hosted one. The published download matches the built file
   are skipped there. Three phase 130 documents are listed in the roadmap but were never added, so
   `validate:planning` reports without blocking.
 
+## Links in emails (2026-12-28)
+
+The sign-up email led to the home page, and the password email could not change a password: no page did
+either job. `/confirm-email` and `/reset-password` now do. Both wait for a tap, because some mail apps
+open links by themselves and a link works once. Neither signs anyone in.
+
+| Check                                                                                                             | Result                                                                                                                                                     |
+| ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vitest run apps/web/src/auth.test.ts apps/web/src/emailLinks.test.ts apps/web/src/navigation packages/contracts` | 52 of 52                                                                                                                                                   |
+| Local production build in a browser, with the link printed instead of emailed                                     | account made, confirmed, second use refused; new password saved at phone width, old one refused (401), new one accepted (200); token gone from the address |
+
+Not checked yet: a real email from the hosted server. It needs the owner's email account.
+
 ## Not verified
 
 - Migrations `00077` to `00081` on the hosted database. Applying them needs the owner's approval.

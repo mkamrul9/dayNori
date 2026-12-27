@@ -761,6 +761,13 @@ button.dn-me {
   color: var(--dn-text-secondary);
   font-size: 17px;
 }
+.dn-gate-form {
+  display: grid;
+  gap: 16px;
+  width: min(100%, 360px);
+  margin-top: 8px;
+  text-align: left;
+}
 .dn-gate-actions {
   display: flex;
   flex-wrap: wrap;

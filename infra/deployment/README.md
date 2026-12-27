@@ -18,6 +18,24 @@ a terminal, environment variables and PostgreSQL. If you let other people use a 
 [only writes to your own project team](https://supabase.com/docs/guides/auth/auth-smtp), so nobody else
 could confirm a new account.
 
+## Connect the email sender
+
+In Supabase, under **Authentication → Emails**:
+
+1. **SMTP Settings:** turn on custom SMTP and enter your mail service's host, port, user name and
+   password. A Gmail account works for a small test: `smtp.gmail.com`, port `465`, the full address as user
+   name, and an [app password](https://support.google.com/accounts/answer/185833), never the account's own
+   password. Everyone you write to sees that address, so use one made for this. For many people, use a mail
+   service with your own domain.
+2. **Templates:** paste [confirm-signup.html](../supabase/templates/confirm-signup.html) into "Confirm
+   sign up" and [reset-password.html](../supabase/templates/reset-password.html) into "Reset password". Their
+   links open `/confirm-email` and `/reset-password` on your website. With Supabase's own texts, nobody can
+   choose a new password.
+3. Under **URL Configuration**, set **Site URL** to your website's address. The links start with it.
+
+Then make an account with an address outside your team. Supabase starts at 30 emails an hour; change it
+under **Rate Limits**.
+
 ## Build and start
 
 ```bash

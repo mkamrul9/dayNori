@@ -78,7 +78,11 @@ export function AuthModal() {
           );
         } else {
           setPassword('');
-          setSuccessMsg(res.message || 'Account created successfully.');
+          setSuccessMsg(
+            res.requiresVerification
+              ? `We sent an email to ${email.trim()}. Tap the button in it, then sign in here. No email? Look in spam.`
+              : 'Your account is ready.'
+          );
           if (!res.requiresVerification) {
             // If auto-confirmed in local mode, automatically sign in
             await signIn(email, password);

@@ -227,6 +227,8 @@ export interface WebAuthClientContract {
   ): Promise<{ user: WebUser; accessToken: string; refreshToken: string }>;
   refresh(refreshToken: string): Promise<{ accessToken: string; refreshToken: string }>;
   recoverPassword(email: string): Promise<{ message: string }>;
+  confirmEmail(token: string): Promise<void>;
+  resetPassword(token: string, newPassword: string): Promise<void>;
   verifySession(token?: string): Promise<WebUser | null>;
   logout(accessToken?: string): Promise<void>;
   exchangeCodeForSession(
@@ -234,6 +236,20 @@ export interface WebAuthClientContract {
     codeVerifier: string
   ): Promise<{ user: WebUser; accessToken: string; refreshToken: string }>;
 }
+
+/** The link in an email was used before, is too old, or was cut short. */
+export class EmailLinkError extends Error {
+  constructor() {
+    super('This link has expired or was already used.');
+    this.name = 'EmailLinkError';
+  }
+}
+
+/**
+ * Sign-up and password requests answer only after the email has been handed to the mail service.
+ * Giving up sooner would report a failure for an email that still arrives.
+ */
+const MAIL_TIMEOUT_MS = 20_000;
 
 function createTimeoutSignal(ms: number): AbortSignal {
   const anySignal = AbortSignal as unknown as { timeout?: (m: number) => AbortSignal };
@@ -297,7 +313,7 @@ export class SupabaseAuthProxy implements WebAuthClientContract {
           password,
           data: { display_name: displayName },
         }),
-        signal: createTimeoutSignal(this.timeoutMs),
+        signal: createTimeoutSignal(MAIL_TIMEOUT_MS),
       });
 
       const data = await res.json().catch(() => ({}));
@@ -425,7 +441,7 @@ export class SupabaseAuthProxy implements WebAuthClientContract {
           apikey: this.supabaseAnonKey,
         },
         body: JSON.stringify({ email: normalizedEmail }),
-        signal: createTimeoutSignal(this.timeoutMs),
+        signal: createTimeoutSignal(MAIL_TIMEOUT_MS),
       });
 
       if (!res.ok) {
@@ -443,6 +459,67 @@ export class SupabaseAuthProxy implements WebAuthClientContract {
       message:
         'If that email address is registered, password recovery instructions have been sent.',
     };
+  }
+
+  /** Trades the single-use token from an email for a short session. */
+  private async redeemEmailToken(type: 'email' | 'recovery', token: string): Promise<string> {
+    const res = await this.callProvider('/auth/v1/verify', 'POST', { type, token_hash: token });
+    if (res.status >= 500 || res.status === 429)
+      throw new Error('Authentication service unavailable');
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || typeof data.access_token !== 'string') throw new EmailLinkError();
+    return data.access_token;
+  }
+
+  private async callProvider(
+    path: string,
+    method: 'POST' | 'PUT',
+    body: Record<string, string>,
+    accessToken?: string
+  ): Promise<Response> {
+    try {
+      return await fetch(`${this.supabaseUrl}${path}`, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: this.supabaseAnonKey,
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        },
+        body: JSON.stringify(body),
+        signal: createTimeoutSignal(this.timeoutMs),
+      });
+    } catch {
+      throw new Error('Authentication service unavailable');
+    }
+  }
+
+  /**
+   * Confirms the address only. Nobody is signed in by a link, so a link someone else sent cannot
+   * put a person into the sender's account.
+   */
+  async confirmEmail(token: string): Promise<void> {
+    if (this.testClient) return this.testClient.confirmEmail(token);
+    await this.logout(await this.redeemEmailToken('email', token));
+  }
+
+  async resetPassword(token: string, newPassword: string): Promise<void> {
+    if (this.testClient) return this.testClient.resetPassword(token, newPassword);
+    const accessToken = await this.redeemEmailToken('recovery', token);
+    const res = await this.callProvider(
+      '/auth/v1/user',
+      'PUT',
+      { password: newPassword },
+      accessToken
+    );
+    const data = res.ok ? {} : await res.json().catch(() => ({}));
+    // Ends every session, so whoever knew the old password is signed out too.
+    await this.logout(accessToken);
+    if (res.ok || data.error_code === 'same_password') return;
+    throw new Error(
+      data.error_code === 'weak_password'
+        ? 'That password is too easy to guess. Ask for a new link and choose a longer one.'
+        : 'The password could not be changed. Ask for a new link and try again.'
+    );
   }
 
   async verifySession(token?: string): Promise<WebUser | null> {

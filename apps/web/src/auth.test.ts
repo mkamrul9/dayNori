@@ -4,6 +4,8 @@ import { POST as signUpHandler } from './app/api/auth/sign-up/route.js';
 import { POST as signOutHandler } from './app/api/auth/sign-out/route.js';
 import { GET as sessionHandler } from './app/api/auth/session/route.js';
 import { GET as callbackHandler } from './app/api/auth/callback/route.js';
+import { POST as confirmEmailHandler } from './app/api/auth/confirm-email/route.js';
+import { POST as resetPasswordHandler } from './app/api/auth/reset-password/route.js';
 import { POST as initiateHandler } from './app/api/auth/initiate/route.js';
 import { POST as provisionHandler } from './app/api/workspaces/provision/route.js';
 import {
@@ -17,6 +19,7 @@ import {
   CSRF_COOKIE_NAME,
   REFRESH_COOKIE_NAME,
   PKCE_VERIFIER_COOKIE_NAME,
+  EmailLinkError,
   type WebAuthClientContract,
 } from './auth/session.js';
 
@@ -123,6 +126,14 @@ describe('Web Authentication & Session Contracts (Phase 09 Hardened)', () => {
         message:
           'If that email address is registered, password recovery instructions have been sent.',
       };
+    }
+
+    async confirmEmail(token: string) {
+      if (token !== 'fresh') throw new EmailLinkError();
+    }
+
+    async resetPassword(token: string) {
+      if (token !== 'fresh') throw new EmailLinkError();
     }
 
     async verifySession(token?: string) {
@@ -269,6 +280,23 @@ describe('Web Authentication & Session Contracts (Phase 09 Hardened)', () => {
 
       const cookies = res.headers.get('set-cookie');
       expect(cookies).toContain(PKCE_VERIFIER_COOKIE_NAME);
+    });
+
+    it('POST /api/auth/confirm-email and reset-password use a fresh link once and check the caller', async () => {
+      const csrf = generateCsrfToken();
+      const post = (body: unknown, csrfToken?: string) =>
+        createMockRequest({ method: 'POST', body, csrfToken, cookieCsrf: csrf });
+      expect((await confirmEmailHandler(post({ token: 'fresh' }))).status).toBe(403);
+      expect((await confirmEmailHandler(post({ token: 'fresh' }, csrf))).status).toBe(200);
+      expect((await confirmEmailHandler(post({ token: 'old' }, csrf))).status).toBe(410);
+      expect((await confirmEmailHandler(post({}, csrf))).status).toBe(400);
+      const newPassword = 'long enough';
+      const saved = await resetPasswordHandler(post({ token: 'fresh', newPassword }, csrf));
+      expect(saved.status).toBe(200);
+      expect(saved.headers.get('set-cookie')).toBeNull();
+      expect(
+        (await resetPasswordHandler(post({ token: 'fresh', newPassword: 'short' }, csrf))).status
+      ).toBe(400);
     });
 
     it('GET /api/auth/callback performs genuine code exchange only when bound to initiated flow cookie & state', async () => {

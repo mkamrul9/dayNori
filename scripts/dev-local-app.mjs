@@ -87,6 +87,14 @@ async function issueSession(account) {
   return value;
 }
 
+// No email leaves this computer: the link an email would hold is printed here instead.
+const emailLinks = new Map();
+function sendLink(account, page, type) {
+  const hash = crypto.randomBytes(28).toString('hex');
+  emailLinks.set(hash, { account, type });
+  console.log(`Email to ${account.email}: http://localhost:${webPort}/${page}?token_hash=${hash}`);
+}
+
 const auth = http.createServer(async (req, res) => {
   const reply = (status, body) => {
     res.writeHead(status, { 'Content-Type': 'application/json' });
@@ -110,10 +118,36 @@ const auth = http.createServer(async (req, res) => {
       url.searchParams.get('grant_type') === 'refresh_token'
         ? sessions.get(input.refresh_token)?.account
         : accounts.find((a) => a.email === input.email && a.password === input.password);
+    if (account?.unconfirmed) return reply(400, { error_description: 'Email not confirmed' });
     if (!account) return reply(400, { error_description: 'Invalid synthetic account' });
     return reply(200, await issueSession(account));
   }
+  if (url.pathname.endsWith('/signup') && input.email && input.password) {
+    let account = accounts.find((a) => a.email === input.email);
+    if (!account) {
+      account = { id: crypto.randomUUID(), ...input, unconfirmed: true };
+      accounts.push(account);
+    }
+    if (account.unconfirmed) sendLink(account, 'confirm-email', 'email');
+    return reply(200, { id: account.id });
+  }
+  if (url.pathname.endsWith('/recover')) {
+    const account = accounts.find((a) => a.email === input.email);
+    if (account) sendLink(account, 'reset-password', 'recovery');
+    return reply(200, {});
+  }
+  if (url.pathname.endsWith('/verify')) {
+    const link = emailLinks.get(input.token_hash);
+    if (link?.type !== input.type) return reply(403, { error_code: 'otp_expired' });
+    emailLinks.delete(input.token_hash);
+    delete link.account.unconfirmed;
+    return reply(200, await issueSession(link.account));
+  }
   const token = req.headers.authorization?.replace(/^Bearer /i, '');
+  if (url.pathname.endsWith('/user') && req.method === 'PUT' && sessions.has(token)) {
+    sessions.get(token).account.password = input.password;
+    return reply(200, {});
+  }
   if (url.pathname.endsWith('/user') && sessions.has(token)) {
     return reply(200, sessions.get(token).value.user);
   }

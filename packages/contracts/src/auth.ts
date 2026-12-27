@@ -57,6 +57,14 @@ export const PasswordRecoveryRequestSchema = z.object({
 export type PasswordRecoveryRequest = z.infer<typeof PasswordRecoveryRequestSchema>;
 
 /**
+ * Email confirmation contract. The token comes from the link in the sign-up email.
+ */
+export const EmailConfirmRequestSchema = z.object({
+  token: z.string().min(1).max(512),
+});
+export type EmailConfirmRequest = z.infer<typeof EmailConfirmRequestSchema>;
+
+/**
  * Password reset request contract.
  */
 export const PasswordResetRequestSchema = z.object({

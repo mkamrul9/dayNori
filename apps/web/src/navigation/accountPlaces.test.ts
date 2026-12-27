@@ -12,7 +12,8 @@ it('asks for an account on every page that keeps someone’s own things', () => 
 });
 
 it('leaves public pages open', () => {
-  for (const page of ['/privacy', '/terms', '/get', '/help', '/support', '/features', '/settings'])
+  const open = ['/privacy', '/terms', '/get', '/help', '/support', '/features', '/settings'];
+  for (const page of [...open, '/confirm-email', '/reset-password'])
     expect(accountPlace(page), page).toBeNull();
   expect(accountPlace('/planets')).toBeNull();
 });
