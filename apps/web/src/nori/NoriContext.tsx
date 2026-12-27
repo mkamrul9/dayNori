@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { accountTimeZone } from '@daynori/domain';
 import { NoriConversation, type SyncEngine } from '@daynori/sync';
 import { useAuth } from '../components/AuthContext';
 import { useShell } from '../components/ShellContext';
@@ -50,7 +51,7 @@ export function NoriProvider({ children }: { children: React.ReactNode }) {
   const identity = useRef({ userId: user?.id ?? null, workspaceId, csrfToken });
   identity.current = { userId: user?.id ?? null, workspaceId, csrfToken };
   const timezone = useRef('UTC');
-  timezone.current = preferences?.timeZone || detectTimezone();
+  timezone.current = accountTimeZone(preferences?.timeZone, detectTimezone());
 
   // Most screens already run an engine. Nori opens one only on screens that do not.
   const own = useRef<OwnEngine | null>(null);

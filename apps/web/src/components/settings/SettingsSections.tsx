@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { OfflineAccess } from '../OfflineAccess';
+import { UNSET_TIME_ZONE } from '@daynori/domain';
 import { colors, radii, spacing, touchTargets, typography } from '@daynori/design-tokens';
 import { Button, Card, Feedback, AccountDeletionDialog, Icon } from '@daynori/ui-web';
 import { ReminderAgendaView } from '../ReminderAgendaView';
@@ -13,6 +14,13 @@ import { useFeatureNavigation } from '../../navigation/useFeatureNavigation';
 import { useSettingsPreferences } from './useSettingsPreferences';
 
 type Prefs = ReturnType<typeof useSettingsPreferences>;
+
+/** Every zone the browser knows, always including the saved one so the list never hides it. */
+function timeZoneChoices(saved: string): string[] {
+  const zones = new Set(Intl.supportedValuesOf('timeZone'));
+  if (saved !== UNSET_TIME_ZONE && saved !== 'Etc/UTC') zones.add(saved);
+  return [...zones].filter((zone) => zone !== UNSET_TIME_ZONE && zone !== 'Etc/UTC').sort();
+}
 
 function PrefFeedback({ prefs }: { prefs: Prefs }) {
   const { themeMode } = useShell();
@@ -611,16 +619,13 @@ export function WorkspaceSettingsSection() {
                     minHeight: touchTargets.webMin,
                   }}
                 >
-                  <option value="UTC">UTC</option>
-                  <option value="America/New_York">America/New_York</option>
-                  <option value="America/Chicago">America/Chicago</option>
-                  <option value="America/Denver">America/Denver</option>
-                  <option value="America/Los_Angeles">America/Los_Angeles</option>
-                  <option value="Europe/London">Europe/London</option>
-                  <option value="Europe/Paris">Europe/Paris</option>
-                  <option value="Asia/Dhaka">Asia/Dhaka</option>
-                  <option value="Asia/Tokyo">Asia/Tokyo</option>
-                  <option value="Australia/Sydney">Australia/Sydney</option>
+                  <option value={UNSET_TIME_ZONE}>Same as my device</option>
+                  <option value="Etc/UTC">UTC</option>
+                  {timeZoneChoices(prefs.formTimeZone).map((zone) => (
+                    <option key={zone} value={zone}>
+                      {zone.replaceAll('_', ' ')}
+                    </option>
+                  ))}
                 </select>
               </div>
               <div>

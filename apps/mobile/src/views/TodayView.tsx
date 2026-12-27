@@ -22,6 +22,7 @@ import {
 import {
   calculateGentleProgress,
   explainWhyDueToday,
+  accountTimeZone,
   getCalendarDateInTimezone,
   addCalendarDays,
   calculatePlannedInstant,
@@ -206,6 +207,10 @@ const DEFAULT_TASKS: MobileTaskItem[] = [
   },
 ];
 
+function phoneTimeZone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+}
+
 export const TodayView: React.FC<TodayViewProps> = ({
   themeMode,
   onNavigateToPlan,
@@ -233,13 +238,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const isProduction = Boolean(repository && workspaceId);
 
   // Timezone & dynamic calendar reference
-  const [viewingTimezone, setViewingTimezone] = useState<string>(() => {
-    try {
-      return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-    } catch {
-      return 'UTC';
-    }
-  });
+  const [viewingTimezone, setViewingTimezone] = useState<string>(phoneTimeZone);
 
   const [currentNow, setCurrentNow] = useState<Date>(() => new Date());
 
@@ -347,7 +346,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             loadedRevision = prefRes.data.revision;
             setPreferencesRevision(loadedRevision);
             if (prefRes.data.timeZone) {
-              setViewingTimezone(prefRes.data.timeZone);
+              setViewingTimezone(accountTimeZone(prefRes.data.timeZone, phoneTimeZone()));
             }
             if (prefRes.data.preferences?.homeLayout) {
               try {
@@ -422,7 +421,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             const snapPrefs = (snapshot.preferences as Record<string, unknown> | undefined) || {};
             const snapTz = snapPrefs.timeZone;
             if (typeof snapTz === 'string' && snapTz) {
-              setViewingTimezone(snapTz);
+              setViewingTimezone(accountTimeZone(snapTz, phoneTimeZone()));
             }
 
             const pendingPrefs = snapPrefs['_pendingPreferences'] as

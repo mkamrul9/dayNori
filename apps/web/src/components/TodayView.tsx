@@ -45,6 +45,7 @@ import { ApiClientError } from '@daynori/api-client';
 import { createWebApiClient } from '../data/webApiClient';
 import {
   skyFor,
+  accountTimeZone,
   getCalendarDateInTimezone,
   addCalendarDays,
   calculatePlannedInstant,
@@ -252,7 +253,7 @@ export const TodayView: React.FC = () => {
   const { workspaceId, user, csrfToken, preferences: authPreferences } = useAuth();
 
   // Viewing timezone from account preferences with device timezone fallback
-  const savedAccountTimezone = authPreferences?.timeZone;
+  const savedAccountTimezone = accountTimeZone(authPreferences?.timeZone, '');
   const [viewingTimezone, setViewingTimezone] = useState<string>(() => {
     return (
       savedAccountTimezone ||

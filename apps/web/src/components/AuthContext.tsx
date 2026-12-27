@@ -234,6 +234,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           'Content-Type': 'application/json',
           ...(csrfTokenRef.current ? { 'x-csrf-token': csrfTokenRef.current } : {}),
         },
+        // The server keeps this only while the account has no time zone of its own.
+        body: JSON.stringify({
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || undefined,
+        }),
       });
       if (res.ok) {
         const payload = await res.json();

@@ -378,6 +378,7 @@ export class MobileProviderAuthAdapter {
 
       const res = await apiClient.provisionPersonalWorkspace({
         displayName: this.currentUser.name,
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || undefined,
       });
       const wsId = res.data.workspace.id;
       if (generation !== this.sessionGeneration) {

@@ -465,5 +465,25 @@ describe('Phase 10: Personal Workspace & User Preferences Integration', () => {
       expect(prefs.data.preferences.theme).toBe('dark');
       expect(prefs.data.weekStart).toBe('saturday');
     });
+
+    it('takes the time zone from the first device that knows it, and never replaces a chosen one', async () => {
+      const client = createApiClient({ baseUrl, token: await createToken(crypto.randomUUID()) });
+
+      const unset = await client.provisionPersonalWorkspace({ timeZone: 'Not/AZone' });
+      expect(unset.data.profile.timeZone).toBe('UTC');
+
+      const learned = await client.provisionPersonalWorkspace({ timeZone: 'Asia/Dhaka' });
+      expect(learned.data.isNew).toBe(false);
+      expect(learned.data.profile.timeZone).toBe('Asia/Dhaka');
+      expect(learned.data.profile.revision).toBe(unset.data.profile.revision + 1);
+
+      const travelling = await client.provisionPersonalWorkspace({ timeZone: 'Asia/Tokyo' });
+      expect(travelling.data.profile.timeZone).toBe('Asia/Dhaka');
+      expect(travelling.data.profile.revision).toBe(learned.data.profile.revision);
+
+      await client.updateUserPreferences({ timeZone: 'Etc/UTC' });
+      const chosenUtc = await client.provisionPersonalWorkspace({ timeZone: 'Asia/Dhaka' });
+      expect(chosenUtc.data.profile.timeZone).toBe('Etc/UTC');
+    });
   });
 });

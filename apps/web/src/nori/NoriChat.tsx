@@ -2,7 +2,12 @@
 
 import React, { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import { CAPTURE_KINDS, getCalendarDateInTimezone, type CaptureKind } from '@daynori/domain';
+import {
+  CAPTURE_KINDS,
+  accountTimeZone,
+  getCalendarDateInTimezone,
+  type CaptureKind,
+} from '@daynori/domain';
 import {
   NORI_EXAMPLES,
   NORI_KINDS,
@@ -199,7 +204,10 @@ export function NoriChat({ isOpen, onClose }: { isOpen: boolean; onClose: () => 
   const log = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const [draft, setDraft] = useState({ text: '', version: 0 });
-  const timezone = preferences?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const timezone = accountTimeZone(
+    preferences?.timeZone,
+    Intl.DateTimeFormat().resolvedOptions().timeZone
+  );
   const today = getCalendarDateInTimezone(new Date(), timezone);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
