@@ -113,7 +113,11 @@ server, not the hosted one. The published download matches the built file
   integration and domain tests: 19 of 19. App sign-in tests: 53 of 53. Items already saved at a wrong time
   stay as they were stored.
   The phone walk-through passed 27 of 27 steps on an emulator set to Asia/Dhaka (run 52140933212).
-  The published phone app does not have this fix yet.
+- **Phone app `preview-2026-12-28`,** built from `a043076` (run 52148944150), has the time fix. Full-screen
+  pages now cover the bottom bar, which showed over them but could not be tapped. The walk-through (run
+  52148937122) passed 28 of 28 steps with no logged errors, on an emulator with its own test server. The
+  published download matches the built file
+  (SHA-256 `9f85b3f06bdd9c0d469df151d85b16b5b2755c118770f05a04d21e386310b089`).
 - **Security.** Next.js 15.5.31. `node scripts/audit-dependencies.mjs` still lists 44 high or critical
   reports. 43 are in phone build and test tools. One is `zod`, whose fix is a new major version. No
   exceptions were added, so the Security check on GitHub stays red until they are updated.
