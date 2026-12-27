@@ -1245,12 +1245,15 @@ export default function App() {
           </View>
 
           {/* Bottom Organizer Navigation Bar */}
-          {isSpaceReady && (
+          {/* Its shadow lifts it above Nori's sheet on Android, where it would cover the typing box. */}
+          {isSpaceReady && activeModal !== 'nori' && (
             <MobileNavigationBar
               currentTab={currentTab}
               bottomInset={systemBars?.bottom}
               onSelectTab={(tab) => {
                 setCurrentTab(tab);
+                // Files leaves this bar in reach, so choosing a tab has to leave Files.
+                if (activeModal === 'files') setActiveModal('none');
                 setTourPendingEvidence({ type: 'target_activated', targetId: `shell.nav.${tab}` });
               }}
               themeMode={themeMode}

@@ -12,8 +12,7 @@ Type or say what's on your mind, and Nori files it for you.
 
 [**Get the app**](https://daynori-web-preview.onrender.com/get) · [**User guide**](docs/guide/README.md) · [**Run your own**](#run-it-on-your-computer) · [**Contribute**](CONTRIBUTING.md)
 
-[![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0-1D5BD0)](LICENSE)
-![Status: testing](https://img.shields.io/badge/status-testing-FFB81C)
+Free and [open source](LICENSE) · Test version
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/web-today-dark.png" />

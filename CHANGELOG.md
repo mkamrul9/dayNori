@@ -30,6 +30,7 @@
 - **Set up with one command, start with another:** `pnpm local:setup` and `pnpm local:start`, with a made-up day to explore.
 - Security: Next.js 15.5.31 closes a critical hole in its image service and several smaller ones.
 - Fixed: the background worker kept a database connection each time it found nothing to do, and would have stopped after a few quiet checks. The hosted test version runs no worker.
+- Phone app: the bottom bar no longer covers Nori's typing box, and it works from inside Files. This and the time fix need the next phone build.
 - The checks on GitHub now run the tests. Before, they stopped at a formatting rule every time.
 - ADR 0133 records the decisions. Vault, shared rooms, Google Drive, paid plans and open-ended AI chat stay closed.
 
