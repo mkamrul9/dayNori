@@ -134,8 +134,8 @@ Play Store, see [the store notes](../../docs/release/play/README.md).
 
 - Website: <https://daynori-web-preview.onrender.com>, and `/get` for installing.
 - Server check: <https://daynori-api-preview.onrender.com/v1/ready>
-- Android: [download the APK](https://github.com/mkamrul9/dayNori/releases/download/preview-2026-12-28/daynori-preview-arm64.apk)
-  or open the [release page](https://github.com/mkamrul9/dayNori/releases/tag/preview-2026-12-28).
+- Android: [download the APK](https://github.com/mkamrul9/dayNori/releases/download/preview-2026-12-28-2/daynori-preview-arm64.apk)
+  or open the [release page](https://github.com/mkamrul9/dayNori/releases/tag/preview-2026-12-28-2).
 
 It runs from the `codex/free-core-preview` branch on Render and Supabase free plans in Singapore, with
 these limits:

@@ -38,7 +38,7 @@ The first page can take up to a minute, because the free server sleeps when nobo
 One account works on your phone, tablet and computer, and everything appears on all of them.
 
 > **Write down your password.** This test server can't send emails yet, so a forgotten password can't be
-> reset. If the Android app says it sent you an email, don't wait for it. Just tap **Sign in**.
+> reset. If an older Android app says it sent you an email, don't wait for it. Just tap **Sign in**.
 
 Nori then shows a one-minute tour. To see it again, open **Settings** and tap **Show me how it works**.
 
