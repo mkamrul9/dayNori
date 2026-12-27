@@ -146,6 +146,8 @@ Until then the owner chose to turn off "Confirm email" in the hosted Supabase pr
 people outside the team can join. The cost: addresses are not checked, fake accounts are easier, and
 people outside the team cannot reset a password. Sign-up now signs a person in when the service asks for
 no confirmation. The published Android app does not have this yet and still mentions an email.
+Checked on the live site with one made-up account: signed in at once, and a task was still there after a
+reload. `vitest run apps/web`: 85 of 85. `vitest run apps/mobile/src`: 185 of 185, plus one new sign-up test.
 
 ## Not verified
 
