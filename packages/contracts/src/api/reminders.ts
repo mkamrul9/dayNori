@@ -1,4 +1,5 @@
-import { z } from 'zod';
+import * as z from '../zod.js';
+import { MAX_REQUEST_LIST_ENTRIES } from './limits.js';
 import { ResponseMetaSchema } from './common.js';
 
 // --- Reminder Channels, Recurrence & Behaviors ---
@@ -44,10 +45,10 @@ export type ReminderDeliveryStatus = z.infer<typeof ReminderDeliveryStatusSchema
 // --- Reminder Rule Schema ---
 
 export const ReminderRuleSchema = z.object({
-  id: z.string().uuid(),
-  workspaceId: z.string().uuid(),
+  id: z.string().guid(),
+  workspaceId: z.string().guid(),
   targetType: ReminderTargetTypeSchema,
-  targetId: z.string().uuid(),
+  targetId: z.string().guid(),
   ruleRevision: z.number().int().default(1),
   offsetMinutes: z.number().int().nullable().default(null),
   scheduleTime: z
@@ -70,9 +71,9 @@ export type ReminderRule = z.infer<typeof ReminderRuleSchema>;
 // --- Request Schemas ---
 
 export const CreateReminderRuleRequestSchema = z.object({
-  id: z.string().uuid().optional(),
+  id: z.string().guid().optional(),
   targetType: ReminderTargetTypeSchema,
-  targetId: z.string().uuid(),
+  targetId: z.string().guid(),
   offsetMinutes: z.number().int().nullable().optional(),
   scheduleTime: z
     .string()
@@ -82,7 +83,11 @@ export const CreateReminderRuleRequestSchema = z.object({
   timezone: z.string().min(1).optional().default('UTC'),
   recurrence: ReminderRecurrenceSchema.optional().default('none'),
   quietHoursBehavior: QuietHoursBehaviorSchema.optional().default('defer'),
-  channels: z.array(ReminderChannelSchema).optional().default(['in_app', 'push']),
+  channels: z
+    .array(ReminderChannelSchema)
+    .max(MAX_REQUEST_LIST_ENTRIES)
+    .optional()
+    .default(['in_app', 'push']),
   privacyLevel: ReminderPrivacyLevelSchema.optional().default('generic'),
   clientMutationId: z.string().optional(),
 });
@@ -99,7 +104,7 @@ export const UpdateReminderRuleRequestSchema = z.object({
   timezone: z.string().min(1).optional(),
   recurrence: ReminderRecurrenceSchema.optional(),
   quietHoursBehavior: QuietHoursBehaviorSchema.optional(),
-  channels: z.array(ReminderChannelSchema).optional(),
+  channels: z.array(ReminderChannelSchema).max(MAX_REQUEST_LIST_ENTRIES).optional(),
   privacyLevel: ReminderPrivacyLevelSchema.optional(),
   isActive: z.boolean().optional(),
   clientMutationId: z.string().optional(),
@@ -109,14 +114,14 @@ export type UpdateReminderRuleRequest = z.infer<typeof UpdateReminderRuleRequest
 // --- Reminder Instance Schema ---
 
 export const ReminderInstanceSchema = z.object({
-  id: z.string().uuid(),
-  workspaceId: z.string().uuid(),
-  ruleId: z.string().uuid(),
+  id: z.string().guid(),
+  workspaceId: z.string().guid(),
+  ruleId: z.string().guid(),
   ruleRevision: z.number().int(),
   deliveryGeneration: z.number().int().default(1),
   occurrenceKey: z.string().min(1),
   targetType: ReminderTargetTypeSchema,
-  targetId: z.string().uuid(),
+  targetId: z.string().guid(),
   scheduledAt: z.string().datetime(),
   originalScheduledAt: z.string().datetime(),
   status: ReminderInstanceStatusSchema,
@@ -142,14 +147,14 @@ export type RecordDeliveryReceiptRequest = z.infer<typeof RecordDeliveryReceiptR
 // --- Reminder Delivery Schema ---
 
 export const ReminderDeliverySchema = z.object({
-  id: z.string().uuid(),
-  workspaceId: z.string().uuid(),
-  instanceId: z.string().uuid(),
+  id: z.string().guid(),
+  workspaceId: z.string().guid(),
+  instanceId: z.string().guid(),
   deliveryGeneration: z.number().int().default(1),
   channel: ReminderChannelSchema,
-  recipientUserId: z.string().uuid(),
-  recipientDeviceId: z.string().uuid().nullable().optional().default(null),
-  recipientSubscriptionId: z.string().uuid().nullable().optional().default(null),
+  recipientUserId: z.string().guid(),
+  recipientDeviceId: z.string().guid().nullable().optional().default(null),
+  recipientSubscriptionId: z.string().guid().nullable().optional().default(null),
   provider: z.enum(['in_app', 'fcm', 'expo_push', 'web_push']),
   providerMessageId: z.string().nullable().default(null),
   status: ReminderDeliveryStatusSchema,
@@ -177,18 +182,18 @@ export const RegisterDeviceRequestSchema = z.object({
   platform: DevicePlatformSchema,
   pushToken: z.string().trim().min(1).max(512).nullable().optional(),
   tokenType: DeviceTokenTypeSchema.default('none'),
-  capabilities: z.record(z.unknown()).optional().default({}),
+  capabilities: z.record(z.string(), z.unknown()).optional().default({}),
 });
 export type RegisterDeviceRequest = z.infer<typeof RegisterDeviceRequestSchema>;
 
 export const DeviceSchema = z.object({
-  id: z.string().uuid(),
-  userId: z.string().uuid(),
+  id: z.string().guid(),
+  userId: z.string().guid(),
   installationId: z.string(),
   platform: DevicePlatformSchema,
   pushToken: z.string().nullable(),
   tokenType: DeviceTokenTypeSchema,
-  capabilities: z.record(z.unknown()),
+  capabilities: z.record(z.string(), z.unknown()),
   isActive: z.boolean(),
   lastSeenAt: z.string().datetime(),
   createdAt: z.string().datetime(),
@@ -197,8 +202,8 @@ export const DeviceSchema = z.object({
 export type Device = z.infer<typeof DeviceSchema>;
 
 export const AcknowledgeDeviceScheduleRequestSchema = z.object({
-  instanceId: z.string().uuid(),
-  deviceId: z.string().uuid(),
+  instanceId: z.string().guid(),
+  deviceId: z.string().guid(),
   ruleRevision: z.number().int().positive(),
   deliveryGeneration: z.number().int().positive().default(1),
   nativeNotificationId: z.string().nullable().optional(),
@@ -208,10 +213,10 @@ export const AcknowledgeDeviceScheduleRequestSchema = z.object({
 export type AcknowledgeDeviceScheduleRequest = z.infer<typeof AcknowledgeDeviceScheduleRequestSchema>;
 
 export const DeviceScheduleSchema = z.object({
-  id: z.string().uuid(),
-  workspaceId: z.string().uuid(),
-  instanceId: z.string().uuid(),
-  deviceId: z.string().uuid(),
+  id: z.string().guid(),
+  workspaceId: z.string().guid(),
+  instanceId: z.string().guid(),
+  deviceId: z.string().guid(),
   ruleRevision: z.number().int(),
   deliveryGeneration: z.number().int(),
   nativeNotificationId: z.string().nullable(),
@@ -290,8 +295,8 @@ export const RegisterWebPushSubscriptionRequestSchema = z.object({
 export type RegisterWebPushSubscriptionRequest = z.infer<typeof RegisterWebPushSubscriptionRequestSchema>;
 
 export const WebPushSubscriptionSchema = z.object({
-  id: z.string().uuid(),
-  userId: z.string().uuid(),
+  id: z.string().guid(),
+  userId: z.string().guid(),
   endpoint: z.string(),
   p256dh: z.string(),
   auth: z.string(),
@@ -331,8 +336,8 @@ export const TestWebPushRequestSchema = z.object({
 export type TestWebPushRequest = z.infer<typeof TestWebPushRequestSchema>;
 
 export const TestWebPushDeliveryItemSchema = z.object({
-  id: z.string().uuid(),
-  subscriptionId: z.string().uuid(),
+  id: z.string().guid(),
+  subscriptionId: z.string().guid(),
   status: z.string(),
   redactedTitle: z.string(),
   redactedBody: z.string(),

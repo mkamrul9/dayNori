@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
-import { z } from 'zod';
+import { z } from '@daynori/contracts';
 import {
   WorkspaceParamsSchema,
   StartDriveConnectRequestSchema,
@@ -32,7 +32,7 @@ import {
 } from '../../modules/drive/service.js';
 
 const LinkedFileParamsSchema = WorkspaceParamsSchema.extend({
-  linkedFileId: z.string().uuid(),
+  linkedFileId: z.string().guid(),
 });
 
 function handleDriveError(err: unknown, reply: { status: (n: number) => { send: (b: unknown) => unknown } }) {

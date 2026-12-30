@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
-import { z } from 'zod';
+import { z } from '@daynori/contracts';
 import {
   CreateReminderRuleRequestSchema,
   UpdateReminderRuleRequestSchema,
@@ -48,24 +48,24 @@ import {
 import { validateResponse, NotFoundError } from '../../plugins/errorHandler.js';
 
 const RuleParamsSchema = WorkspaceParamsSchema.extend({
-  ruleId: z.string().uuid(),
+  ruleId: z.string().guid(),
 });
 
 const InstanceParamsSchema = WorkspaceParamsSchema.extend({
-  instanceId: z.string().uuid(),
+  instanceId: z.string().guid(),
 });
 
 const DeliveryParamsSchema = WorkspaceParamsSchema.extend({
-  deliveryId: z.string().uuid(),
+  deliveryId: z.string().guid(),
 });
 
 const ListRulesQuerySchema = z.object({
-  targetId: z.string().uuid().optional(),
+  targetId: z.string().guid().optional(),
 });
 
 const ListInstancesQuerySchema = z.object({
   status: z.string().optional(),
-  targetId: z.string().uuid().optional(),
+  targetId: z.string().guid().optional(),
 });
 
 const DeviceInstallationParamsSchema = z.object({

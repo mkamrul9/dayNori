@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from './zod.js';
 
 /**
  * Sign-up request payload contract.
@@ -18,7 +18,7 @@ export type SignUpRequest = z.infer<typeof SignUpRequestSchema>;
  */
 export const SignUpResponseSchema = z.object({
   user: z.object({
-    id: z.string().uuid(),
+    id: z.string().guid(),
     email: z.string().email(),
   }),
   requiresVerification: z.boolean(),
@@ -40,7 +40,7 @@ export type SignInRequest = z.infer<typeof SignInRequestSchema>;
  */
 export const SignInResponseSchema = z.object({
   user: z.object({
-    id: z.string().uuid(),
+    id: z.string().guid(),
     email: z.string().email(),
     displayName: z.string().optional(),
   }),
@@ -84,7 +84,7 @@ export const AuthSessionSchema = z.object({
   authenticated: z.boolean(),
   user: z
     .object({
-      id: z.string().uuid(),
+      id: z.string().guid(),
       email: z.string().email(),
       displayName: z.string().optional(),
     })
@@ -112,11 +112,11 @@ export type AuthCallbackQuery = z.infer<typeof AuthCallbackQuerySchema>;
  * Quarantined unsent draft contract for preserving drafts on logout without cross-user leakage.
  */
 export const QuarantinedDraftSchema = z.object({
-  id: z.string().uuid(),
-  userId: z.string().uuid(),
+  id: z.string().guid(),
+  userId: z.string().guid(),
   quarantinedAt: z.string().datetime(),
   draftType: z.enum(['create_item', 'journal_entry', 'quick_note']),
-  payload: z.record(z.unknown()),
+  payload: z.record(z.string(), z.unknown()),
 });
 export type QuarantinedDraft = z.infer<typeof QuarantinedDraftSchema>;
 

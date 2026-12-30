@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
-import { z } from 'zod';
+import { z } from '@daynori/contracts';
 import {
   CreateSavedViewRequestSchema,
   UpdateSavedViewRequestSchema,
@@ -21,13 +21,13 @@ import {
 import { validateResponse, NotFoundError } from '../../plugins/errorHandler.js';
 
 const SavedViewParamsSchema = z.object({
-  workspaceId: z.string().uuid(),
-  viewId: z.string().uuid(),
+  workspaceId: z.string().guid(),
+  viewId: z.string().guid(),
 });
 
 const ItemResolvedLinksParamsSchema = z.object({
-  workspaceId: z.string().uuid(),
-  itemId: z.string().uuid(),
+  workspaceId: z.string().guid(),
+  itemId: z.string().guid(),
 });
 
 export function registerKnowledgeRoutes(app: FastifyInstance, runtimePool: Pool) {

@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
-import { z } from 'zod';
+import { z } from '@daynori/contracts';
 import { isPlatformOperator } from '@daynori/domain';
 import {
   FeedbackInternalNoteCreateSchema,
@@ -66,7 +66,7 @@ function assertOperator(request: FastifyRequest) {
 }
 
 const ReportParamsSchema = z.object({
-  reportId: z.string().uuid(),
+  reportId: z.string().guid(),
 });
 
 export function registerOperatorFeedbackRoutes(app: FastifyInstance, pool: Pool): void {

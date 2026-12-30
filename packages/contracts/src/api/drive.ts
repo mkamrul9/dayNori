@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from '../zod.js';
 import { ResponseMetaSchema } from './common.js';
 
 export const DriveConnectionStatusSchema = z.enum([
@@ -22,8 +22,8 @@ export const DriveProviderKindSchema = z.enum(['unconfigured', 'fake', 'google_p
 
 export const DriveConnectionSchema = z
   .object({
-    id: z.string().uuid().nullable(),
-    workspaceId: z.string().uuid(),
+    id: z.string().guid().nullable(),
+    workspaceId: z.string().guid(),
     status: DriveConnectionStatusSchema,
     providerKind: DriveProviderKindSchema,
     providerAccountEmail: z.string().email().nullable(),
@@ -60,7 +60,7 @@ export type StartDriveConnectRequest = z.infer<typeof StartDriveConnectRequestSc
 
 export const StartDriveConnectResponseSchema = z.object({
   data: z.object({
-    intentId: z.string().uuid(),
+    intentId: z.string().guid(),
     authorizationUrl: z.string().url(),
     expiresAt: z.string().datetime(),
     providerKind: DriveProviderKindSchema,
@@ -73,7 +73,7 @@ export type StartDriveConnectResponse = z.infer<typeof StartDriveConnectResponse
 
 export const CompleteDriveConnectRequestSchema = z
   .object({
-    intentId: z.string().uuid(),
+    intentId: z.string().guid(),
     /** OAuth authorization code from Google, or fake harness code. */
     code: z.string().min(1).max(4096).optional(),
     state: z.string().min(1).max(512),
@@ -110,8 +110,8 @@ export type DisconnectDriveResponse = z.infer<typeof DisconnectDriveResponseSche
 
 export const DriveLinkedFileSchema = z
   .object({
-    id: z.string().uuid(),
-    connectionId: z.string().uuid(),
+    id: z.string().guid(),
+    connectionId: z.string().guid(),
     providerFileId: z.string().min(1).max(256),
     displayName: z.string().min(1).max(512),
     mimeType: z.string().min(1).max(200),
@@ -119,7 +119,7 @@ export const DriveLinkedFileSchema = z
     linkMode: DriveLinkModeSchema,
     providerVersion: z.string().nullable(),
     checksum: z.string().nullable(),
-    localFileItemId: z.string().uuid().nullable(),
+    localFileItemId: z.string().guid().nullable(),
     availability: z.enum([
       'linked',
       'imported',
@@ -151,9 +151,9 @@ export const DriveSelectFileRequestSchema = z
     isShortcut: z.boolean().default(false),
     isSharedDrive: z.boolean().default(false),
     /** Destination folder for import_copy into app storage. */
-    folderId: z.string().uuid().nullable().optional(),
+    folderId: z.string().guid().nullable().optional(),
     /** App file to upload when linkMode=upload_to_drive. */
-    localFileItemId: z.string().uuid().nullable().optional(),
+    localFileItemId: z.string().guid().nullable().optional(),
     exportMimeType: z.string().max(200).nullable().optional(),
   })
   .strict();
@@ -163,7 +163,7 @@ export type DriveSelectFileRequest = z.infer<typeof DriveSelectFileRequestSchema
 export const DriveSelectFileResponseSchema = z.object({
   data: z.object({
     linkedFile: DriveLinkedFileSchema,
-    jobId: z.string().uuid().nullable(),
+    jobId: z.string().guid().nullable(),
     jobKind: z.enum(['import_copy', 'upload_to_drive', 'download_offline', 'none']),
   }),
   meta: ResponseMetaSchema,
@@ -192,12 +192,12 @@ export const DriveJobStatusSchema = z.enum([
 
 export const DriveJobSchema = z
   .object({
-    id: z.string().uuid(),
+    id: z.string().guid(),
     kind: z.enum(['import_copy', 'upload_to_drive', 'download_offline', 'reconcile']),
     status: DriveJobStatusSchema,
     errorCode: z.string().nullable(),
     errorMessage: z.string().nullable(),
-    linkedFileId: z.string().uuid().nullable(),
+    linkedFileId: z.string().guid().nullable(),
   })
   .strict();
 

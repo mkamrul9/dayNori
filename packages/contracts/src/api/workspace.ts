@@ -1,14 +1,14 @@
-import { z } from 'zod';
+import * as z from '../zod.js';
 import { ResponseMetaSchema } from './common.js';
 
 export const WorkspaceKindSchema = z.enum(['personal', 'room']);
 export type WorkspaceKind = z.infer<typeof WorkspaceKindSchema>;
 
 export const WorkspaceSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   name: z.string().min(1).max(100),
   kind: WorkspaceKindSchema,
-  ownerId: z.string().uuid(),
+  ownerId: z.string().guid(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });
@@ -29,7 +29,7 @@ export type CreateWorkspaceRequest = z.infer<typeof CreateWorkspaceRequestSchema
 export type CreateWorkspaceRequestInput = z.input<typeof CreateWorkspaceRequestSchema>;
 
 export const WorkspaceParamsSchema = z.object({
-  workspaceId: z.string().uuid(),
+  workspaceId: z.string().guid(),
 });
 
 export type WorkspaceParams = z.infer<typeof WorkspaceParamsSchema>;

@@ -1,4 +1,5 @@
-import { z } from 'zod';
+import * as z from '../zod.js';
+import { MAX_REQUEST_IDS } from './limits.js';
 import { ResponseMetaSchema } from './common.js';
 
 export const SecurityScopeSchema = z.enum(['standard', 'vault']);
@@ -8,9 +9,9 @@ export const FolderDeletePolicySchema = z.enum(['preserve_to_parent', 'trash_sub
 export type FolderDeletePolicy = z.infer<typeof FolderDeletePolicySchema>;
 
 export const FolderSchema = z.object({
-  id: z.string().uuid(),
-  workspaceId: z.string().uuid(),
-  parentId: z.string().uuid().nullable(),
+  id: z.string().guid(),
+  workspaceId: z.string().guid(),
+  parentId: z.string().guid().nullable(),
   name: z.string().min(1).max(255),
   color: z.string().max(64).nullable().optional(),
   icon: z.string().max(64).nullable().optional(),
@@ -28,8 +29,8 @@ export type Folder = z.infer<typeof FolderSchema>;
 
 export const CreateFolderRequestSchema = z
   .object({
-    id: z.string().uuid().optional(),
-    parentId: z.string().uuid().nullable().optional(),
+    id: z.string().guid().optional(),
+    parentId: z.string().guid().nullable().optional(),
     name: z.string().min(1).max(255),
     color: z.string().max(64).optional(),
     icon: z.string().max(64).optional(),
@@ -51,7 +52,7 @@ export type UpdateFolderRequest = z.infer<typeof UpdateFolderRequestSchema>;
 
 export const MoveFolderRequestSchema = z
   .object({
-    targetParentId: z.string().uuid().nullable(),
+    targetParentId: z.string().guid().nullable(),
     rank: z.string().optional(),
     baseRevision: z.number().int().nonnegative(),
     expectedCollectionRevision: z.number().int().nonnegative().optional(),
@@ -96,16 +97,16 @@ export const RestoreFolderRequestSchema = z
   .object({
     baseRevision: z.number().int().nonnegative(),
     restoreSubtree: z.boolean().optional(),
-    affectedItemIds: z.array(z.string().uuid()).optional(),
-    affectedFolderIds: z.array(z.string().uuid()).optional(),
+    affectedItemIds: z.array(z.string().guid()).max(MAX_REQUEST_IDS).optional(),
+    affectedFolderIds: z.array(z.string().guid()).max(MAX_REQUEST_IDS).optional(),
   })
   .strict();
 export type RestoreFolderRequest = z.infer<typeof RestoreFolderRequestSchema>;
 
 export const RebalanceSiblingsRequestSchema = z
   .object({
-    parentId: z.string().uuid().nullable().optional(),
-    siblingIds: z.array(z.string().uuid()).min(1),
+    parentId: z.string().guid().nullable().optional(),
+    siblingIds: z.array(z.string().guid()).min(1).max(MAX_REQUEST_IDS),
     expectedCollectionRevision: z.number().int().nonnegative().optional(),
   })
   .strict();
@@ -125,14 +126,14 @@ export type FolderListResponse = z.infer<typeof FolderListResponseSchema>;
 
 export const FolderDeleteResultSchema = z.object({
   data: z.object({
-    folderId: z.string().uuid(),
+    folderId: z.string().guid(),
     policy: FolderDeletePolicySchema,
     affectedItemsCount: z.number().int().nonnegative(),
     affectedFoldersCount: z.number().int().nonnegative(),
-    targetParentId: z.string().uuid().nullable().optional(),
+    targetParentId: z.string().guid().nullable().optional(),
     revision: z.number().int().nonnegative().optional(),
-    affectedFolderIds: z.array(z.string().uuid()).optional(),
-    affectedItemIds: z.array(z.string().uuid()).optional(),
+    affectedFolderIds: z.array(z.string().guid()).optional(),
+    affectedItemIds: z.array(z.string().guid()).optional(),
   }),
   meta: ResponseMetaSchema,
 });
@@ -140,8 +141,8 @@ export type FolderDeleteResult = z.infer<typeof FolderDeleteResultSchema>;
 
 // Tags
 export const TagSchema = z.object({
-  id: z.string().uuid(),
-  workspaceId: z.string().uuid(),
+  id: z.string().guid(),
+  workspaceId: z.string().guid(),
   name: z.string().min(1).max(64),
   color: z.string().max(64).nullable().optional(),
   revision: z.number().int().nonnegative().default(1),
@@ -153,7 +154,7 @@ export type Tag = z.infer<typeof TagSchema>;
 
 export const CreateTagRequestSchema = z
   .object({
-    id: z.string().uuid().optional(),
+    id: z.string().guid().optional(),
     name: z.string().min(1).max(64),
     color: z.string().max(64).optional(),
   })
@@ -183,9 +184,9 @@ export type TagListResponse = z.infer<typeof TagListResponseSchema>;
 
 // Item Tags
 export const ItemTagSchema = z.object({
-  workspaceId: z.string().uuid(),
-  itemId: z.string().uuid(),
-  tagId: z.string().uuid(),
+  workspaceId: z.string().guid(),
+  itemId: z.string().guid(),
+  tagId: z.string().guid(),
   tagName: z.string().optional(),
   tagColor: z.string().nullable().optional(),
   createdAt: z.string().datetime(),
@@ -194,7 +195,7 @@ export type ItemTag = z.infer<typeof ItemTagSchema>;
 
 export const AddItemTagRequestSchema = z
   .object({
-    tagId: z.string().uuid(),
+    tagId: z.string().guid(),
   })
   .strict();
 export type AddItemTagRequest = z.infer<typeof AddItemTagRequestSchema>;
@@ -207,10 +208,10 @@ export type ItemTagListResponse = z.infer<typeof ItemTagListResponseSchema>;
 
 // Item Links
 export const ItemLinkSchema = z.object({
-  id: z.string().uuid(),
-  workspaceId: z.string().uuid(),
-  sourceItemId: z.string().uuid(),
-  targetItemId: z.string().uuid(),
+  id: z.string().guid(),
+  workspaceId: z.string().guid(),
+  sourceItemId: z.string().guid(),
+  targetItemId: z.string().guid(),
   linkType: z.string().min(1).max(64).default('related'),
   createdAt: z.string().datetime(),
 });
@@ -218,7 +219,7 @@ export type ItemLink = z.infer<typeof ItemLinkSchema>;
 
 export const CreateItemLinkRequestSchema = z
   .object({
-    targetItemId: z.string().uuid(),
+    targetItemId: z.string().guid(),
     linkType: z.string().min(1).max(64).default('related'),
   })
   .strict();

@@ -1,13 +1,13 @@
-import { z } from 'zod';
+import * as z from '../zod.js';
 import { ResponseMetaSchema } from './common.js';
 import { SecurityScopeSchema } from './organization.js';
 
 // --- Calendar Event Entity Schema ---
 
 export const CalendarEventSchema = z.object({
-  id: z.string().uuid(),
-  workspaceId: z.string().uuid(),
-  folderId: z.string().uuid().nullable().default(null),
+  id: z.string().guid(),
+  workspaceId: z.string().guid(),
+  folderId: z.string().guid().nullable().default(null),
   title: z.string().min(1).max(255),
   details: z.string().max(10000).nullable().default(null),
   allDay: z.boolean().default(false),
@@ -36,8 +36,8 @@ export type CalendarEvent = z.infer<typeof CalendarEventSchema>;
 // --- Request / Response Schemas ---
 
 export const CreateCalendarEventRequestSchema = z.object({
-  id: z.string().uuid().optional(),
-  folderId: z.string().uuid().nullable().optional(),
+  id: z.string().guid().optional(),
+  folderId: z.string().guid().nullable().optional(),
   title: z.string().min(1).max(255),
   details: z.string().max(10000).nullable().optional(),
   allDay: z.boolean().default(false),
@@ -56,7 +56,7 @@ export const CreateCalendarEventRequestSchema = z.object({
 export type CreateCalendarEventRequest = z.infer<typeof CreateCalendarEventRequestSchema>;
 
 export const UpdateCalendarEventRequestSchema = z.object({
-  folderId: z.string().uuid().nullable().optional(),
+  folderId: z.string().guid().nullable().optional(),
   title: z.string().min(1).max(255).optional(),
   details: z.string().max(10000).nullable().optional(),
   allDay: z.boolean().optional(),
@@ -124,9 +124,9 @@ export type CalendarFeedQuery = z.infer<typeof CalendarFeedQuerySchema>;
 export const CalendarTaskDeadlineItemSchema = z.object({
   sourceType: z.literal('task_deadline'),
   id: z.string(),
-  taskId: z.string().uuid(),
-  workspaceId: z.string().uuid(),
-  folderId: z.string().uuid().nullable(),
+  taskId: z.string().guid(),
+  workspaceId: z.string().guid(),
+  folderId: z.string().guid().nullable(),
   title: z.string(),
   priority: z.enum(['low', 'normal', 'high', 'urgent']),
   status: z.enum(['todo', 'in_progress', 'completed', 'cancelled']),
@@ -142,9 +142,9 @@ export type CalendarTaskDeadlineItem = z.infer<typeof CalendarTaskDeadlineItemSc
 export const CalendarRoutineOccurrenceItemSchema = z.object({
   sourceType: z.literal('routine_occurrence'),
   id: z.string(),
-  routineId: z.string().uuid(),
-  occurrenceId: z.string().uuid(),
-  workspaceId: z.string().uuid(),
+  routineId: z.string().guid(),
+  occurrenceId: z.string().guid(),
+  workspaceId: z.string().guid(),
   routineTitle: z.string(),
   scheduledDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   plannedInstant: z.string().datetime().nullable(),
@@ -156,9 +156,9 @@ export type CalendarRoutineOccurrenceItem = z.infer<typeof CalendarRoutineOccurr
 export const CalendarPersonalEventItemSchema = z.object({
   sourceType: z.literal('calendar_event'),
   id: z.string(),
-  eventId: z.string().uuid(),
-  workspaceId: z.string().uuid(),
-  folderId: z.string().uuid().nullable(),
+  eventId: z.string().guid(),
+  workspaceId: z.string().guid(),
+  folderId: z.string().guid().nullable(),
   title: z.string(),
   details: z.string().nullable().default(null),
   allDay: z.boolean(),

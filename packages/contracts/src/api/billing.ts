@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from '../zod.js';
 import { ResponseMetaSchema } from './common.js';
 
 export const BillingPlanIdSchema = z.enum(['free', 'plus_synthetic']);
@@ -41,7 +41,7 @@ export const BillingEntitlementSchema = z
     validUntil: z.string(),
     storageBytes: z.number().int().positive(),
     aiMonthlyTokens: z.number().int().nonnegative(),
-    sourcePurchaseId: z.string().uuid().nullable(),
+    sourcePurchaseId: z.string().guid().nullable(),
     label: z.literal('server-authoritative'),
   })
   .strict();
@@ -83,7 +83,7 @@ export type VerifyPurchaseRequest = z.infer<typeof VerifyPurchaseRequestSchema>;
 
 export const VerifyPurchaseResponseSchema = z.object({
   data: z.object({
-    purchaseId: z.string().uuid(),
+    purchaseId: z.string().guid(),
     entitlement: BillingEntitlementSchema,
     acknowledgementState: z.string(),
     providerMode: z.enum(['fake', 'unavailable', 'live']),
@@ -106,7 +106,7 @@ export type BillingEventIngestRequest = z.infer<typeof BillingEventIngestRequest
 
 export const BillingEventIngestResponseSchema = z.object({
   data: z.object({
-    eventId: z.string().uuid(),
+    eventId: z.string().guid(),
     processingStatus: z.enum(['pending', 'processing', 'succeeded', 'failed', 'dead_letter']),
     duplicate: z.boolean(),
   }),

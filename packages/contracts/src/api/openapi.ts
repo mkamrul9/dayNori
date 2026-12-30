@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from '../zod.js';
 import {
   ApiErrorResponseSchema,
   HealthCheckResponseSchema,
@@ -21,101 +21,79 @@ import {
   SyncBootstrapResponseSchema,
 } from './index.js';
 
-export function zodToOpenApi(schema: z.ZodTypeAny): Record<string, unknown> {
-  const def = schema._def;
+/** String formats that OpenAPI names; the key is zod's own name for the format. */
+const OPENAPI_STRING_FORMATS: Record<string, string> = {
+  guid: 'uuid',
+  uuid: 'uuid',
+  email: 'email',
+  datetime: 'date-time',
+};
 
-  if (def.typeName === z.ZodFirstPartyTypeKind.ZodString) {
-    const res: Record<string, unknown> = { type: 'string' };
-    for (const check of def.checks || []) {
-      if (check.kind === 'uuid') res['format'] = 'uuid';
-      if (check.kind === 'email') res['format'] = 'email';
-      if (check.kind === 'datetime') res['format'] = 'date-time';
-      if (check.kind === 'min') res['minLength'] = check.value;
-      if (check.kind === 'max') res['maxLength'] = check.value;
-    }
-    return res;
-  }
+/** Limits and formats set on a schema, such as `.min(1)` or `.guid()`. */
+function checksOf(schema: z.core.$ZodType): z.core.$ZodChecks['_zod']['def'][] {
+  return (schema._zod.def.checks ?? []).map((check) => (check as z.core.$ZodChecks)._zod.def);
+}
 
-  if (def.typeName === z.ZodFirstPartyTypeKind.ZodNumber) {
-    const res: Record<string, unknown> = { type: 'integer' };
-    for (const check of def.checks || []) {
-      if (check.kind === 'min') res['minimum'] = check.value;
-      if (check.kind === 'max') res['maximum'] = check.value;
-    }
-    return res;
-  }
+export function zodToOpenApi(schema: z.core.$ZodType): Record<string, unknown> {
+  const def = (schema as z.core.$ZodTypes)._zod.def;
 
-  if (def.typeName === z.ZodFirstPartyTypeKind.ZodBoolean) {
-    return { type: 'boolean' };
-  }
-
-  if (def.typeName === z.ZodFirstPartyTypeKind.ZodEnum) {
-    return { type: 'string', enum: def.values };
-  }
-
-  if (def.typeName === z.ZodFirstPartyTypeKind.ZodLiteral) {
-    return { type: typeof def.value, enum: [def.value] };
-  }
-
-  if (def.typeName === z.ZodFirstPartyTypeKind.ZodArray) {
-    return {
-      type: 'array',
-      items: zodToOpenApi(def.type),
-    };
-  }
-
-  if (def.typeName === z.ZodFirstPartyTypeKind.ZodObject) {
-    const shape = def.shape();
-    const properties: Record<string, unknown> = {};
-    const required: string[] = [];
-
-    for (const [key, value] of Object.entries(shape)) {
-      const fieldSchema = value as z.ZodTypeAny;
-      properties[key] = zodToOpenApi(fieldSchema);
-      if (
-        fieldSchema._def.typeName !== z.ZodFirstPartyTypeKind.ZodOptional &&
-        fieldSchema._def.typeName !== z.ZodFirstPartyTypeKind.ZodDefault
-      ) {
-        required.push(key);
+  switch (def.type) {
+    case 'string': {
+      const res: Record<string, unknown> = { type: 'string' };
+      for (const check of checksOf(schema)) {
+        if (check.check === 'string_format') {
+          const format = OPENAPI_STRING_FORMATS[check.format];
+          if (format) res['format'] = format;
+        }
+        if (check.check === 'min_length') res['minLength'] = check.minimum;
+        if (check.check === 'max_length') res['maxLength'] = check.maximum;
       }
+      return res;
     }
-
-    const res: Record<string, unknown> = {
-      type: 'object',
-      properties,
-    };
-    if (required.length > 0) {
-      res['required'] = required;
+    case 'number': {
+      const res: Record<string, unknown> = { type: 'integer' };
+      for (const check of checksOf(schema)) {
+        if (check.check === 'greater_than') res['minimum'] = check.value;
+        if (check.check === 'less_than') res['maximum'] = check.value;
+      }
+      return res;
     }
-    return res;
+    case 'boolean':
+      return { type: 'boolean' };
+    case 'enum':
+      return { type: 'string', enum: Object.values(def.entries) };
+    case 'literal':
+      return { type: typeof def.values[0], enum: def.values };
+    case 'array':
+      return { type: 'array', items: zodToOpenApi(def.element) };
+    case 'object': {
+      const properties: Record<string, unknown> = {};
+      const required: string[] = [];
+      for (const [key, field] of Object.entries(def.shape)) {
+        properties[key] = zodToOpenApi(field);
+        const fieldType = (field as z.core.$ZodTypes)._zod.def.type;
+        if (fieldType !== 'optional' && fieldType !== 'default') required.push(key);
+      }
+      const res: Record<string, unknown> = { type: 'object', properties };
+      if (required.length > 0) res['required'] = required;
+      return res;
+    }
+    case 'optional':
+    case 'default':
+      return zodToOpenApi(def.innerType);
+    case 'nullable':
+      return { ...zodToOpenApi(def.innerType), nullable: true };
+    case 'pipe':
+      return zodToOpenApi(def.out);
+    case 'union':
+      // A discriminated union stays a plain object here, as before.
+      if ('discriminator' in def) return { type: 'object' };
+      return { anyOf: def.options.map(zodToOpenApi) };
+    case 'record':
+      return { type: 'object', additionalProperties: true };
+    default:
+      return { type: 'object' };
   }
-
-  if (def.typeName === z.ZodFirstPartyTypeKind.ZodOptional) {
-    return zodToOpenApi(def.innerType);
-  }
-
-  if (def.typeName === z.ZodFirstPartyTypeKind.ZodNullable) {
-    return { ...zodToOpenApi(def.innerType), nullable: true };
-  }
-
-  if (def.typeName === z.ZodFirstPartyTypeKind.ZodDefault) {
-    return zodToOpenApi(def.innerType);
-  }
-
-  if (def.typeName === z.ZodFirstPartyTypeKind.ZodUnion) {
-    return {
-      anyOf: (def.options as z.ZodTypeAny[]).map(zodToOpenApi),
-    };
-  }
-
-  if (def.typeName === z.ZodFirstPartyTypeKind.ZodRecord) {
-    return {
-      type: 'object',
-      additionalProperties: true,
-    };
-  }
-
-  return { type: 'object' };
 }
 
 export function generateCanonicalOpenApiSpec(): Record<string, unknown> {

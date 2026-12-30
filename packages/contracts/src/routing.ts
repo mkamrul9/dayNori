@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from './zod.js';
 
 /**
  * Approved parent and child navigation destinations in the Daynori mobile shell.
@@ -47,8 +47,8 @@ export const NotificationPayloadSchema = z.object({
   destination: ApprovedDestinationSchema,
   itemId: SafeIdentifierSchema.optional(),
   action: z.string().max(64).optional(),
-  instanceId: z.string().uuid().optional(),
-  workspaceId: z.string().uuid().optional(),
+  instanceId: z.string().guid().optional(),
+  workspaceId: z.string().guid().optional(),
   ruleRevision: z.number().int().positive().optional(),
   deliveryGeneration: z.number().int().positive().optional(),
   targetType: z.enum(['task', 'routine', 'calendar_event']).optional(),

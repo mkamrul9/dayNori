@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
-import { z } from 'zod';
+import { z } from '@daynori/contracts';
 import {
   SendRoomChatMessageRequestSchema,
   EditRoomChatMessageRequestSchema,
@@ -27,8 +27,8 @@ import {
   updateRoomChatReadState,
 } from '../../modules/chat/service.js';
 
-const RoomParamsSchema = z.object({ roomId: z.string().uuid() });
-const MessageParamsSchema = RoomParamsSchema.extend({ messageId: z.string().uuid() });
+const RoomParamsSchema = z.object({ roomId: z.string().guid() });
+const MessageParamsSchema = RoomParamsSchema.extend({ messageId: z.string().guid() });
 
 function sendChatError(
   err: unknown,

@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
-import { z } from 'zod';
+import { z } from '@daynori/contracts';
 import {
   ReserveUploadRequestSchema,
   ReserveUploadResponseSchema,
@@ -36,11 +36,11 @@ import { getStorageUsage } from '../../modules/files/quotaService.js';
 import { validateResponse, NotFoundError } from '../../plugins/errorHandler.js';
 
 const ReservationParamsSchema = WorkspaceParamsSchema.extend({
-  reservationId: z.string().uuid(),
+  reservationId: z.string().guid(),
 });
 
 const FileParamsSchema = WorkspaceParamsSchema.extend({
-  fileId: z.string().uuid(),
+  fileId: z.string().guid(),
 });
 
 export function registerFileRoutes(app: FastifyInstance, pool: Pool): void {
@@ -332,7 +332,7 @@ export function registerFileRoutes(app: FastifyInstance, pool: Pool): void {
       }
 
       const { workspaceId, itemId } = WorkspaceParamsSchema.extend({
-        itemId: z.string().uuid(),
+        itemId: z.string().guid(),
       }).parse(request.params);
       const parsedBody = LinkItemAttachmentRequestSchema.parse(request.body);
       const operationId =
@@ -380,7 +380,7 @@ export function registerFileRoutes(app: FastifyInstance, pool: Pool): void {
       }
 
       const { workspaceId, itemId } = WorkspaceParamsSchema.extend({
-        itemId: z.string().uuid(),
+        itemId: z.string().guid(),
       }).parse(request.params);
 
       const attachments = await withTenantContext(
@@ -413,8 +413,8 @@ export function registerFileRoutes(app: FastifyInstance, pool: Pool): void {
       }
 
       const { workspaceId, itemId, attachmentId } = WorkspaceParamsSchema.extend({
-        itemId: z.string().uuid(),
-        attachmentId: z.string().uuid(),
+        itemId: z.string().guid(),
+        attachmentId: z.string().guid(),
       }).parse(request.params);
       const operationId =
         (request.headers['x-operation-id'] as string) ||

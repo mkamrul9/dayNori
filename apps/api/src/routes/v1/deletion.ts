@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
-import { z } from 'zod';
+import { z } from '@daynori/contracts';
 import {
   RequestAccountDeletionBodySchema,
   ConfirmAccountDeletionBodySchema,
@@ -94,7 +94,7 @@ export function registerAuthenticatedDeletionRoutes(
       throw new AuthError('Authentication required');
     }
 
-    const params = z.object({ workspaceId: z.string().uuid() }).parse(request.params);
+    const params = z.object({ workspaceId: z.string().guid() }).parse(request.params);
     const body = RequestWorkspaceDeletionBodySchema.parse(request.body || {});
 
     const res = await service.deleteSingleWorkspaceWithPool(

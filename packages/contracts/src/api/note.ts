@@ -1,4 +1,5 @@
-import { z } from 'zod';
+import * as z from '../zod.js';
+import { MAX_REQUEST_NOTE_ENTRIES } from './limits.js';
 import { ResponseMetaSchema } from './common.js';
 import { SecurityScopeSchema } from './organization.js';
 
@@ -92,15 +93,38 @@ export const NoteDocumentSchema = z.object({
 });
 export type NoteDocument = z.infer<typeof NoteDocumentSchema>;
 
+/** True when the lists nested in an unchecked note hold at most MAX_REQUEST_NOTE_ENTRIES entries. */
+function hasAcceptableNoteSize(document: unknown): boolean {
+  let entries = 0;
+  const pending: unknown[] = [document];
+  while (pending.length > 0) {
+    const node = pending.pop();
+    if (typeof node !== 'object' || node === null) continue;
+    const { content, items, marks } = node as Record<string, unknown>;
+    for (const list of [content, items, marks]) {
+      if (!Array.isArray(list)) continue;
+      entries += list.length;
+      if (entries > MAX_REQUEST_NOTE_ENTRIES) return false;
+      for (const entry of list) pending.push(entry);
+    }
+  }
+  return true;
+}
+
+/** A note sent to the server. Its size is checked first, so an oversized note is refused in one step. */
+export const NoteDocumentRequestSchema = z
+  .custom<z.input<typeof NoteDocumentSchema>>(hasAcceptableNoteSize, 'Note has too many parts')
+  .pipe(NoteDocumentSchema);
+
 // --- Note Entity & Requests ---
 
 export const NotePurposeSchema = z.enum(['standard', 'guide', 'cheatsheet', 'reference']);
 export type NotePurpose = z.infer<typeof NotePurposeSchema>;
 
 export const NoteSchema = z.object({
-  id: z.string().uuid(),
-  workspaceId: z.string().uuid(),
-  folderId: z.string().uuid().nullable(),
+  id: z.string().guid(),
+  workspaceId: z.string().guid(),
+  folderId: z.string().guid().nullable(),
   title: z.string().max(255),
   purpose: NotePurposeSchema.default('standard'),
   document: NoteDocumentSchema,
@@ -120,11 +144,11 @@ export type Note = z.infer<typeof NoteSchema>;
 
 export const CreateNoteRequestSchema = z
   .object({
-    id: z.string().uuid().optional(),
-    folderId: z.string().uuid().nullable().optional(),
+    id: z.string().guid().optional(),
+    folderId: z.string().guid().nullable().optional(),
     title: z.string().max(255).optional(),
     purpose: NotePurposeSchema.optional(),
-    document: NoteDocumentSchema.optional(),
+    document: NoteDocumentRequestSchema.optional(),
     plainText: z.string().optional(),
     rank: z.string().optional(),
     isPinned: z.boolean().optional(),
@@ -135,10 +159,10 @@ export type CreateNoteRequest = z.input<typeof CreateNoteRequestSchema>;
 
 export const UpdateNoteRequestSchema = z
   .object({
-    folderId: z.string().uuid().nullable().optional(),
+    folderId: z.string().guid().nullable().optional(),
     title: z.string().max(255).optional(),
     purpose: NotePurposeSchema.optional(),
-    document: NoteDocumentSchema.optional(),
+    document: NoteDocumentRequestSchema.optional(),
     plainText: z.string().optional(),
     rank: z.string().optional(),
     isPinned: z.boolean().optional(),
@@ -163,8 +187,8 @@ export const RestoreNoteRequestSchema = z
 export type RestoreNoteRequest = z.infer<typeof RestoreNoteRequestSchema>;
 
 export const NoteParamsSchema = z.object({
-  workspaceId: z.string().uuid(),
-  noteId: z.string().uuid(),
+  workspaceId: z.string().guid(),
+  noteId: z.string().guid(),
 });
 export type NoteParams = z.infer<typeof NoteParamsSchema>;
 
@@ -177,7 +201,7 @@ export const QueryBooleanSchema = z.preprocess((val) => {
 }, z.boolean().optional());
 
 export const NoteListQuerySchema = z.object({
-  folderId: z.string().uuid().nullable().optional(),
+  folderId: z.string().guid().nullable().optional(),
   isArchived: QueryBooleanSchema,
   search: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),

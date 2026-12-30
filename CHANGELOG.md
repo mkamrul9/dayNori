@@ -4,6 +4,8 @@
 
 - **Fixed versions of 11 packages** that had known security holes: `cross-spawn`, `vite`, `node-forge`, `undici`, `ws`, `fast-uri`, `semver`, `terser`, `ua-parser-js`, `ajv` and `vitest`. Most are only used to build and test Daynori; `fast-uri` and `semver` also run on the server and website.
 - **`tar` 8** replaces a version with no fix. Expo's command-line tool, which creates the Android project, expected the old `tar`, so a small patch (`patches/@expo__cli@0.22.28.patch`) adapts it. It creates the same files as before.
+- **`zod` 4** checks every request. In older versions, one request with a very long invalid list could use over 100 MB of server memory. Updating alone does not fix this, so every list in a request now has a limit, and an error reply names at most 100 problems. Normal use stays far below these limits.
+- **What the apps send is still accepted.** A few checks are stricter; for example, a time must include seconds (`10:20:00Z`, not `10:20Z`), which the apps already do. Text limits still count an emoji as two characters.
 
 ## Phase 133 — Features on, file folders, Nori the mascot, one install link — 2026-12-25
 

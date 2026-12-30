@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
-import { z } from 'zod';
+import { z } from '@daynori/contracts';
 import {
   WorkspaceParamsSchema,
   CreateExpenseCategoryBodySchema,
@@ -58,15 +58,15 @@ import {
 import { ConflictError, NotFoundError, validateResponse } from '../../plugins/errorHandler.js';
 
 const CategoryParamsSchema = WorkspaceParamsSchema.extend({
-  categoryId: z.string().uuid(),
+  categoryId: z.string().guid(),
 });
 
 const ExpenseParamsSchema = WorkspaceParamsSchema.extend({
-  expenseId: z.string().uuid(),
+  expenseId: z.string().guid(),
 });
 
 const BudgetParamsSchema = WorkspaceParamsSchema.extend({
-  budgetId: z.string().uuid(),
+  budgetId: z.string().guid(),
 });
 
 const SummaryQuerySchema = z.object({

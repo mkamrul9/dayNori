@@ -6,6 +6,9 @@ import { RateLimitError } from './rateLimiter.js';
 import { SafeLogger, sanitizeLogString } from './logger.js';
 import { CursorValidationError } from '../utils/pagination.js';
 
+/** A request can have thousands of invalid entries; the reply names the first ones so it stays small. */
+const MAX_VALIDATION_DETAILS = 100;
+
 export class NotFoundError extends Error {
   constructor(message = 'Resource not found') {
     super(message);
@@ -158,8 +161,8 @@ export function createErrorHandler(logger: SafeLogger) {
 
     // 4. Zod schema validation errors (client input)
     if (error instanceof ZodError || (error as { name?: string })?.name === 'ZodError') {
-      const issues = (error as ZodError).issues || (error as ZodError).errors || [];
-      const details = issues.map((err) => ({
+      const issues = (error as ZodError).issues ?? [];
+      const details = issues.slice(0, MAX_VALIDATION_DETAILS).map((err) => ({
         field: err.path ? err.path.join('.') : '',
         message: err.message,
         code: err.code,

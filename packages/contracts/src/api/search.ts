@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from '../zod.js';
 import { ResponseMetaSchema } from './common.js';
 
 export const SearchItemTypeSchema = z.enum([
@@ -16,7 +16,7 @@ export const SearchQuerySchema = z
   .object({
     q: z.string().max(200).optional().default(''),
     types: z.array(SearchItemTypeSchema).max(10).optional(),
-    folderId: z.string().uuid().optional(),
+    folderId: z.string().guid().optional(),
     tagNames: z.array(z.string().min(1).max(50)).max(20).optional(),
     startDate: z
       .string()
@@ -45,17 +45,17 @@ export type SearchQuery = z.infer<typeof SearchQuerySchema>;
 export type SearchQueryInput = z.input<typeof SearchQuerySchema>;
 
 export const SearchResultItemSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   kind: z.string(),
   displayType: z.enum(['note', 'task', 'journal', 'file', 'knowledge', 'folder']),
   title: z.string(),
   snippet: z.string(),
-  folderId: z.string().uuid().nullable().optional(),
+  folderId: z.string().guid().nullable().optional(),
   folderPath: z.string(),
   tags: z.array(z.string()),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 export type SearchResultItem = z.infer<typeof SearchResultItemSchema>;
 

@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from '../zod.js';
 import { ResponseMetaSchema } from './common.js';
 
 // -----------------------------------------------------------------------------
@@ -54,8 +54,8 @@ export const ExactMoneyStringSchema = z
 // -----------------------------------------------------------------------------
 
 export const ExpenseCategorySchema = z.object({
-  id: z.string().uuid(),
-  workspaceId: z.string().uuid(),
+  id: z.string().guid(),
+  workspaceId: z.string().guid(),
   name: z.string().min(1).max(100),
   color: z.string().nullable().optional(),
   icon: z.string().nullable().optional(),
@@ -101,8 +101,8 @@ export const ExpenseKindSchema = z.enum(['expense', 'income', 'refund']);
 export type ExpenseKind = z.infer<typeof ExpenseKindSchema>;
 
 export const ExpenseItemSchema = z.object({
-  id: z.string().uuid(),
-  workspaceId: z.string().uuid(),
+  id: z.string().guid(),
+  workspaceId: z.string().guid(),
   kind: ExpenseKindSchema,
   amountMinorUnits: z.string(), // Serialized BigInt integer string
   amountFormatted: z.string(), // Decimal string e.g. "12.50"
@@ -110,14 +110,14 @@ export const ExpenseItemSchema = z.object({
   transactionDate: CalendarDateSchema,
   occurredAt: z.string().datetime().nullable().optional(),
   timezone: z.string().default('UTC'),
-  categoryId: z.string().uuid().nullable().optional(),
+  categoryId: z.string().guid().nullable().optional(),
   categoryName: z.string().nullable().optional(),
   paymentLabel: z.string().nullable().optional(),
   note: z.string().nullable().optional(),
-  receiptFileId: z.string().uuid().nullable().optional(),
-  originalExpenseId: z.string().uuid().nullable().optional(),
+  receiptFileId: z.string().guid().nullable().optional(),
+  originalExpenseId: z.string().guid().nullable().optional(),
   cumulativeRefundMinorUnits: z.string().default('0'),
-  folderId: z.string().uuid().nullable().optional(),
+  folderId: z.string().guid().nullable().optional(),
   revision: z.coerce.number().int().default(1),
   deletedAt: z.string().datetime().nullable().optional(),
   createdAt: z.string().datetime(),
@@ -131,13 +131,13 @@ export const CreateExpenseBodySchema = z.object({
   currency: z.string().trim().min(3).max(3),
   transactionDate: CalendarDateSchema,
   occurredAt: z.string().datetime().optional().nullable(),
-  timezone: IanaTimezoneSchema.default('UTC').optional(),
-  categoryId: z.string().uuid().optional().nullable(),
+  timezone: IanaTimezoneSchema.optional(),
+  categoryId: z.string().guid().optional().nullable(),
   paymentLabel: z.string().trim().max(100).optional().nullable(),
   note: z.string().trim().max(2000).optional().nullable(),
-  receiptFileId: z.string().uuid().optional().nullable(),
-  originalExpenseId: z.string().uuid().optional().nullable(),
-  folderId: z.string().uuid().optional().nullable(),
+  receiptFileId: z.string().guid().optional().nullable(),
+  originalExpenseId: z.string().guid().optional().nullable(),
+  folderId: z.string().guid().optional().nullable(),
 });
 export type CreateExpenseBody = z.infer<typeof CreateExpenseBodySchema>;
 
@@ -149,11 +149,11 @@ export const UpdateExpenseBodySchema = z.object({
   transactionDate: CalendarDateSchema.optional(),
   occurredAt: z.string().datetime().optional().nullable(),
   timezone: IanaTimezoneSchema.optional(),
-  categoryId: z.string().uuid().optional().nullable(),
+  categoryId: z.string().guid().optional().nullable(),
   paymentLabel: z.string().trim().max(100).optional().nullable(),
   note: z.string().trim().max(2000).optional().nullable(),
-  receiptFileId: z.string().uuid().optional().nullable(),
-  folderId: z.string().uuid().optional().nullable(),
+  receiptFileId: z.string().guid().optional().nullable(),
+  folderId: z.string().guid().optional().nullable(),
 });
 export type UpdateExpenseBody = z.infer<typeof UpdateExpenseBodySchema>;
 
@@ -169,10 +169,10 @@ export const ExpenseListQuerySchema = z.object({
   startDate: CalendarDateSchema.optional(),
   endDate: CalendarDateSchema.optional(),
   kind: ExpenseKindSchema.optional(),
-  categoryId: z.string().uuid().optional(),
+  categoryId: z.string().guid().optional(),
   currency: z.string().min(3).max(3).optional(),
-  folderId: z.string().uuid().optional(),
-  limit: z.coerce.number().int().min(1).max(200).default(50).optional(),
+  folderId: z.string().guid().optional(),
+  limit: z.coerce.number().int().min(1).max(200).optional(),
   cursor: z.string().optional(),
 });
 export type ExpenseListQuery = z.infer<typeof ExpenseListQuerySchema>;
@@ -196,7 +196,7 @@ export type ExpenseListResponse = z.infer<typeof ExpenseListResponseSchema>;
 // -----------------------------------------------------------------------------
 
 export const CategoryBreakdownSchema = z.object({
-  categoryId: z.string().uuid().nullable(),
+  categoryId: z.string().guid().nullable(),
   categoryName: z.string(),
   categoryColor: z.string().nullable().optional(),
   spentMinorUnits: z.string(), // May be negative if refunds exceed expenses in period
@@ -234,21 +234,21 @@ export type ExpenseMonthlySummaryResponse = z.infer<typeof ExpenseMonthlySummary
 
 export const RecurringScheduleSchema = z.object({
   frequency: z.enum(['daily', 'weekly', 'monthly', 'yearly']),
-  interval: z.number().int().min(1).default(1).optional(),
+  interval: z.number().int().min(1).optional(),
   dayOfMonth: z.number().int().min(1).max(31).optional(),
   dayOfWeek: z.number().int().min(0).max(6).optional(),
 });
 export type RecurringSchedule = z.infer<typeof RecurringScheduleSchema>;
 
 export const ExpenseRecurringTemplateSchema = z.object({
-  id: z.string().uuid(),
-  workspaceId: z.string().uuid(),
+  id: z.string().guid(),
+  workspaceId: z.string().guid(),
   title: z.string().min(1).max(200),
   kind: z.enum(['expense', 'income']),
   amountMinorUnits: z.string(),
   amountFormatted: z.string(),
   currency: z.string().min(3).max(3),
-  categoryId: z.string().uuid().nullable().optional(),
+  categoryId: z.string().guid().nullable().optional(),
   paymentLabel: z.string().nullable().optional(),
   note: z.string().nullable().optional(),
   schedule: RecurringScheduleSchema,
@@ -266,14 +266,14 @@ export const CreateExpenseRecurringTemplateBodySchema = z.object({
   kind: z.enum(['expense', 'income']),
   amount: ExactMoneyStringSchema,
   currency: z.string().trim().min(3).max(3),
-  categoryId: z.string().uuid().optional().nullable(),
+  categoryId: z.string().guid().optional().nullable(),
   paymentLabel: z.string().trim().max(100).optional().nullable(),
   note: z.string().trim().max(2000).optional().nullable(),
   schedule: RecurringScheduleSchema,
-  timezone: IanaTimezoneSchema.default('UTC').optional(),
+  timezone: IanaTimezoneSchema.optional(),
   startDate: CalendarDateSchema,
   endDate: CalendarDateSchema.optional().nullable(),
-  isActive: z.boolean().default(true).optional(),
+  isActive: z.boolean().optional(),
 });
 export type CreateExpenseRecurringTemplateBody = z.infer<
   typeof CreateExpenseRecurringTemplateBodySchema
@@ -305,11 +305,11 @@ export type GenerateOccurrencesBody = z.infer<typeof GenerateOccurrencesBodySche
 // -----------------------------------------------------------------------------
 
 export const ExpenseBudgetSchema = z.object({
-  id: z.string().uuid(),
-  workspaceId: z.string().uuid(),
+  id: z.string().guid(),
+  workspaceId: z.string().guid(),
   period: z.string().regex(/^\d{4}-\d{2}$/),
   currency: z.string().min(3).max(3),
-  categoryId: z.string().uuid().nullable().optional(),
+  categoryId: z.string().guid().nullable().optional(),
   categoryName: z.string().nullable().optional(),
   amountMinorUnits: z.string(),
   amountFormatted: z.string(),
@@ -326,7 +326,7 @@ export type ExpenseBudget = z.infer<typeof ExpenseBudgetSchema>;
 export const CreateExpenseBudgetBodySchema = z.object({
   period: z.string().regex(/^\d{4}-\d{2}$/, 'Period must be in YYYY-MM format'),
   currency: z.string().trim().min(3).max(3),
-  categoryId: z.string().uuid().optional().nullable(),
+  categoryId: z.string().guid().optional().nullable(),
   amount: ExactMoneyStringSchema,
 });
 export type CreateExpenseBudgetBody = z.infer<typeof CreateExpenseBudgetBodySchema>;
@@ -355,7 +355,7 @@ export type ExpenseBudgetListResponse = z.infer<typeof ExpenseBudgetListResponse
 export const ExpenseExportQuerySchema = z.object({
   startDate: CalendarDateSchema.optional(),
   endDate: CalendarDateSchema.optional(),
-  categoryId: z.string().uuid().optional(),
+  categoryId: z.string().guid().optional(),
   currency: z.string().min(3).max(3).optional(),
   kind: z.enum(['expense', 'income', 'refund']).optional(),
 });

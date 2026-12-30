@@ -1,15 +1,15 @@
-import { z } from 'zod';
+import * as z from '../zod.js';
 import { ResponseMetaSchema } from './common.js';
 
 export const RoomChatMessageSchema = z
   .object({
-    id: z.string().uuid(),
-    roomId: z.string().uuid(),
-    senderId: z.string().uuid(),
-    clientMessageId: z.string().uuid(),
+    id: z.string().guid(),
+    roomId: z.string().guid(),
+    senderId: z.string().guid(),
+    clientMessageId: z.string().guid(),
     body: z.string().max(4000),
     bodyRevision: z.number().int().positive(),
-    attachmentFileId: z.string().uuid().nullable(),
+    attachmentFileId: z.string().guid().nullable(),
     serverOrder: z.number().int().positive(),
     createdAt: z.string().datetime(),
     updatedAt: z.string().datetime(),
@@ -21,9 +21,9 @@ export type RoomChatMessage = z.infer<typeof RoomChatMessageSchema>;
 
 export const SendRoomChatMessageRequestSchema = z
   .object({
-    clientMessageId: z.string().uuid(),
+    clientMessageId: z.string().guid(),
     body: z.string().min(1).max(4000),
-    attachmentFileId: z.string().uuid().nullable().optional(),
+    attachmentFileId: z.string().guid().nullable().optional(),
   })
   .strict();
 
@@ -56,7 +56,7 @@ export type RoomChatMessageListResponse = z.infer<typeof RoomChatMessageListResp
 
 export const RoomChatReadStateSchema = z
   .object({
-    roomId: z.string().uuid(),
+    roomId: z.string().guid(),
     lastReadServerOrder: z.number().int().nonnegative(),
     unreadCount: z.number().int().nonnegative(),
     muted: z.boolean(),
@@ -92,11 +92,11 @@ export type UpdateRoomChatMuteRequest = z.infer<typeof UpdateRoomChatMuteRequest
 
 export const RoomChatEventSchema = z
   .object({
-    id: z.string().uuid(),
-    roomId: z.string().uuid(),
+    id: z.string().guid(),
+    roomId: z.string().guid(),
     serverOrder: z.number().int().positive(),
     eventType: z.enum(['room_message.created', 'room_message.edited', 'room_message.deleted']),
-    messageId: z.string().uuid(),
+    messageId: z.string().guid(),
     message: RoomChatMessageSchema.nullable(),
     createdAt: z.string().datetime(),
   })

@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
-import { z } from 'zod';
+import { z } from '@daynori/contracts';
 import {
   CreateCalendarEventRequestSchema,
   UpdateCalendarEventRequestSchema,
@@ -27,7 +27,7 @@ import { computeCanonicalPayloadHash } from '../../modules/sync/types.js';
 import { validateResponse, ConflictError, NotFoundError } from '../../plugins/errorHandler.js';
 
 const CalendarEventParamsSchema = WorkspaceParamsSchema.extend({
-  eventId: z.string().uuid(),
+  eventId: z.string().guid(),
 });
 
 export function registerCalendarRoutes(app: FastifyInstance, pool: Pool): void {

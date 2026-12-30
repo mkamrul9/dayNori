@@ -60,6 +60,8 @@ Supabase's signed upload method is documented with a two-hour validity period; i
 
 Initial proposed limits for validation: 1 MiB JSON request, 250 KiB individual text document, 50 sync commands, 40 custom fields, five folder levels, 25 MiB per general file and 50 MiB per audio file. These are cost/performance guardrails to test, not provider maximums or final subscription promises. Server authoritative limits are returned from `/me/capabilities`; clients explain them before recording/uploading. Resumable transfer and larger plans require a measured gate.
 
+Every list in a request schema needs `.max()`: zod records one problem for each invalid entry, so a list without a limit lets one request fill the server's memory. The shared limits are in `packages/contracts/src/api/limits.ts`, and `tests/unit/request-list-limits.test.ts` finds lists without one. Import `z` from the contracts package, not from `zod`; `packages/contracts/src/zod.ts` explains why.
+
 ## Rate limits and compatibility
 
 Apply independent IP/login, user mutation, upload reservation, search, export, room and AI budgets; key them from verified actor when available. Start with conservative per-instance limits plus durable database-backed quota/reservation counters. Do not claim a process-local limiter enforces an exact global limit across horizontally scaled servers. Reassess the shared rate-limit mechanism before multiple public API replicas serve abusive traffic.

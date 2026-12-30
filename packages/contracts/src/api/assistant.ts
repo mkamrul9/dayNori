@@ -1,4 +1,5 @@
-import { z } from 'zod';
+import * as z from '../zod.js';
+import { MAX_REQUEST_LIST_ENTRIES } from './limits.js';
 import { ResponseMetaSchema } from './common.js';
 import { MAX_AUDIO_RECORDING_SECONDS, MAX_AUDIO_RECORDING_BYTES } from './audio.js';
 import { AiCitationSchema } from './ai.js';
@@ -28,7 +29,7 @@ export type AiSelectedSources = z.infer<typeof AiSelectedSourcesSchema>;
 
 export const AiAskRequestSchema = z
   .object({
-    workspaceId: z.string().uuid(),
+    workspaceId: z.string().guid(),
     question: z.string().min(1).max(2000),
     limit: z.number().int().positive().max(20).optional(),
     /** When true, server may create a pending proposal from a typed heuristic (never executes). */
@@ -48,7 +49,7 @@ export const AiProposalReviewSummarySchema = z
     date: z.string().optional(),
     timezone: z.string().optional(),
     source: z.string().optional(),
-    planId: z.string().uuid().optional(),
+    planId: z.string().guid().optional(),
     stepIndex: z.number().int().nonnegative().optional(),
     totalSteps: z.number().int().positive().optional(),
     dependsOnStepIndex: z.number().int().nonnegative().optional(),
@@ -59,11 +60,11 @@ export type AiProposalReviewSummary = z.infer<typeof AiProposalReviewSummarySche
 
 export const AiProposalSchema = z
   .object({
-    id: z.string().uuid(),
-    workspaceId: z.string().uuid(),
+    id: z.string().guid(),
+    workspaceId: z.string().guid(),
     operation: AiAssistantOperationSchema,
     payload: z.record(z.string(), z.unknown()),
-    targetItemId: z.string().uuid().nullable(),
+    targetItemId: z.string().guid().nullable(),
     expectedRevision: z.number().int().nonnegative().nullable(),
     consentGeneration: z.number().int().positive(),
     status: z.enum(['pending', 'confirmed', 'cancelled', 'expired', 'failed', 'skipped']),
@@ -71,7 +72,7 @@ export const AiProposalSchema = z
     confirmationToken: z.string().min(16).max(128),
     executionReceipt: z.record(z.string(), z.unknown()).nullable(),
     reviewSummary: AiProposalReviewSummarySchema,
-    planId: z.string().uuid().nullable().optional(),
+    planId: z.string().guid().nullable().optional(),
     stepIndex: z.number().int().nonnegative().optional(),
     dependsOn: z.array(z.string()).optional(),
     createdAt: z.string(),
@@ -81,7 +82,7 @@ export type AiProposal = z.infer<typeof AiProposalSchema>;
 
 export const AiAskResponseSchema = z.object({
   data: z.object({
-    turnId: z.string().uuid(),
+    turnId: z.string().guid(),
     answer: z.string(),
     abstained: z.boolean(),
     citations: z.array(AiCitationSchema),
@@ -99,14 +100,14 @@ export type AiAskResponse = z.infer<typeof AiAskResponseSchema>;
 
 export const CreateAiProposalRequestSchema = z
   .object({
-    workspaceId: z.string().uuid(),
+    workspaceId: z.string().guid(),
     operation: AiAssistantOperationSchema,
     payload: z.record(z.string(), z.unknown()),
-    targetItemId: z.string().uuid().optional(),
+    targetItemId: z.string().guid().optional(),
     expectedRevision: z.number().int().nonnegative().optional(),
-    planId: z.string().uuid().optional(),
+    planId: z.string().guid().optional(),
     stepIndex: z.number().int().nonnegative().optional(),
-    dependsOn: z.array(z.string()).optional(),
+    dependsOn: z.array(z.string()).max(MAX_REQUEST_LIST_ENTRIES).optional(),
   })
   .strict();
 export type CreateAiProposalRequest = z.infer<typeof CreateAiProposalRequestSchema>;
@@ -133,7 +134,7 @@ export type UpdateAiProposalRequest = z.infer<typeof UpdateAiProposalRequestSche
 
 export const BatchConfirmAiProposalItemSchema = z
   .object({
-    proposalId: z.string().uuid(),
+    proposalId: z.string().guid(),
     confirmationToken: z.string().min(16).max(128),
   })
   .strict();
@@ -148,7 +149,7 @@ export type BatchConfirmAiProposalsRequest = z.infer<typeof BatchConfirmAiPropos
 
 export const BatchConfirmProposalResultItemSchema = z
   .object({
-    proposalId: z.string().uuid(),
+    proposalId: z.string().guid(),
     outcome: z.enum(['ok', 'error', 'skipped']),
     proposal: AiProposalSchema,
     error: z
@@ -171,8 +172,8 @@ export type BatchConfirmAiProposalsResponse = z.infer<typeof BatchConfirmAiPropo
 
 export const AiAssistantTurnSchema = z
   .object({
-    id: z.string().uuid(),
-    workspaceId: z.string().uuid(),
+    id: z.string().guid(),
+    workspaceId: z.string().guid(),
     question: z.string(),
     answer: z.string(),
     abstained: z.boolean(),
@@ -192,7 +193,7 @@ export type AiAssistantHistoryResponse = z.infer<typeof AiAssistantHistoryRespon
 
 export const SaveAiDraftRequestSchema = z
   .object({
-    workspaceId: z.string().uuid(),
+    workspaceId: z.string().guid(),
     draftQuestion: z.string().max(2000),
   })
   .strict();
@@ -200,7 +201,7 @@ export type SaveAiDraftRequest = z.infer<typeof SaveAiDraftRequestSchema>;
 
 export const AiAssistantDraftSchema = z
   .object({
-    workspaceId: z.string().uuid(),
+    workspaceId: z.string().guid(),
     draftQuestion: z.string(),
     consentGeneration: z.number().int().positive(),
     updatedAt: z.string(),
@@ -215,14 +216,14 @@ export type AiAssistantDraftResponse = z.infer<typeof AiAssistantDraftResponseSc
 
 export const ClearAiDraftRequestSchema = z
   .object({
-    workspaceId: z.string().uuid(),
+    workspaceId: z.string().guid(),
   })
   .strict();
 export type ClearAiDraftRequest = z.infer<typeof ClearAiDraftRequestSchema>;
 
 export const AiSourceAccessRequestSchema = z
   .object({
-    workspaceId: z.string().uuid(),
+    workspaceId: z.string().guid(),
     itemId: z.string().min(1).max(128),
   })
   .strict();
@@ -244,7 +245,7 @@ export type AiSourceAccessResponse = z.infer<typeof AiSourceAccessResponseSchema
 
 export const AiAskStreamRequestSchema = z
   .object({
-    workspaceId: z.string().uuid(),
+    workspaceId: z.string().guid(),
     question: z.string().min(1).max(2000),
     limit: z.number().int().positive().max(20).optional(),
     selectedSources: AiSelectedSourcesSchema.optional(),
@@ -254,7 +255,7 @@ export type AiAskStreamRequest = z.infer<typeof AiAskStreamRequestSchema>;
 
 export const AiStreamStartEventSchema = z.object({
   type: z.literal('start'),
-  turnId: z.string().uuid(),
+  turnId: z.string().guid(),
   providerMode: z.string(),
   label: z.string(),
 });
@@ -272,7 +273,7 @@ export const AiStreamChunkEventSchema = z.object({
 
 export const AiStreamDoneEventSchema = z.object({
   type: z.literal('done'),
-  turnId: z.string().uuid(),
+  turnId: z.string().guid(),
   answer: z.string(),
   abstained: z.boolean(),
   citations: z.array(AiCitationSchema),
@@ -299,8 +300,8 @@ export type AiStreamEvent = z.infer<typeof AiStreamEventSchema>;
 
 export const DeleteAiHistoryRequestSchema = z
   .object({
-    workspaceId: z.string().uuid(),
-    turnId: z.string().uuid().optional(),
+    workspaceId: z.string().guid(),
+    turnId: z.string().guid().optional(),
   })
   .strict();
 export type DeleteAiHistoryRequest = z.infer<typeof DeleteAiHistoryRequestSchema>;
@@ -315,19 +316,19 @@ export type DeleteAiHistoryResponse = z.infer<typeof DeleteAiHistoryResponseSche
 
 export const TranscribeAudioRequestSchema = z
   .object({
-    workspaceId: z.string().uuid(),
+    workspaceId: z.string().guid(),
     audioBase64: z.string().min(1),
     mimeType: z.string().min(1).max(100),
     durationSeconds: z.number().min(0.5).max(MAX_AUDIO_RECORDING_SECONDS),
     byteSize: z.number().int().positive().max(MAX_AUDIO_RECORDING_BYTES).optional(),
     languageHint: z.string().max(20).optional(),
-    clientOperationId: z.string().uuid().optional(),
+    clientOperationId: z.string().guid().optional(),
   })
   .strict();
 export type TranscribeAudioRequest = z.infer<typeof TranscribeAudioRequestSchema>;
 
 export const TranscribeAudioResponseDataSchema = z.object({
-  transcriptionId: z.string().uuid(),
+  transcriptionId: z.string().guid(),
   transcript: z.string(),
   detectedLanguage: z.string(),
   confidence: z.number().min(0).max(1),

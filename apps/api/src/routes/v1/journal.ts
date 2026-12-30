@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
-import { z } from 'zod';
+import { z } from '@daynori/contracts';
 import {
   CreateJournalEntryRequestSchema,
   UpdateJournalEntryRequestSchema,
@@ -29,7 +29,7 @@ import { computeCanonicalPayloadHash } from '../../modules/sync/types.js';
 import { validateResponse, ConflictError, NotFoundError } from '../../plugins/errorHandler.js';
 
 const JournalParamsSchema = WorkspaceParamsSchema.extend({
-  journalId: z.string().uuid(),
+  journalId: z.string().guid(),
 });
 
 const TrashRestoreRequestSchema = z

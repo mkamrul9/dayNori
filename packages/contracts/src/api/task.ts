@@ -1,4 +1,5 @@
-import { z } from 'zod';
+import * as z from '../zod.js';
+import { MAX_REQUEST_LIST_ENTRIES } from './limits.js';
 import { ResponseMetaSchema } from './common.js';
 import { SecurityScopeSchema } from './organization.js';
 
@@ -44,9 +45,9 @@ export type TaskCompletionHistoryItem = z.infer<typeof TaskCompletionHistoryItem
 // --- Task Entity ---
 
 export const TaskSchema = z.object({
-  id: z.string().uuid(),
-  workspaceId: z.string().uuid(),
-  folderId: z.string().uuid().nullable(),
+  id: z.string().guid(),
+  workspaceId: z.string().guid(),
+  folderId: z.string().guid().nullable(),
   title: z.string().min(1).max(255),
   details: z.string().max(10000).nullable().default(null),
   priority: TaskPrioritySchema.default('normal'),
@@ -55,7 +56,7 @@ export const TaskSchema = z.object({
   completedAt: z.string().datetime().nullable().default(null),
   reopenedAt: z.string().datetime().nullable().default(null),
   completionHistory: z.array(TaskCompletionHistoryItemSchema).default([]),
-  parentId: z.string().uuid().nullable().default(null),
+  parentId: z.string().guid().nullable().default(null),
   subtaskOrder: z.number().int().default(0),
   tags: z.array(z.string().max(50)).default([]),
   rank: z.string().default('00001000'),
@@ -73,16 +74,16 @@ export type Task = z.infer<typeof TaskSchema>;
 
 export const CreateTaskRequestSchema = z
   .object({
-    id: z.string().uuid().optional(),
-    folderId: z.string().uuid().nullable().optional(),
+    id: z.string().guid().optional(),
+    folderId: z.string().guid().nullable().optional(),
     title: z.string().min(1).max(255),
     details: z.string().max(10000).nullable().optional(),
     priority: TaskPrioritySchema.optional().default('normal'),
     status: TaskStatusSchema.optional().default('todo'),
     deadline: TaskDeadlineSchema.optional().default({ type: 'none' }),
-    parentId: z.string().uuid().nullable().optional(),
+    parentId: z.string().guid().nullable().optional(),
     subtaskOrder: z.number().int().optional().default(0),
-    tags: z.array(z.string().max(50)).optional().default([]),
+    tags: z.array(z.string().max(50)).max(MAX_REQUEST_LIST_ENTRIES).optional().default([]),
     rank: z.string().optional(),
     isPinned: z.boolean().optional().default(false),
     securityScope: SecurityScopeSchema.optional().default('standard'),
@@ -92,15 +93,15 @@ export type CreateTaskRequest = z.infer<typeof CreateTaskRequestSchema>;
 
 export const UpdateTaskRequestSchema = z
   .object({
-    folderId: z.string().uuid().nullable().optional(),
+    folderId: z.string().guid().nullable().optional(),
     title: z.string().min(1).max(255).optional(),
     details: z.string().max(10000).nullable().optional(),
     priority: TaskPrioritySchema.optional(),
     status: TaskStatusSchema.optional(),
     deadline: TaskDeadlineSchema.nullable().optional(),
-    parentId: z.string().uuid().nullable().optional(),
+    parentId: z.string().guid().nullable().optional(),
     subtaskOrder: z.number().int().optional(),
-    tags: z.array(z.string().max(50)).optional(),
+    tags: z.array(z.string().max(50)).max(MAX_REQUEST_LIST_ENTRIES).optional(),
     rank: z.string().optional(),
     isPinned: z.boolean().optional(),
     isArchived: z.boolean().optional(),
@@ -140,16 +141,16 @@ export const RestoreTaskRequestSchema = z
 export type RestoreTaskRequest = z.infer<typeof RestoreTaskRequestSchema>;
 
 export const TaskParamsSchema = z.object({
-  workspaceId: z.string().uuid(),
-  taskId: z.string().uuid(),
+  workspaceId: z.string().guid(),
+  taskId: z.string().guid(),
 });
 export type TaskParams = z.infer<typeof TaskParamsSchema>;
 
 export const TaskListQuerySchema = z.object({
-  folderId: z.string().uuid().nullable().optional(),
+  folderId: z.string().guid().nullable().optional(),
   status: z.union([TaskStatusSchema, z.literal('incomplete'), z.literal('all')]).optional(),
   priority: TaskPrioritySchema.optional(),
-  parentId: z.string().uuid().nullable().optional(),
+  parentId: z.string().guid().nullable().optional(),
   tag: z.string().optional(),
   filter: z.enum(['today', 'upcoming', 'overdue', 'undated', 'completed', 'all']).optional(),
   userTimezone: z.string().optional().default('UTC'),

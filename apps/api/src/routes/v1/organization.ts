@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
 import crypto from 'node:crypto';
-import { z } from 'zod';
+import { z } from '@daynori/contracts';
 import {
   CreateFolderRequestSchema,
   UpdateFolderRequestSchema,
@@ -60,24 +60,24 @@ import {
 } from '../../plugins/errorHandler.js';
 
 const FolderParamsSchema = z.object({
-  workspaceId: z.string().uuid(),
-  folderId: z.string().uuid(),
+  workspaceId: z.string().guid(),
+  folderId: z.string().guid(),
 });
 
 const TagParamsSchema = z.object({
-  workspaceId: z.string().uuid(),
-  tagId: z.string().uuid(),
+  workspaceId: z.string().guid(),
+  tagId: z.string().guid(),
 });
 
 const ItemTagParamsSchema = z.object({
-  workspaceId: z.string().uuid(),
-  itemId: z.string().uuid(),
-  tagId: z.string().uuid().optional(),
+  workspaceId: z.string().guid(),
+  itemId: z.string().guid(),
+  tagId: z.string().guid().optional(),
 });
 
 const ItemLinkParamsSchema = z.object({
-  workspaceId: z.string().uuid(),
-  itemId: z.string().uuid(),
+  workspaceId: z.string().guid(),
+  itemId: z.string().guid(),
 });
 
 async function executeDurableRestMutation<T>(
@@ -845,7 +845,7 @@ export function registerOrganizationRoutes(app: FastifyInstance, runtimePool: Po
     const params = ItemLinkParamsSchema.parse(request.params);
     const query = z
       .object({
-        targetItemId: z.string().uuid(),
+        targetItemId: z.string().guid(),
         linkType: z.string().optional(),
       })
       .parse(request.query);
