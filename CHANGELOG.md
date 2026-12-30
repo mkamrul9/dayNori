@@ -1,5 +1,9 @@
 # Changelog
 
+## Dependency security updates — 2026-12-30
+
+- **Fixed versions of 11 packages** that had known security holes: `cross-spawn`, `vite`, `node-forge`, `undici`, `ws`, `fast-uri`, `semver`, `terser`, `ua-parser-js`, `ajv` and `vitest`. Most are only used to build and test Daynori; `fast-uri` and `semver` also run on the server and website.
+
 ## Phase 133 — Features on, file folders, Nori the mascot, one install link — 2026-12-25
 
 - **Every organizer feature is on, and the testing banner is gone.** The server now reports what is connected, so uploads switch on when storage is added, without a new app. A feature that is not connected says so where it is used.
