@@ -2,12 +2,23 @@
 
 import { Icon } from './Icon.js';
 import React, { useState, useEffect, useId } from 'react';
-import { colors, radii, spacing, touchTargets, typography } from '@daynori/design-tokens';
+import { useModalFocus } from './useModalFocus.js';
+import {
+  type ThemeMode,
+  colors,
+  radii,
+  spacing,
+  touchTargets,
+  typography,
+} from '@daynori/design-tokens';
 import { Button } from './Button.js';
 import { TextField } from './TextField.js';
 import { Feedback, type FeedbackSeverity } from './Feedback.js';
 
 export interface ExpenseCaptureDialogProps {
+  themeMode?: ThemeMode;
+  /** Shown until the person picks another one. */
+  defaultCurrency?: string;
   isOpen: boolean;
   onClose: () => void;
   onSubmit: (data: {
@@ -62,6 +73,8 @@ function getLocalCalendarDate(date: Date = new Date()): string {
 }
 
 export const ExpenseCaptureDialog: React.FC<ExpenseCaptureDialogProps> = ({
+  themeMode = 'light',
+  defaultCurrency = 'USD',
   isOpen,
   onClose,
   onSubmit,
@@ -81,7 +94,9 @@ export const ExpenseCaptureDialog: React.FC<ExpenseCaptureDialogProps> = ({
     initialValues?.kind || 'expense'
   );
   const [amount, setAmount] = useState<string>(initialValues?.amount || '');
-  const [currency, setCurrency] = useState<string>(initialValues?.currency || 'USD');
+  // Null until chosen, so a default that arrives late never overwrites a choice.
+  const [chosenCurrency, setCurrency] = useState<string | null>(initialValues?.currency || null);
+  const currency = chosenCurrency ?? defaultCurrency;
   const [transactionDate, setTransactionDate] = useState<string>(
     initialValues?.transactionDate || getLocalCalendarDate()
   );
@@ -104,11 +119,13 @@ export const ExpenseCaptureDialog: React.FC<ExpenseCaptureDialogProps> = ({
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [detailsOpen, setDetailsOpen] = useState<boolean>(false);
 
+  const dialogRef = useModalFocus(isOpen, onClose);
+
   useEffect(() => {
     if (isOpen) {
       setKind(initialValues?.kind || 'expense');
       setAmount(initialValues?.amount || '');
-      setCurrency(initialValues?.currency || 'USD');
+      setCurrency(initialValues?.currency || null);
       setTransactionDate(initialValues?.transactionDate || getLocalCalendarDate());
       setCategoryId(initialValues?.categoryId || null);
       setPaymentLabel(initialValues?.paymentLabel || '');
@@ -143,7 +160,7 @@ export const ExpenseCaptureDialog: React.FC<ExpenseCaptureDialogProps> = ({
     if (!trimmedAmount || !/^\d+(\.\d{1,4})?$/.test(trimmedAmount)) {
       setFeedback({
         severity: 'danger',
-        message: 'Amount must be an exact non-negative decimal string (e.g. 15.50 or 0).',
+        message: 'Enter the amount as a number, for example 15.50.',
       });
       return;
     }
@@ -151,7 +168,7 @@ export const ExpenseCaptureDialog: React.FC<ExpenseCaptureDialogProps> = ({
     if (!transactionDate || !/^\d{4}-\d{2}-\d{2}$/.test(transactionDate)) {
       setFeedback({
         severity: 'danger',
-        message: 'Transaction date must be a valid calendar date in YYYY-MM-DD format.',
+        message: 'Choose a date.',
       });
       return;
     }
@@ -159,7 +176,7 @@ export const ExpenseCaptureDialog: React.FC<ExpenseCaptureDialogProps> = ({
     if (kind === 'refund' && !originalExpenseId) {
       setFeedback({
         severity: 'danger',
-        message: 'Refund records must reference an original expense transaction.',
+        message: 'Choose which expense this refund is for.',
       });
       return;
     }
@@ -191,10 +208,12 @@ export const ExpenseCaptureDialog: React.FC<ExpenseCaptureDialogProps> = ({
 
   if (!isOpen) return null;
 
-  const palette = colors.light;
+  const palette = colors[themeMode];
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
@@ -215,7 +234,8 @@ export const ExpenseCaptureDialog: React.FC<ExpenseCaptureDialogProps> = ({
     >
       <div
         style={{
-          backgroundColor: '#FFFFFF',
+          backgroundColor: palette.surface,
+          color: palette.text.primary,
           borderRadius: radii.sheet,
           boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
           width: '100%',
@@ -272,11 +292,13 @@ export const ExpenseCaptureDialog: React.FC<ExpenseCaptureDialogProps> = ({
           }}
         >
           {mode === 'create'
-            ? 'Quickly record an expense, income, or refund with exact currency arithmetic.'
-            : 'Update this transaction with durable versioning and conflict detection.'}
+            ? 'Money you spent, received, or got back.'
+            : 'Change anything that is wrong, then save.'}
         </p>
 
-        {feedback && <Feedback severity={feedback.severity} message={feedback.message} />}
+        {feedback && (
+          <Feedback themeMode={themeMode} severity={feedback.severity} message={feedback.message} />
+        )}
 
         <form
           onSubmit={handleSubmit}
@@ -301,13 +323,14 @@ export const ExpenseCaptureDialog: React.FC<ExpenseCaptureDialogProps> = ({
                   key={k}
                   type="button"
                   onClick={() => setKind(k)}
+                  aria-pressed={kind === k}
                   style={{
                     flex: 1,
                     padding: `${spacing.sm}px ${spacing.md}px`,
                     borderRadius: radii.sm,
-                    border: `2px solid ${kind === k ? '#2563EB' : '#E2E8F0'}`,
-                    backgroundColor: kind === k ? '#EFF6FF' : '#F8FAFC',
-                    color: kind === k ? '#1D4ED8' : '#475569',
+                    border: `2px solid ${kind === k ? palette.action.primary : palette.border.subtle}`,
+                    backgroundColor: kind === k ? palette.action.subtle : palette.surface,
+                    color: kind === k ? palette.action.subtleText : palette.text.secondary,
                     fontWeight: kind === k ? 'bold' : 'normal',
                     cursor: 'pointer',
                     textTransform: 'capitalize',
@@ -336,6 +359,7 @@ export const ExpenseCaptureDialog: React.FC<ExpenseCaptureDialogProps> = ({
           <div style={{ display: 'flex', gap: spacing.sm }}>
             <div style={{ flex: 2 }}>
               <TextField
+                themeMode={themeMode}
                 label="Amount"
                 name="amount"
                 value={amount}
@@ -364,8 +388,8 @@ export const ExpenseCaptureDialog: React.FC<ExpenseCaptureDialogProps> = ({
                   width: '100%',
                   padding: `${spacing.sm}px ${spacing.md}px`,
                   borderRadius: radii.sm,
-                  border: '1px solid #CBD5E1',
-                  backgroundColor: '#FFFFFF',
+                  border: `1px solid ${palette.border.strong}`,
+                  backgroundColor: palette.surface,
                   color: palette.text.primary,
                   height: touchTargets.webMin,
                   fontSize: typography.webScale.body,
@@ -389,7 +413,7 @@ export const ExpenseCaptureDialog: React.FC<ExpenseCaptureDialogProps> = ({
                   fontSize: typography.webScale.supporting,
                   fontWeight: '500',
                   marginBottom: spacing.xs,
-                  color: '#DC2626',
+                  color: palette.status.danger,
                 }}
               >
                 Original Expense to Refund *
@@ -402,9 +426,9 @@ export const ExpenseCaptureDialog: React.FC<ExpenseCaptureDialogProps> = ({
                   width: '100%',
                   padding: `${spacing.sm}px ${spacing.md}px`,
                   borderRadius: radii.sm,
-                  border: '1px solid #DC2626',
-                  backgroundColor: '#FEF2F2',
-                  color: '#991B1B',
+                  border: `1px solid ${palette.status.danger}`,
+                  backgroundColor: palette.status.dangerBg,
+                  color: palette.status.danger,
                   height: touchTargets.webMin,
                   fontSize: typography.webScale.supporting,
                 }}
@@ -421,6 +445,7 @@ export const ExpenseCaptureDialog: React.FC<ExpenseCaptureDialogProps> = ({
           )}
 
           <TextField
+            themeMode={themeMode}
             label="Date"
             name="transactionDate"
             type="date"
@@ -430,7 +455,7 @@ export const ExpenseCaptureDialog: React.FC<ExpenseCaptureDialogProps> = ({
           />
 
           {!receiptsEnabled && (
-            <Feedback severity="info" message={receiptsUnavailableMessage} />
+            <Feedback themeMode={themeMode} severity="info" message={receiptsUnavailableMessage} />
           )}
 
           <div>
@@ -464,7 +489,7 @@ export const ExpenseCaptureDialog: React.FC<ExpenseCaptureDialogProps> = ({
                   gap: spacing.md,
                   marginTop: spacing.sm,
                   paddingTop: spacing.sm,
-                  borderTop: '1px solid #E2E8F0',
+                  borderTop: `1px solid ${palette.border.subtle}`,
                 }}
               >
                 <div>
@@ -487,9 +512,11 @@ export const ExpenseCaptureDialog: React.FC<ExpenseCaptureDialogProps> = ({
                       width: '100%',
                       padding: `${spacing.sm}px ${spacing.md}px`,
                       borderRadius: radii.sm,
-                      border: '1px solid #CBD5E1',
+                      border: `1px solid ${palette.border.strong}`,
                       backgroundColor:
-                        kind === 'refund' && Boolean(originalExpenseId) ? '#F1F5F9' : '#FFFFFF',
+                        kind === 'refund' && Boolean(originalExpenseId)
+                          ? palette.surfaceRaised
+                          : palette.surface,
                       color: palette.text.primary,
                       height: touchTargets.webMin,
                       fontSize: typography.webScale.body,
@@ -507,6 +534,7 @@ export const ExpenseCaptureDialog: React.FC<ExpenseCaptureDialogProps> = ({
                 <div style={{ display: 'flex', gap: spacing.sm }}>
                   <div style={{ flex: 2 }}>
                     <TextField
+                      themeMode={themeMode}
                       label="Payment Label / Method"
                       name="paymentLabel"
                       value={paymentLabel}
@@ -516,6 +544,7 @@ export const ExpenseCaptureDialog: React.FC<ExpenseCaptureDialogProps> = ({
                   </div>
                   <div style={{ flex: 1 }}>
                     <TextField
+                      themeMode={themeMode}
                       label="Timezone"
                       name="timezone"
                       value={timezone}
@@ -526,6 +555,7 @@ export const ExpenseCaptureDialog: React.FC<ExpenseCaptureDialogProps> = ({
                 </div>
 
                 <TextField
+                  themeMode={themeMode}
                   label="Note / Description"
                   name="note"
                   value={note}
@@ -553,8 +583,8 @@ export const ExpenseCaptureDialog: React.FC<ExpenseCaptureDialogProps> = ({
                         width: '100%',
                         padding: `${spacing.sm}px ${spacing.md}px`,
                         borderRadius: radii.sm,
-                        border: '1px solid #CBD5E1',
-                        backgroundColor: '#FFFFFF',
+                        border: `1px solid ${palette.border.strong}`,
+                        backgroundColor: palette.surface,
                         color: palette.text.primary,
                         height: touchTargets.webMin,
                         fontSize: typography.webScale.supporting,
@@ -569,7 +599,11 @@ export const ExpenseCaptureDialog: React.FC<ExpenseCaptureDialogProps> = ({
                     </select>
                   </div>
                 ) : receiptsEnabled ? (
-                  <Feedback severity="info" message={receiptsUnavailableMessage} />
+                  <Feedback
+                    themeMode={themeMode}
+                    severity="info"
+                    message={receiptsUnavailableMessage}
+                  />
                 ) : null}
               </div>
             )}
@@ -584,10 +618,15 @@ export const ExpenseCaptureDialog: React.FC<ExpenseCaptureDialogProps> = ({
               marginTop: spacing.sm,
             }}
           >
-            <Button variant="secondary" onClick={onClose} disabled={isSubmitting}>
+            <Button
+              themeMode={themeMode}
+              variant="secondary"
+              onClick={onClose}
+              disabled={isSubmitting}
+            >
               Cancel
             </Button>
-            <Button variant="primary" type="submit" disabled={isSubmitting}>
+            <Button themeMode={themeMode} variant="primary" type="submit" disabled={isSubmitting}>
               {isSubmitting
                 ? 'Saving...'
                 : mode === 'create'

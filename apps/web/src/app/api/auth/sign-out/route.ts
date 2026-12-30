@@ -36,8 +36,12 @@ export async function POST(req: Request): Promise<NextResponse> {
   }
 
   // 3. Clear all session cookies on the response
-  const res = NextResponse.json({ status: 'ok', message: 'Signed out successfully' });
-  clearSessionCookies(res);
+  const cleared = NextResponse.json({});
+  const csrfToken = clearSessionCookies(cleared);
+  const res = NextResponse.json(
+    { status: 'ok', message: 'Signed out successfully', csrfToken },
+    { headers: cleared.headers }
+  );
   res.headers.set('Cache-Control', 'private, no-cache, no-store, must-revalidate');
   return res;
 }

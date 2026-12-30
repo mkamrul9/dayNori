@@ -1048,6 +1048,7 @@ export default function App() {
         setPlanSubView('routines');
         break;
       case 'expense':
+      case 'income':
         setActiveModal('expenses');
         break;
       case 'journal':

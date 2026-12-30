@@ -1229,8 +1229,8 @@ export const AppModals: React.FC = () => {
       <Dialog
         isOpen={activeModal === 'account'}
         onClose={closeModal}
-        title="Workspace Profile"
-        description="Current workspace scope and membership."
+        title="Your account"
+        description={isAuthenticated ? 'You’re signed in on this device.' : 'You’re not signed in.'}
         themeMode={themeMode}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: `${spacing.base}px` }}>
@@ -1247,21 +1247,15 @@ export const AppModals: React.FC = () => {
                 <div style={{ fontWeight: 700, fontSize: '16px' }}>
                   {user.displayName || user.email}
                 </div>
-                <div style={{ fontSize: '13px', color: palette.text.secondary, marginTop: '4px' }}>
-                  User ID: {user.id}
-                </div>
                 <div style={{ fontSize: '13px', color: palette.text.secondary, marginTop: '2px' }}>
-                  Email: {user.email} | Verified Session
+                  {user.email}
                 </div>
               </>
             ) : (
               <>
-                <div style={{ fontWeight: 700, fontSize: '16px' }}>Not Signed In</div>
+                <div style={{ fontWeight: 700, fontSize: '16px' }}>Sign in to get started</div>
                 <div style={{ fontSize: '13px', color: palette.text.secondary, marginTop: '4px' }}>
-                  Operating in local offline mode.
-                </div>
-                <div style={{ fontSize: '13px', color: palette.text.secondary, marginTop: '2px' }}>
-                  Sign in or create an account to synchronize across devices.
+                  A free account keeps your day the same on every device.
                 </div>
               </>
             )}
@@ -1296,7 +1290,7 @@ export const AppModals: React.FC = () => {
               themeMode={themeMode}
               onClick={() => navigateTo('/settings')}
             >
-              Workspace Settings
+              Settings
             </Button>
             <Button variant="primary" themeMode={themeMode} onClick={closeModal}>
               Done

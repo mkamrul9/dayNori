@@ -12,6 +12,7 @@ import {
   validateCalendarEventTitle,
   validateCalendarEventInterval,
   buildCalendarReadModel,
+  addCalendarDays,
   type CalendarEventEntity,
 } from '@daynori/domain';
 import {
@@ -86,7 +87,10 @@ export function mapRowToCalendarEvent(r: CalendarEventDbRow): CalendarEvent {
  * Asserts that the workspace exists and is personal.
  * Calendar events are strictly personal-isolated domain objects.
  */
-export async function assertPersonalWorkspace(client: PoolClient, workspaceId: string): Promise<void> {
+export async function assertPersonalWorkspace(
+  client: PoolClient,
+  workspaceId: string
+): Promise<void> {
   const wsRes = await client.query<{ kind: string }>(
     `SELECT kind FROM app.workspaces WHERE id = $1;`,
     [workspaceId]
@@ -95,7 +99,9 @@ export async function assertPersonalWorkspace(client: PoolClient, workspaceId: s
     throw new NotFoundError(`Workspace with ID ${workspaceId} was not found.`);
   }
   if (wsRes.rows[0]!.kind !== 'personal') {
-    throw new ValidationError('Personal calendar events are strictly isolated to personal workspaces.');
+    throw new ValidationError(
+      'Personal calendar events are strictly isolated to personal workspaces.'
+    );
   }
 }
 
@@ -114,7 +120,9 @@ async function validateFolderReference(
     [workspaceId, folderId]
   );
   if (fRes.rows.length === 0) {
-    throw new ValidationError(`Target folder ${folderId} does not exist, has been deleted, or is not a folder.`);
+    throw new ValidationError(
+      `Target folder ${folderId} does not exist, has been deleted, or is not a folder.`
+    );
   }
   if (fRes.rows[0]!.security_scope !== 'standard') {
     throw new ValidationError('Calendar events only support standard security scope.');
@@ -391,7 +399,13 @@ export async function updateCalendarEvent(
   const eventRow = eventRes.rows[0]!;
 
   if (isArchived) {
-    await invalidateTargetReminders(client, workspaceId, 'calendar_event', eventId, 'event_archived');
+    await invalidateTargetReminders(
+      client,
+      workspaceId,
+      'calendar_event',
+      eventId,
+      'event_archived'
+    );
   } else if (
     input.startDate !== undefined ||
     input.endDate !== undefined ||
@@ -399,7 +413,14 @@ export async function updateCalendarEvent(
     input.endAt !== undefined ||
     input.timezone !== undefined
   ) {
-    await rebuildTargetReminders(client, workspaceId, 'calendar_event', eventId, actorUserId, 'event_rescheduled');
+    await rebuildTargetReminders(
+      client,
+      workspaceId,
+      'calendar_event',
+      eventId,
+      actorUserId,
+      'event_rescheduled'
+    );
   }
 
   const seq = syncState.nextChangeSeq;
@@ -612,7 +633,14 @@ export async function deleteCalendarEvent(
   actorUserId: string,
   operationId?: string
 ): Promise<{ success: boolean; eventId: string }> {
-  const res = await trashCalendarEvent(client, workspaceId, eventId, actorUserId, undefined, operationId);
+  const res = await trashCalendarEvent(
+    client,
+    workspaceId,
+    eventId,
+    actorUserId,
+    undefined,
+    operationId
+  );
   return { success: res.success, eventId: res.eventId };
 }
 
@@ -639,9 +667,10 @@ export async function getCalendarFeed(
     includeJournalIndicators = true,
   } = query;
 
-  // Approximate range boundaries for timestamp filtering
-  const rangeStartInstant = `${startDate}T00:00:00.000Z`;
-  const rangeEndInstant = `${endDate}T23:59:59.999Z`;
+  // The dates are local to `timezone`, which can be up to 14 hours from UTC. Fetch a day more on each
+  // side; buildCalendarReadModel then keeps exactly the local days asked for.
+  const rangeStartInstant = `${addCalendarDays(startDate, -1)}T00:00:00.000Z`;
+  const rangeEndInstant = `${addCalendarDays(endDate, 1)}T23:59:59.999Z`;
 
   // 1. Fetch tasks with deadlines if requested (bounded to active and matching range)
   const tasksList: Array<{

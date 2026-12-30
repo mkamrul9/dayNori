@@ -98,8 +98,11 @@ describe('PWA unsaved-work guard and banner stacking', () => {
     expect(shellJs).toContain('daynori_trusted_device_consent');
     expect(shellJs).toContain('offline_boot');
     expect(shellJs).not.toContain('/api/');
+    // A free server waking up is not the person being offline: say so, and open the page by itself.
+    expect(shellJs).toContain('Daynori is waking up');
+    expect(shellJs).toContain('window.location.reload()');
     const sw = fs.readFileSync(path.join(repoRoot, 'apps/web/public/sw.js'), 'utf8');
-    expect(sw).toMatch(/daynori-static-v13/);
+    expect(sw).toMatch(/daynori-static-v14/);
     expect(sw).toContain("path.startsWith('/api/')");
     expect(sw).toContain('/offline.html');
     expect(sw).toContain('/offline-shell.html');

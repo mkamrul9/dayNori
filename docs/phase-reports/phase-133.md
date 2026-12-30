@@ -154,6 +154,69 @@ The walk-through (run 52158800004) passed 30 of 30 steps with no logged errors, 
 first. It used an emulator with its own test server, not the hosted one. `vitest run apps/mobile/src`: 187 of 187. The published download matches the built file
 (SHA-256 `868fc5365b172ab103defbd18a6cd3776efc1cff3eb4855cb0cb38676fb24d81`).
 
+## Nori reads everyday messages correctly (2026-12-29)
+
+About 115 everyday messages were read by Nori and checked by hand. Many were saved wrongly with no
+warning: at the wrong hour, without the alarm, with a second time dropped, or income as spending. The
+fixes are in the shared reader (`packages/domain/src/smartCapture.ts`, `captureAlarm.ts`,
+`captureClock.ts`) and the shared saving code (`packages/sync/src`), so web and Android both get them. Money
+received uses the existing `income` kind of the expenses API. No contract or migration changed.
+
+| Check                                                                                     | Result                                                                                                 |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `vitest run packages/domain/src/captureEveryday.test.ts` (new) and the older reader tests | 155 of 155, with the conversation tests                                                                |
+| `vitest run packages apps/web`                                                            | 516 of 516                                                                                             |
+| `vitest run apps/mobile/src apps/worker`                                                  | 197 of 197                                                                                             |
+| `vitest run tests/unit`                                                                   | 232 of 233; the phase 119 test needs screenshots that exist only on the computer where they were taken |
+| `tsc --noEmit` in web, mobile, API and worker; `eslint` on changed files                  | clean                                                                                                  |
+| `next build` in `apps/web`                                                                | passed                                                                                                 |
+
+Known limits: "every month" is still saved once, "next month" and "end of the week" set no date, and
+Bangla typed in English letters is kept as a note.
+
+## Everyday use, tried by hand (2026-12-30)
+
+The production build was used signed in, on this computer, with a local PostgreSQL 17.12 database, all 82
+migrations and a made-up account. These problems were found and fixed. No contract or migration changed.
+
+- **Signing in again failed.** After signing out, or after a session ended, the next sign-in was refused with
+  "CSRF token mismatch" until the page was reloaded. Clearing a session now issues a new token
+  (`apps/web/src/auth/session.ts`), and the browser renews a refused token once (`postAuth.ts`).
+- **A sleeping server looked broken.** After 30 seconds people saw "Local organizer unavailable offline". After
+  10 seconds the page now says Daynori is waking up, checks every 3 seconds and opens the page by itself.
+  A page that keeps failing says so and does not reload in a loop. This works from the second visit on; the
+  very first visit has no service worker yet. The cache is now `daynori-static-v14`.
+- **The calendar and "what's on tomorrow?" lost items near midnight** for anyone far from UTC, such as 2 AM in
+  Dhaka. The API now reads one more day on each side and keeps the exact local days.
+- **Expenses** could not be read in dark mode, ran off the side of a phone, and always started in USD. It
+  follows the theme, fits 375 px, and starts in the currency used last, or the one for the person's time zone.
+- **Expenses on Android** lost what was typed when saving failed, and deleted without asking.
+- **Support** ran off the side of a phone. Support and the account window used technical words.
+- **New task, routine, expense and budget forms could not be typed in at once.** Focus stayed on the "+" button
+  behind them, so typing went nowhere and Enter opened the menu again. They now start in the first field, keep
+  Tab inside, and give focus back when closed (`packages/ui-web/src/useModalFocus.ts`).
+
+| Check                                                                               | Result                                                                            |
+| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `vitest run tests/integration` (4 parts)                                            | 996 of 997; the disaster recovery drill needs `pg_dump`, missing here             |
+| `vitest run tests/security tests/contract`                                          | 222 of 223; REC-01/02 needs `pg_dump`                                             |
+| `vitest run apps/api`                                                               | 58 of 58                                                                          |
+| `vitest run packages apps/web`, `apps/mobile/src apps/worker`, `tests/unit`         | 516 of 516, 197 of 197, 232 of 233 (phase 119, as above)                          |
+| New calendar test, "keeps every hour of one local day"                              | fails on the old code, passes now                                                 |
+| New sign-in test, "leaves a working security token behind"                          | 403 on the old code, passes now                                                   |
+| Microsoft Edge, empty profile, server held asleep, then woken                       | message after 10.2 s; the app opened by itself 3.4 s after waking                 |
+| Microsoft Edge, page always failing                                                 | says so; 2 page loads in 5 s, no loop                                             |
+| Microsoft Edge at 375 px, signed in, 25 pages                                       | Expenses and Support were too wide; both fit now                                  |
+| Microsoft Edge at 375 px: add a task, routine, expense, note, journal entry and PDF | each one is saved and still there after a reload                                  |
+| `vitest run tests/e2e`                                                              | 98 of 102; see below                                                              |
+| `vitest run tests/release`                                                          | 43 of 52; see below                                                               |
+| `vitest run tests/performance`                                                      | 43 of 44, run alone; one page took 25.4 ms against a 25 ms limit on this computer |
+
+The e2e and release failures compare files with fingerprints of older release candidates, or need screenshots and
+archives that are missing or cut short in this copy of the project. They are not part of the checks on GitHub.
+
+Not checked: the Android changes on a device or emulator (types and unit tests only), and the hosted service.
+
 ## Not verified
 
 - Migrations `00077` to `00081` on the hosted database. Applying them needs the owner's approval.

@@ -43,6 +43,8 @@ export interface MobileExpenseCaptureSheetProps {
     receiptFileId?: string | null;
     originalExpenseId?: string | null;
   };
+  /** Shown until the person picks another one. */
+  defaultCurrency?: string;
   themeMode?: ThemeMode;
 }
 
@@ -65,6 +67,7 @@ export const MobileExpenseCaptureSheet: React.FC<MobileExpenseCaptureSheetProps>
   receiptsEnabled = true,
   receiptsUnavailableMessage = 'Receipt attachment is unavailable here. You can still save without a receipt.',
   initialValues,
+  defaultCurrency = 'USD',
   themeMode = 'light',
 }) => {
   const palette = colors[themeMode];
@@ -73,7 +76,9 @@ export const MobileExpenseCaptureSheet: React.FC<MobileExpenseCaptureSheetProps>
     initialValues?.kind || 'expense'
   );
   const [amount, setAmount] = useState<string>(initialValues?.amount || '');
-  const [currency, setCurrency] = useState<string>(initialValues?.currency || 'USD');
+  // Null until chosen, so a default that arrives late never overwrites a choice.
+  const [chosenCurrency, setCurrency] = useState<string | null>(initialValues?.currency || null);
+  const currency = chosenCurrency ?? defaultCurrency;
   const [transactionDate, setTransactionDate] = useState<string>(
     initialValues?.transactionDate || getLocalCalendarDate()
   );
@@ -92,16 +97,17 @@ export const MobileExpenseCaptureSheet: React.FC<MobileExpenseCaptureSheetProps>
   const [detailsOpen, setDetailsOpen] = useState<boolean>(false);
 
   useEffect(() => {
-    if (visible && initialValues) {
-      setKind(initialValues.kind || 'expense');
-      setAmount(initialValues.amount || '');
-      setCurrency(initialValues.currency || 'USD');
-      setTransactionDate(initialValues.transactionDate || getLocalCalendarDate());
-      setCategoryId(initialValues.categoryId || null);
-      setPaymentLabel(initialValues.paymentLabel || '');
-      setNote(initialValues.note || '');
-      setReceiptFileId(initialValues.receiptFileId || null);
-      setOriginalExpenseId(initialValues.originalExpenseId || null);
+    // The sheet stays mounted while hidden, so every opening starts clean.
+    if (visible) {
+      setKind(initialValues?.kind || 'expense');
+      setAmount(initialValues?.amount || '');
+      setCurrency(initialValues?.currency || null);
+      setTransactionDate(initialValues?.transactionDate || getLocalCalendarDate());
+      setCategoryId(initialValues?.categoryId || null);
+      setPaymentLabel(initialValues?.paymentLabel || '');
+      setNote(initialValues?.note || '');
+      setReceiptFileId(initialValues?.receiptFileId || null);
+      setOriginalExpenseId(initialValues?.originalExpenseId || null);
       setErrorMsg(null);
     }
   }, [visible, initialValues]);
@@ -110,12 +116,12 @@ export const MobileExpenseCaptureSheet: React.FC<MobileExpenseCaptureSheetProps>
     setErrorMsg(null);
     const trimmed = amount.trim();
     if (!trimmed || !/^\d+(\.\d{1,4})?$/.test(trimmed)) {
-      setErrorMsg('Amount must be an exact non-negative decimal string (e.g. 25.50 or 0).');
+      setErrorMsg('Enter the amount as a number, for example 25.50.');
       return;
     }
 
     if (kind === 'refund' && !originalExpenseId) {
-      setErrorMsg('Refund records must reference an original expense transaction.');
+      setErrorMsg('Choose which expense this refund is for.');
       return;
     }
 

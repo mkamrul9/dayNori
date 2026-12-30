@@ -20,6 +20,7 @@ import type {
   CurrencyMonthlySummary,
   ExpenseKind,
 } from '@daynori/contracts';
+import { defaultCurrencyForTimezone } from '@daynori/domain';
 import { useAuth } from '../../components/AuthContext';
 import { useCreateRequest } from '../../navigation/createRequest';
 import { useShell } from '../../components/ShellContext';
@@ -114,6 +115,10 @@ export default function ExpensesPage() {
   });
 
   const [transactions, setTransactions] = useState<ExpenseItem[]>([]);
+  // The last currency used; before the first record, the one spent where the person is.
+  const usualCurrency =
+    transactions[0]?.currency ??
+    defaultCurrencyForTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone);
   const [categories, setCategories] = useState<ExpenseCategory[]>([]);
   const [budgets, setBudgets] = useState<ExpenseBudget[]>([]);
   const [monthlySummaries, setMonthlySummaries] = useState<CurrencyMonthlySummary[]>([]);
@@ -137,6 +142,25 @@ export default function ExpensesPage() {
 
   const draftStorageKey = workspaceId ? `daynori_expense_draft_${workspaceId}` : null;
   const [createDraft, setCreateDraft] = useState<ExpenseCaptureDraft | null>(null);
+  // One object per opening: a new one on every render would reset what is being typed.
+  const captureValues = useMemo(
+    () =>
+      editingExpense
+        ? {
+            kind: editingExpense.kind,
+            amount: editingExpense.amountFormatted,
+            currency: editingExpense.currency,
+            transactionDate: editingExpense.transactionDate,
+            categoryId: editingExpense.categoryId,
+            paymentLabel: editingExpense.paymentLabel,
+            note: editingExpense.note,
+            receiptFileId: editingExpense.receiptFileId,
+            originalExpenseId: editingExpense.originalExpenseId,
+            timezone: editingExpense.timezone,
+          }
+        : createDraft || undefined,
+    [editingExpense, createDraft]
+  );
 
   useEffect(() => {
     if (typeof window !== 'undefined' && draftStorageKey) {
@@ -463,7 +487,9 @@ export default function ExpensesPage() {
   return (
     <main
       style={{
-        padding: spacing.lg,
+        padding: `clamp(${spacing.base}px, 4vw, ${spacing.lg}px)`,
+        boxSizing: 'border-box',
+        width: '100%',
         maxWidth: '1100px',
         margin: '0 auto',
         fontFamily: typography.fontFamily.sans,
@@ -504,14 +530,14 @@ export default function ExpensesPage() {
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: spacing.sm, alignItems: 'center' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' }}>
           {/* Month selector */}
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
-              backgroundColor: '#FFFFFF',
-              border: '1px solid #CBD5E1',
+              backgroundColor: palette.surface,
+              border: `1px solid ${palette.border.subtle}`,
               borderRadius: radii.sm,
               overflow: 'hidden',
             }}
@@ -523,6 +549,9 @@ export default function ExpensesPage() {
               style={{
                 border: 'none',
                 background: 'transparent',
+                color: palette.text.primary,
+                minWidth: touchTargets.webMin,
+                minHeight: touchTargets.webMin,
                 padding: `${spacing.xs}px ${spacing.sm}px`,
                 cursor: 'pointer',
                 fontSize: '1rem',
@@ -547,12 +576,15 @@ export default function ExpensesPage() {
               style={{
                 border: 'none',
                 background: 'transparent',
+                color: palette.text.primary,
+                minWidth: touchTargets.webMin,
+                minHeight: touchTargets.webMin,
                 padding: `${spacing.xs}px ${spacing.sm}px`,
                 cursor: 'pointer',
                 fontSize: '1rem',
               }}
             >
-              <Icon name="play" />
+              <Icon name="chevron-right" />
             </button>
           </div>
 
@@ -569,11 +601,17 @@ export default function ExpensesPage() {
       {feedback && <Feedback severity={feedback.severity} message={feedback.message} />}
 
       {/* Navigation Tabs */}
-      <div style={{ display: 'flex', borderBottom: '2px solid #E2E8F0', gap: spacing.md }}>
+      <div
+        style={{
+          display: 'flex',
+          borderBottom: `2px solid ${palette.border.subtle}`,
+          gap: spacing.xs,
+        }}
+      >
         {(
           [
             { id: 'transactions', label: `Transactions (${filteredTransactions.length})` },
-            { id: 'report', label: 'Monthly Report' },
+            { id: 'report', label: 'Report' },
             { id: 'budgets', label: `Budgets (${budgets.length})` },
           ] as const
         ).map((tab) => (
@@ -581,13 +619,18 @@ export default function ExpensesPage() {
             key={tab.id}
             type="button"
             onClick={() => setActiveTab(tab.id)}
+            aria-pressed={activeTab === tab.id}
             style={{
-              padding: `${spacing.sm}px ${spacing.md}px`,
+              padding: spacing.sm,
+              whiteSpace: 'nowrap',
               border: 'none',
-              borderBottom: activeTab === tab.id ? '2px solid #2563EB' : '2px solid transparent',
+              borderBottom:
+                activeTab === tab.id
+                  ? `2px solid ${palette.action.primary}`
+                  : '2px solid transparent',
               marginBottom: '-2px',
               backgroundColor: 'transparent',
-              color: activeTab === tab.id ? '#1D4ED8' : palette.text.secondary,
+              color: activeTab === tab.id ? palette.action.primary : palette.text.secondary,
               fontWeight: activeTab === tab.id ? 'bold' : 'normal',
               fontSize: typography.webScale.body,
               cursor: 'pointer',
@@ -609,22 +652,25 @@ export default function ExpensesPage() {
               gap: spacing.sm,
               flexWrap: 'wrap',
               alignItems: 'center',
-              backgroundColor: '#FFFFFF',
+              backgroundColor: palette.surface,
               padding: spacing.md,
               borderRadius: radii.card,
-              border: '1px solid #E2E8F0',
+              border: `1px solid ${palette.border.subtle}`,
             }}
           >
             <input
               type="text"
               placeholder="Search notes, payment labels..."
+              aria-label="Search transactions"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               style={{
                 flex: 2,
                 minWidth: '200px',
                 padding: `${spacing.xs}px ${spacing.sm}px`,
-                border: '1px solid #CBD5E1',
+                border: `1px solid ${palette.border.strong}`,
+                backgroundColor: palette.surface,
+                color: palette.text.primary,
                 borderRadius: radii.sm,
                 fontSize: typography.webScale.supporting,
                 height: '36px',
@@ -632,13 +678,16 @@ export default function ExpensesPage() {
             />
 
             <select
+              aria-label="Category"
               value={selectedCategoryFilter}
               onChange={(e) => setSelectedCategoryFilter(e.target.value)}
               style={{
                 flex: 1,
                 minWidth: '150px',
                 padding: `${spacing.xs}px ${spacing.sm}px`,
-                border: '1px solid #CBD5E1',
+                border: `1px solid ${palette.border.strong}`,
+                backgroundColor: palette.surface,
+                color: palette.text.primary,
                 borderRadius: radii.sm,
                 fontSize: typography.webScale.supporting,
                 height: '36px',
@@ -653,13 +702,16 @@ export default function ExpensesPage() {
             </select>
 
             <select
+              aria-label="Type"
               value={selectedKindFilter}
               onChange={(e) => setSelectedKindFilter(e.target.value)}
               style={{
                 flex: 1,
                 minWidth: '120px',
                 padding: `${spacing.xs}px ${spacing.sm}px`,
-                border: '1px solid #CBD5E1',
+                border: `1px solid ${palette.border.strong}`,
+                backgroundColor: palette.surface,
+                color: palette.text.primary,
                 borderRadius: radii.sm,
                 fontSize: typography.webScale.supporting,
                 height: '36px',
@@ -690,7 +742,11 @@ export default function ExpensesPage() {
                 const isIncome = tx.kind === 'income';
 
                 const sign = isExpense ? '-' : '+';
-                const color = isExpense ? '#B91C1C' : isIncome ? '#15803D' : '#1D4ED8';
+                const color = isExpense
+                  ? palette.status.danger
+                  : isIncome
+                    ? palette.status.success
+                    : palette.status.info;
 
                 return (
                   <div
@@ -699,17 +755,17 @@ export default function ExpensesPage() {
                       display: 'flex',
                       justifyContent: 'space-between',
                       alignItems: 'center',
-                      backgroundColor: '#FFFFFF',
+                      backgroundColor: palette.surface,
                       padding: `${spacing.md}px ${spacing.lg}px`,
                       borderRadius: radii.card,
-                      border: '1px solid #E2E8F0',
+                      border: `1px solid ${palette.border.subtle}`,
                       flexWrap: 'wrap',
                       gap: spacing.sm,
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: spacing.md }}>
-                      <span style={{ fontSize: '1.5rem' }}>
-                        <Icon name={isExpense ? 'wallet' : 'undo'} />
+                      <span style={{ fontSize: '1.5rem', color: palette.text.secondary }}>
+                        <Icon name={isExpense || isIncome ? 'wallet' : 'undo'} />
                       </span>
                       <div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: spacing.xs }}>
@@ -730,8 +786,8 @@ export default function ExpensesPage() {
                                 fontSize: typography.webScale.metadata,
                                 padding: `2px ${spacing.xs}px`,
                                 borderRadius: radii.sm,
-                                backgroundColor: '#F1F5F9',
-                                color: '#475569',
+                                backgroundColor: palette.surfaceRaised,
+                                color: palette.text.secondary,
                               }}
                             >
                               {tx.categoryName}
@@ -795,12 +851,12 @@ export default function ExpensesPage() {
                             }
                             setIsCaptureOpen(true);
                           }}
-                          aria-label={`Edit transaction ${tx.id}`}
+                          aria-label={`Edit ${tx.note || tx.paymentLabel || tx.kind}, ${tx.amountFormatted} ${tx.currency}`}
                           style={{
                             background: 'transparent',
                             border: 'none',
                             cursor: 'pointer',
-                            color: '#2563EB',
+                            color: palette.action.primary,
                             fontSize: typography.webScale.supporting,
                             padding: spacing.xs,
                           }}
@@ -810,12 +866,12 @@ export default function ExpensesPage() {
                         <button
                           type="button"
                           onClick={() => handleDeleteExpense(tx.id)}
-                          aria-label={`Delete transaction ${tx.id}`}
+                          aria-label={`Delete ${tx.note || tx.paymentLabel || tx.kind}, ${tx.amountFormatted} ${tx.currency}`}
                           style={{
                             background: 'transparent',
                             border: 'none',
                             cursor: 'pointer',
-                            color: '#DC2626',
+                            color: palette.status.danger,
                             fontSize: typography.webScale.supporting,
                             padding: spacing.xs,
                           }}
@@ -858,19 +914,13 @@ export default function ExpensesPage() {
             <Button
               themeMode={themeMode}
               variant="secondary"
-              onClick={() => handleExportCsv('filtered')}
-            >
-              <Icon name="download" /> Export CSV ({MONTH_NAMES[currentMonth - 1]} {currentYear})
-            </Button>
-            <Button
-              themeMode={themeMode}
-              variant="secondary"
               onClick={() => handleExportCsv('all')}
             >
               <Icon name="download" /> Export All Records
             </Button>
           </div>
           <ExpenseReportView
+            themeMode={themeMode}
             summaries={monthlySummaries}
             year={currentYear}
             month={currentMonth}
@@ -882,6 +932,8 @@ export default function ExpensesPage() {
 
       {activeTab === 'budgets' && (
         <ExpenseBudgetView
+          themeMode={themeMode}
+          defaultCurrency={usualCurrency}
           budgets={budgets}
           period={periodString}
           categories={categories}
@@ -894,6 +946,8 @@ export default function ExpensesPage() {
 
       {/* Capture Dialog */}
       <ExpenseCaptureDialog
+        themeMode={themeMode}
+        defaultCurrency={usualCurrency}
         isOpen={isCaptureOpen}
         onClose={() => {
           setIsCaptureOpen(false);
@@ -909,22 +963,7 @@ export default function ExpensesPage() {
             : 'No verified receipt files are available to attach yet. You can still save the transaction.'
         }
         availableOriginalExpenses={eligibleOriginalExpenses}
-        initialValues={
-          editingExpense
-            ? {
-                kind: editingExpense.kind,
-                amount: editingExpense.amountFormatted,
-                currency: editingExpense.currency,
-                transactionDate: editingExpense.transactionDate,
-                categoryId: editingExpense.categoryId,
-                paymentLabel: editingExpense.paymentLabel,
-                note: editingExpense.note,
-                receiptFileId: editingExpense.receiptFileId,
-                originalExpenseId: editingExpense.originalExpenseId,
-                timezone: editingExpense.timezone,
-              }
-            : createDraft || undefined
-        }
+        initialValues={captureValues}
         mode={editingExpense ? 'edit' : 'create'}
       />
     </main>

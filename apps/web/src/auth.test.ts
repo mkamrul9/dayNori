@@ -1,3 +1,4 @@
+import type { NextResponse } from 'next/server';
 import { describe, expect, it, beforeEach } from 'vitest';
 import { POST as signInHandler } from './app/api/auth/sign-in/route.js';
 import { POST as signUpHandler } from './app/api/auth/sign-up/route.js';
@@ -453,6 +454,49 @@ describe('Web Authentication & Session Contracts (Phase 09 Hardened)', () => {
       const json = await res.json();
       expect(json.authenticated).toBe(false);
       expect(json.user).toBeNull();
+    });
+
+    it('leaves a working security token behind when a session has ended', async () => {
+      await signUpHandler(
+        createMockRequest({
+          method: 'POST',
+          url: 'http://localhost:3000/api/auth/sign-up',
+          csrfToken: validCsrf,
+          cookieCsrf: validCsrf,
+          body: { email: 'back@daynori.com', password: 'securePassword123' },
+        })
+      );
+      const ended = await sessionHandler(
+        new Request('http://localhost:3000/api/auth/session', {
+          headers: {
+            cookie: `${ACCESS_COOKIE_NAME}=ended_long_ago; ${CSRF_COOKIE_NAME}=${validCsrf}`,
+          },
+        })
+      );
+      const signedOut = await signOutHandler(
+        createMockRequest({
+          method: 'POST',
+          url: 'http://localhost:3000/api/auth/sign-out',
+          csrfToken: validCsrf,
+          cookieCsrf: validCsrf,
+        })
+      );
+      for (const res of [ended, signedOut]) {
+        const { csrfToken } = await res.json();
+        const cookie = (res as NextResponse).cookies.get(CSRF_COOKIE_NAME)?.value;
+        expect(cookie).toBe(csrfToken);
+        expect(cookie).not.toBe(validCsrf);
+        const signIn = await signInHandler(
+          createMockRequest({
+            method: 'POST',
+            url: 'http://localhost:3000/api/auth/sign-in',
+            csrfToken,
+            cookieCsrf: cookie,
+            body: { email: 'back@daynori.com', password: 'securePassword123' },
+          })
+        );
+        expect(signIn.status).toBe(200);
+      }
     });
 
     it('verifies valid session token and exposes authenticated session', async () => {

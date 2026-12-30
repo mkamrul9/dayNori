@@ -1,6 +1,6 @@
-import { toast } from '@daynori/domain';
+import { defaultCurrencyForTimezone, toast } from '@daynori/domain';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { colors, radii, spacing, touchTargets, type ThemeMode } from '@daynori/design-tokens';
 import {
   Icon,
@@ -95,11 +95,33 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
   const [isBudgetSheetOpen, setIsBudgetSheetOpen] = useState<boolean>(false);
   const [editingBudget, setEditingBudget] = useState<ExpenseBudget | null>(null);
   const [budgetAmount, setBudgetAmount] = useState<string>('');
-  const [budgetCurrency, setBudgetCurrency] = useState<string>('USD');
+  // The last currency used; before the first record, the one spent where the person is.
+  const usualCurrency =
+    transactions[0]?.currency ??
+    defaultCurrencyForTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone);
+  const [budgetCurrency, setBudgetCurrency] = useState<string>(usualCurrency);
   const [budgetCategoryId, setBudgetCategoryId] = useState<string>('');
 
   const draftStorageKey = workspaceId ? `daynori_mobile_expense_draft_${workspaceId}` : null;
   const [createDraft, setCreateDraft] = useState<Record<string, unknown> | null>(null);
+  // One object per opening: a new one on every render would reset what is being typed.
+  const captureValues = useMemo(
+    () =>
+      editingExpense
+        ? {
+            kind: editingExpense.kind,
+            amount: editingExpense.amountFormatted,
+            currency: editingExpense.currency,
+            transactionDate: editingExpense.transactionDate,
+            categoryId: editingExpense.categoryId,
+            paymentLabel: editingExpense.paymentLabel,
+            note: editingExpense.note,
+            receiptFileId: editingExpense.receiptFileId,
+            originalExpenseId: editingExpense.originalExpenseId,
+          }
+        : createDraft || undefined,
+    [editingExpense, createDraft]
+  );
 
   // Restore cached draft from secure storage
   useEffect(() => {
@@ -236,7 +258,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
   const handleOpenCreateBudget = () => {
     setEditingBudget(null);
     setBudgetAmount('');
-    setBudgetCurrency('USD');
+    setBudgetCurrency(usualCurrency);
     setBudgetCategoryId('');
     setIsBudgetSheetOpen(true);
   };
@@ -381,15 +403,20 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
         });
         await loadData();
       } else {
-        setFeedback({
-          severity: 'danger',
-          message: msg || 'Failed to save transaction.',
-        });
+        // The sheet shows the reason and keeps what was typed.
+        throw err;
       }
     }
   };
 
-  const handleDeleteExpense = async (id: string) => {
+  const handleDeleteExpense = (id: string) => {
+    Alert.alert('Delete this record?', 'It will be removed from your expenses.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: () => void deleteExpense(id) },
+    ]);
+  };
+
+  const deleteExpense = async (id: string) => {
     if (!workspaceId || !apiClient) return;
     try {
       await apiClient.trashExpense(workspaceId, id);
@@ -451,7 +478,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
         <View style={{ flex: 1 }}>
           <Text style={[styles.title, { color: palette.text.primary }]}>Expenses & Budgets</Text>
           <Text style={[styles.subtitle, { color: palette.text.secondary }]}>
-            Exact currency accounting & spending controls
+            What you spend, earn and plan to spend
           </Text>
         </View>
         <MobileButton
@@ -739,7 +766,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                           <Pressable
                             onPress={() => handleEditExpense(tx)}
                             hitSlop={8}
-                            accessibilityLabel={`Edit transaction ${tx.id}`}
+                            accessibilityLabel={`Edit ${tx.note || tx.paymentLabel || tx.kind}, ${tx.amountFormatted} ${tx.currency}`}
                           >
                             <Text style={[styles.txAction, { color: palette.action.primary }]}>
                               Edit
@@ -748,7 +775,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                           <Pressable
                             onPress={() => handleDeleteExpense(tx.id)}
                             hitSlop={8}
-                            accessibilityLabel={`Delete transaction ${tx.id}`}
+                            accessibilityLabel={`Delete ${tx.note || tx.paymentLabel || tx.kind}, ${tx.amountFormatted} ${tx.currency}`}
                           >
                             <Text style={[styles.txAction, { color: palette.status.danger }]}>
                               Delete
@@ -891,21 +918,8 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
             : 'No receipt files are available to attach yet. You can still save the transaction.'
         }
         availableOriginalExpenses={eligibleOriginalExpenses}
-        initialValues={
-          editingExpense
-            ? {
-                kind: editingExpense.kind,
-                amount: editingExpense.amountFormatted,
-                currency: editingExpense.currency,
-                transactionDate: editingExpense.transactionDate,
-                categoryId: editingExpense.categoryId,
-                paymentLabel: editingExpense.paymentLabel,
-                note: editingExpense.note,
-                receiptFileId: editingExpense.receiptFileId,
-                originalExpenseId: editingExpense.originalExpenseId,
-              }
-            : createDraft || undefined
-        }
+        initialValues={captureValues}
+        defaultCurrency={usualCurrency}
         themeMode={themeMode}
       />
 
@@ -931,7 +945,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
           />
           <MobileTextField
             label="Currency"
-            placeholder="USD"
+            placeholder={usualCurrency}
             value={budgetCurrency}
             onChangeText={(t) => setBudgetCurrency(t.toUpperCase())}
             themeMode={themeMode}

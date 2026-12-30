@@ -200,6 +200,37 @@ describe('NoriConversation filing', () => {
     expect(t.onChange).toHaveBeenCalledTimes(1);
   });
 
+  it('records money received as income, never as spending', async () => {
+    const t = setup();
+    await t.chat.send('got salary 45000 taka');
+    expect(t.createExpense).toHaveBeenCalledWith(
+      WS,
+      expect.objectContaining({ kind: 'income', amount: '45000', currency: 'BDT', note: 'Salary' })
+    );
+    expect(t.reply().text).toBe('Saved 1 income entry.');
+    await t.chat.undo(t.reply().id, t.reply().entries[0]!.key);
+    expect(t.trashExpense).toHaveBeenCalledWith(WS, ID);
+  });
+
+  it('answers small talk without saving anything', async () => {
+    const t = setup();
+    for (const text of ['hi', 'thanks', 'help']) {
+      await t.chat.send(text);
+      expect(t.reply()).toMatchObject({ pending: false, entries: [] });
+      expect(t.reply().text).not.toBe('');
+    }
+    expect(t.saveItem).not.toHaveBeenCalled();
+    expect(t.onChange).not.toHaveBeenCalled();
+  });
+
+  it('says it cannot change saved things, and shows where to do it', async () => {
+    const t = setup();
+    await t.chat.send('delete the milk task');
+    expect(t.query.searchWorkspace).toHaveBeenCalledWith(WS, { q: 'milk', limit: 12 });
+    expect(t.reply().text).toBe('I can’t change saved things yet. I found nothing about “milk”.');
+    expect(t.saveItem).not.toHaveBeenCalled();
+  });
+
   it('keeps going when one save fails, and retry files only that one', async () => {
     const t = setup();
     t.saveItem.mockRejectedValueOnce(new Error('Storage is full'));
@@ -377,6 +408,27 @@ describe('answers', () => {
       ctx(t.query)
     );
     expect(answer.text).toBe('You spent USD 10.00 and BDT 500.00 this month, across 3 entries.');
+  });
+
+  it('totals income without mixing in spending', async () => {
+    const t = setup();
+    const row = (kind: string, minor: string) => ({
+      id: ID,
+      kind,
+      amountMinorUnits: minor,
+      amountFormatted: '0',
+      currency: 'BDT',
+      transactionDate: '2026-12-01',
+      note: 'x',
+      deletedAt: null,
+    });
+    vi.mocked(t.query.listExpenses).mockResolvedValueOnce({
+      data: [row('income', '4500000'), row('expense', '25000')],
+      meta: { ...meta, pagination: { hasMore: false } },
+    } as unknown as ExpenseListResponse);
+    await t.chat.send('how much did I earn this month?');
+    expect(t.reply().text).toBe('You received BDT 45000.00 this month, across 1 entry.');
+    expect(t.reply().results.map((item) => item.kind)).toEqual(['income']);
   });
 
   it('says a lookup needs a connection instead of guessing', async () => {

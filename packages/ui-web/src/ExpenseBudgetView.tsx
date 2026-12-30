@@ -2,15 +2,26 @@
 
 import { Icon } from './Icon.js';
 import React, { useState } from 'react';
-import { colors, radii, spacing, typography, touchTargets } from '@daynori/design-tokens';
+import {
+  type ThemeMode,
+  colors,
+  radii,
+  spacing,
+  typography,
+  touchTargets,
+} from '@daynori/design-tokens';
 import type { ExpenseBudget } from '@daynori/contracts';
 import { formatMinorUnitsToDecimal } from '@daynori/domain';
 import { Button } from './Button.js';
 import { Card } from './Card.js';
 import { TextField } from './TextField.js';
 import { Feedback, type FeedbackSeverity } from './Feedback.js';
+import { useModalFocus } from './useModalFocus.js';
 
 export interface ExpenseBudgetViewProps {
+  themeMode?: ThemeMode;
+  /** Shown until the person picks another one. */
+  defaultCurrency?: string;
   budgets: ExpenseBudget[];
   period: string; // YYYY-MM
   categories: Array<{ id: string; name: string }>;
@@ -25,9 +36,11 @@ export interface ExpenseBudgetViewProps {
   isLoading?: boolean;
 }
 
-const SUPPORTED_CURRENCIES = ['USD', 'EUR', 'GBP', 'BDT', 'JPY', 'CAD', 'AUD'];
+const SUPPORTED_CURRENCIES = ['USD', 'EUR', 'GBP', 'BDT', 'JPY', 'CAD', 'AUD', 'INR', 'SGD'];
 
 export const ExpenseBudgetView: React.FC<ExpenseBudgetViewProps> = ({
+  themeMode = 'light',
+  defaultCurrency = 'USD',
   budgets,
   period,
   categories,
@@ -37,9 +50,12 @@ export const ExpenseBudgetView: React.FC<ExpenseBudgetViewProps> = ({
   isLoading = false,
 }) => {
   const [isCreateOpen, setIsCreateOpen] = useState<boolean>(false);
+  const createRef = useModalFocus(isCreateOpen, () => setIsCreateOpen(false));
   const [editingBudget, setEditingBudget] = useState<ExpenseBudget | null>(null);
+  const editRef = useModalFocus(editingBudget !== null, () => setEditingBudget(null));
 
-  const [formCurrency, setFormCurrency] = useState<string>('USD');
+  const [chosenCurrency, setFormCurrency] = useState<string | null>(null);
+  const formCurrency = chosenCurrency ?? defaultCurrency;
   const [formCategoryId, setFormCategoryId] = useState<string>('');
   const [formAmount, setFormAmount] = useState<string>('');
   const [formFeedback, setFormFeedback] = useState<{
@@ -48,7 +64,7 @@ export const ExpenseBudgetView: React.FC<ExpenseBudgetViewProps> = ({
   } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
-  const palette = colors.light;
+  const palette = colors[themeMode];
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,7 +74,7 @@ export const ExpenseBudgetView: React.FC<ExpenseBudgetViewProps> = ({
     if (!trimmed || !/^\d+(\.\d{1,4})?$/.test(trimmed)) {
       setFormFeedback({
         severity: 'danger',
-        message: 'Budget amount must be an exact non-negative decimal string (e.g. 500.00 or 0).',
+        message: 'Enter the amount as a number, for example 500.',
       });
       return;
     }
@@ -93,7 +109,7 @@ export const ExpenseBudgetView: React.FC<ExpenseBudgetViewProps> = ({
     if (!trimmed || !/^\d+(\.\d{1,4})?$/.test(trimmed)) {
       setFormFeedback({
         severity: 'danger',
-        message: 'Budget amount must be an exact non-negative decimal string.',
+        message: 'Enter the amount as a number, for example 500.',
       });
       return;
     }
@@ -115,7 +131,7 @@ export const ExpenseBudgetView: React.FC<ExpenseBudgetViewProps> = ({
 
   if (isLoading) {
     return (
-      <Card>
+      <Card themeMode={themeMode}>
         <div style={{ padding: spacing.xl, textAlign: 'center', color: palette.text.secondary }}>
           Loading budgets for {period}...
         </div>
@@ -153,24 +169,23 @@ export const ExpenseBudgetView: React.FC<ExpenseBudgetViewProps> = ({
               margin: `${spacing.xs}px 0 0 0`,
             }}
           >
-            Track planned targets against actual net spending. Information is presented neutrally
-            without financial advice.
+            Set a limit for the month and see how much of it is left.
           </p>
         </div>
-        <Button variant="primary" onClick={() => setIsCreateOpen(true)}>
+        <Button themeMode={themeMode} variant="primary" onClick={() => setIsCreateOpen(true)}>
           <Icon name="plus" /> Set New Budget
         </Button>
       </div>
 
       {/* Budget List */}
       {budgets.length === 0 ? (
-        <Card>
+        <Card themeMode={themeMode}>
           <div style={{ padding: spacing.xl, textAlign: 'center', color: palette.text.secondary }}>
             <p style={{ fontSize: typography.webScale.body, margin: 0 }}>
-              No budgets configured for {period}.
+              No budgets for {period} yet.
             </p>
             <p style={{ fontSize: typography.webScale.supporting, marginTop: spacing.xs }}>
-              Create an overall or category-specific budget to track monthly spending progress.
+              Set one for all your spending, or for a single category.
             </p>
           </div>
         </Card>
@@ -178,7 +193,7 @@ export const ExpenseBudgetView: React.FC<ExpenseBudgetViewProps> = ({
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))',
             gap: spacing.md,
           }}
         >
@@ -212,7 +227,7 @@ export const ExpenseBudgetView: React.FC<ExpenseBudgetViewProps> = ({
             }
 
             return (
-              <Card key={b.id}>
+              <Card key={b.id} themeMode={themeMode}>
                 <div
                   style={{
                     padding: spacing.lg,
@@ -237,14 +252,14 @@ export const ExpenseBudgetView: React.FC<ExpenseBudgetViewProps> = ({
                           textTransform: 'uppercase',
                           padding: `${spacing.xs}px ${spacing.sm}px`,
                           borderRadius: radii.sm,
-                          backgroundColor: b.categoryId ? '#EFF6FF' : '#F1F5F9',
-                          color: b.categoryId ? '#1D4ED8' : '#475569',
+                          backgroundColor: b.categoryId
+                            ? palette.action.subtle
+                            : palette.surfaceRaised,
+                          color: b.categoryId ? palette.action.subtleText : palette.text.secondary,
                           marginBottom: spacing.xs,
                         }}
                       >
-                        {b.categoryName
-                          ? `Category: ${b.categoryName}`
-                          : 'Overall Workspace Budget'}
+                        {b.categoryName ? `Category: ${b.categoryName}` : 'All spending'}
                       </span>
                       <h4
                         style={{
@@ -271,7 +286,7 @@ export const ExpenseBudgetView: React.FC<ExpenseBudgetViewProps> = ({
                           background: 'transparent',
                           border: 'none',
                           cursor: 'pointer',
-                          color: '#2563EB',
+                          color: palette.action.primary,
                           fontSize: typography.webScale.supporting,
                           padding: spacing.xs,
                         }}
@@ -286,7 +301,7 @@ export const ExpenseBudgetView: React.FC<ExpenseBudgetViewProps> = ({
                           background: 'transparent',
                           border: 'none',
                           cursor: 'pointer',
-                          color: '#DC2626',
+                          color: palette.status.danger,
                           fontSize: typography.webScale.supporting,
                           padding: spacing.xs,
                         }}
@@ -321,7 +336,7 @@ export const ExpenseBudgetView: React.FC<ExpenseBudgetViewProps> = ({
                       style={{
                         width: '100%',
                         height: '10px',
-                        backgroundColor: '#E2E8F0',
+                        backgroundColor: palette.surfaceRaised,
                         borderRadius: radii.pill,
                         overflow: 'hidden',
                       }}
@@ -330,7 +345,11 @@ export const ExpenseBudgetView: React.FC<ExpenseBudgetViewProps> = ({
                         style={{
                           width: `${progressWidth}%`,
                           height: '100%',
-                          backgroundColor: isExceeded ? '#EF4444' : isNear ? '#F59E0B' : '#10B981',
+                          backgroundColor: isExceeded
+                            ? palette.status.danger
+                            : isNear
+                              ? palette.status.warning
+                              : palette.status.success,
                           borderRadius: radii.pill,
                           transition: 'width 0.3s ease',
                         }}
@@ -342,8 +361,16 @@ export const ExpenseBudgetView: React.FC<ExpenseBudgetViewProps> = ({
                   <div
                     style={{
                       fontSize: typography.webScale.metadata,
-                      color: isExceeded ? '#B91C1C' : isNear ? '#B45309' : '#047857',
-                      backgroundColor: isExceeded ? '#FEF2F2' : isNear ? '#FFFBEB' : '#ECFDF5',
+                      color: isExceeded
+                        ? palette.status.danger
+                        : isNear
+                          ? palette.status.warning
+                          : palette.status.success,
+                      backgroundColor: isExceeded
+                        ? palette.status.dangerBg
+                        : isNear
+                          ? palette.status.warningBg
+                          : palette.status.successBg,
                       padding: `${spacing.xs}px ${spacing.sm}px`,
                       borderRadius: radii.sm,
                     }}
@@ -360,6 +387,9 @@ export const ExpenseBudgetView: React.FC<ExpenseBudgetViewProps> = ({
       {/* Create Budget Modal */}
       {isCreateOpen && (
         <div
+          ref={createRef}
+          tabIndex={-1}
+          aria-label="Set monthly budget"
           role="dialog"
           aria-modal="true"
           style={{
@@ -378,7 +408,8 @@ export const ExpenseBudgetView: React.FC<ExpenseBudgetViewProps> = ({
         >
           <div
             style={{
-              backgroundColor: '#FFFFFF',
+              backgroundColor: palette.surface,
+              color: palette.text.primary,
               borderRadius: radii.sheet,
               width: '100%',
               maxWidth: '460px',
@@ -399,7 +430,11 @@ export const ExpenseBudgetView: React.FC<ExpenseBudgetViewProps> = ({
               Set Monthly Budget ({period})
             </h3>
             {formFeedback && (
-              <Feedback severity={formFeedback.severity} message={formFeedback.message} />
+              <Feedback
+                themeMode={themeMode}
+                severity={formFeedback.severity}
+                message={formFeedback.message}
+              />
             )}
 
             <form
@@ -409,6 +444,7 @@ export const ExpenseBudgetView: React.FC<ExpenseBudgetViewProps> = ({
               <div style={{ display: 'flex', gap: spacing.sm }}>
                 <div style={{ flex: 2 }}>
                   <TextField
+                    themeMode={themeMode}
                     label="Budget Amount"
                     name="amount"
                     value={formAmount}
@@ -434,7 +470,9 @@ export const ExpenseBudgetView: React.FC<ExpenseBudgetViewProps> = ({
                       width: '100%',
                       padding: `${spacing.sm}px ${spacing.md}px`,
                       borderRadius: radii.sm,
-                      border: '1px solid #CBD5E1',
+                      border: `1px solid ${palette.border.strong}`,
+                      backgroundColor: palette.surface,
+                      color: palette.text.primary,
                       height: touchTargets.webMin,
                       fontSize: typography.webScale.body,
                     }}
@@ -465,12 +503,14 @@ export const ExpenseBudgetView: React.FC<ExpenseBudgetViewProps> = ({
                     width: '100%',
                     padding: `${spacing.sm}px ${spacing.md}px`,
                     borderRadius: radii.sm,
-                    border: '1px solid #CBD5E1',
+                    border: `1px solid ${palette.border.strong}`,
+                    backgroundColor: palette.surface,
+                    color: palette.text.primary,
                     height: touchTargets.webMin,
                     fontSize: typography.webScale.body,
                   }}
                 >
-                  <option value="">Overall Workspace Budget (All Categories)</option>
+                  <option value="">All spending</option>
                   {categories.map((c) => (
                     <option key={c.id} value={c.id}>
                       Category: {c.name}
@@ -488,13 +528,19 @@ export const ExpenseBudgetView: React.FC<ExpenseBudgetViewProps> = ({
                 }}
               >
                 <Button
+                  themeMode={themeMode}
                   variant="secondary"
                   onClick={() => setIsCreateOpen(false)}
                   disabled={isSubmitting}
                 >
                   Cancel
                 </Button>
-                <Button variant="primary" type="submit" disabled={isSubmitting}>
+                <Button
+                  themeMode={themeMode}
+                  variant="primary"
+                  type="submit"
+                  disabled={isSubmitting}
+                >
                   {isSubmitting ? 'Saving...' : 'Save Budget'}
                 </Button>
               </div>
@@ -506,6 +552,9 @@ export const ExpenseBudgetView: React.FC<ExpenseBudgetViewProps> = ({
       {/* Edit Budget Modal */}
       {editingBudget && (
         <div
+          ref={editRef}
+          tabIndex={-1}
+          aria-label="Edit budget"
           role="dialog"
           aria-modal="true"
           style={{
@@ -524,7 +573,8 @@ export const ExpenseBudgetView: React.FC<ExpenseBudgetViewProps> = ({
         >
           <div
             style={{
-              backgroundColor: '#FFFFFF',
+              backgroundColor: palette.surface,
+              color: palette.text.primary,
               borderRadius: radii.sheet,
               width: '100%',
               maxWidth: '460px',
@@ -545,7 +595,11 @@ export const ExpenseBudgetView: React.FC<ExpenseBudgetViewProps> = ({
               Edit Budget: {editingBudget.categoryName || 'Overall'} ({editingBudget.currency})
             </h3>
             {formFeedback && (
-              <Feedback severity={formFeedback.severity} message={formFeedback.message} />
+              <Feedback
+                themeMode={themeMode}
+                severity={formFeedback.severity}
+                message={formFeedback.message}
+              />
             )}
 
             <form
@@ -553,6 +607,7 @@ export const ExpenseBudgetView: React.FC<ExpenseBudgetViewProps> = ({
               style={{ display: 'flex', flexDirection: 'column', gap: spacing.md }}
             >
               <TextField
+                themeMode={themeMode}
                 label={`Budget Amount (${editingBudget.currency})`}
                 name="amount"
                 value={formAmount}
@@ -570,13 +625,19 @@ export const ExpenseBudgetView: React.FC<ExpenseBudgetViewProps> = ({
                 }}
               >
                 <Button
+                  themeMode={themeMode}
                   variant="secondary"
                   onClick={() => setEditingBudget(null)}
                   disabled={isSubmitting}
                 >
                   Cancel
                 </Button>
-                <Button variant="primary" type="submit" disabled={isSubmitting}>
+                <Button
+                  themeMode={themeMode}
+                  variant="primary"
+                  type="submit"
+                  disabled={isSubmitting}
+                >
                   {isSubmitting ? 'Updating...' : 'Update Budget'}
                 </Button>
               </div>

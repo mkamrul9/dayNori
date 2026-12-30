@@ -97,11 +97,7 @@ export default function PlanCalendarPage() {
   const [eventDetails, setEventDetails] = useState('');
   const [eventAllDay, setEventAllDay] = useState(true);
   const [eventStartDate, setEventStartDate] = useState(selectedDateStr);
-  const [eventEndDate, setEventEndDate] = useState(() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 1);
-    return d.toISOString().slice(0, 10);
-  });
+  const [eventEndDate, setEventEndDate] = useState(() => addCalendarDays(todayDate, 1));
   const [eventStartAt, setEventStartAt] = useState(`${selectedDateStr}T09:00`);
   const [eventEndAt, setEventEndAt] = useState(`${selectedDateStr}T10:00`);
   const [eventTimezone, setEventTimezone] = useState(timezone);
@@ -345,8 +341,6 @@ export default function PlanCalendarPage() {
   // Open modal for new event
   const handleOpenAddEvent = (presetDate?: string) => {
     const date = presetDate || selectedDateStr;
-    const nextDay = new Date(date);
-    nextDay.setDate(nextDay.getDate() + 1);
 
     setEditingEventId(null);
     setEventRevision(undefined);
@@ -354,7 +348,7 @@ export default function PlanCalendarPage() {
     setEventDetails('');
     setEventAllDay(true);
     setEventStartDate(date);
-    setEventEndDate(nextDay.toISOString().slice(0, 10));
+    setEventEndDate(addCalendarDays(date, 1));
     setEventStartAt(`${date}T09:00`);
     setEventEndAt(`${date}T10:00`);
     setEventTimezone(timezone);
@@ -566,6 +560,7 @@ export default function PlanCalendarPage() {
       <CalendarItemRow
         key={item.id}
         item={item}
+        timezone={timezone}
         onEditEvent={handleOpenEditEvent}
         onDeleteEvent={handleDeleteEvent}
       />
@@ -1043,11 +1038,12 @@ export default function PlanCalendarPage() {
 
 interface CalendarItemRowProps {
   item: CalendarItem;
+  timezone: string;
   onEditEvent: (ev: CalendarPersonalEventItem) => void;
   onDeleteEvent: (id: string, title: string) => void;
 }
 
-function CalendarItemRow({ item, onEditEvent, onDeleteEvent }: CalendarItemRowProps) {
+function CalendarItemRow({ item, timezone, onEditEvent, onDeleteEvent }: CalendarItemRowProps) {
   const tour = useTour();
   const { user, workspaceId } = useAuth();
   const beginProjection = (entityId: string, entityType: 'task' | 'routine') => {
@@ -1066,22 +1062,27 @@ function CalendarItemRow({ item, onEditEvent, onDeleteEvent }: CalendarItemRowPr
   const isPersonal = item.sourceType === 'calendar_event';
   const kind = isTask ? 'Task' : isRoutine ? 'Routine' : 'Event';
 
+  const clock = (instant: string) =>
+    new Date(instant).toLocaleTimeString([], {
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZone: timezone,
+    });
   let timeStr = 'All day';
   if (isPersonal) {
     const p = item as CalendarPersonalEventItem;
-    if (!p.allDay && p.startAt) {
-      try {
-        const d = new Date(p.startAt);
-        timeStr = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-      } catch {
-        timeStr = 'Timed';
-      }
-    }
+    if (!p.allDay && p.startAt) timeStr = clock(p.startAt);
   } else {
     const isDone =
       (item.sourceType === 'task_deadline' && item.status === 'completed') ||
       (item.sourceType === 'routine_occurrence' && item.status === 'done');
-    timeStr = isDone ? 'Done' : isTask ? 'Due' : 'Routine';
+    const at =
+      item.sourceType === 'task_deadline'
+        ? item.deadlineTime
+        : item.sourceType === 'routine_occurrence'
+          ? item.plannedInstant
+          : null;
+    timeStr = isDone ? 'Done' : at ? clock(at) : isTask ? 'Due' : 'Routine';
   }
 
   const title = getItemTitle(item);

@@ -102,12 +102,12 @@ export async function GET(req: Request): Promise<NextResponse> {
         return temporaryUnavailable(csrfToken, response.headers);
       }
       if ('clear' in result) {
-        clearSessionCookies(response);
+        session.csrfToken = clearSessionCookies(response);
       } else {
         session = result.session;
       }
     } else {
-      clearSessionCookies(response);
+      session.csrfToken = clearSessionCookies(response);
     }
   } else if (refreshToken) {
     const result = await tryRefresh(refreshToken, csrfToken, response);
@@ -115,7 +115,7 @@ export async function GET(req: Request): Promise<NextResponse> {
       return temporaryUnavailable(csrfToken, response.headers);
     }
     if ('clear' in result) {
-      clearSessionCookies(response);
+      session.csrfToken = clearSessionCookies(response);
     } else {
       session = result.session;
     }

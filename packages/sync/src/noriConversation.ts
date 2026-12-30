@@ -13,7 +13,9 @@ import {
   type CaptureInterpretation,
   type CaptureItem,
   type CaptureKind,
+  type CaptureSmallTalk,
   generateUuid,
+  isMoneyKind,
 } from '@daynori/domain';
 import {
   answerCaptureQuestion,
@@ -93,8 +95,15 @@ const PLACE: Record<CaptureKind, [string, string]> = {
   event: ['event', 'events'],
   routine: ['routine', 'routines'],
   expense: ['expense', 'expenses'],
+  income: ['income entry', 'income entries'],
   note: ['note', 'notes'],
   journal: ['journal entry', 'journal entries'],
+};
+
+const SMALL_TALK: Record<CaptureSmallTalk, string> = {
+  greeting: 'Hi! Tell me what’s on your mind and I’ll put it in the right place.',
+  thanks: 'You’re welcome!',
+  help: 'Say things like “Call mom tomorrow at 5 pm”, “Spent 250 on lunch”, “Walk every day at 7 am” or “Note: the gate code is 4411”. Add “alarm at 9:30 am” to be reminded, or ask “What’s on today?”',
 };
 
 function readableError(error: unknown): string {
@@ -185,6 +194,10 @@ export class NoriConversation {
       this.patchReply(replyId, { pending: false, text: 'Tell me anything and I will file it.' });
       return;
     }
+    if (interpretation.intent === 'small_talk') {
+      this.patchReply(replyId, { pending: false, text: SMALL_TALK[interpretation.topic] });
+      return;
+    }
     if (interpretation.intent === 'question') {
       try {
         const workspace = await this.options.workspace();
@@ -209,7 +222,7 @@ export class NoriConversation {
     const entries: NoriEntry[] = interpretation.items.map((item) => ({
       key: this.id(),
       item,
-      status: item.kind === 'expense' && !item.amount ? 'needs_amount' : 'saving',
+      status: isMoneyKind(item.kind) && !item.amount ? 'needs_amount' : 'saving',
       filed: null,
       error: null,
       alarm: null,
@@ -255,7 +268,7 @@ export class NoriConversation {
       now: this.now(),
       timezone: this.options.timezone(),
     });
-    if (kind === 'expense' && !item.amount) {
+    if (isMoneyKind(kind) && !item.amount) {
       if (previous) await this.undo(messageId, key);
       if (generation !== this.generation) return;
       if (this.entry(messageId, key)?.status === 'saved') return;
@@ -377,7 +390,7 @@ export class NoriConversation {
         status: 'failed',
         filed: null,
         error:
-          item.kind === 'expense' && isForbidden(error)
+          isMoneyKind(item.kind) && isForbidden(error)
             ? 'Expenses are turned off here. Change it to Note to keep it.'
             : readableError(error),
       });

@@ -28,7 +28,16 @@ export interface CaptureQueryPort {
 }
 
 export type CaptureAnswerKind =
-  'task' | 'event' | 'routine' | 'expense' | 'note' | 'journal' | 'file' | 'knowledge' | 'folder';
+  | 'task'
+  | 'event'
+  | 'routine'
+  | 'expense'
+  | 'income'
+  | 'note'
+  | 'journal'
+  | 'file'
+  | 'knowledge'
+  | 'folder';
 
 export interface CaptureAnswerItem {
   id: string;
@@ -151,12 +160,13 @@ async function answerAgenda(
   };
 }
 
-async function answerSpending(
-  question: Extract<CaptureQuestion, { type: 'spending' }>,
+async function answerMoney(
+  question: Extract<CaptureQuestion, { type: 'spending' | 'income' }>,
   port: CaptureQueryPort,
   workspaceId: string
 ): Promise<CaptureAnswer> {
   const { startDate, endDate, label } = question;
+  const incoming = question.type === 'income';
   const rows: ExpenseListResponse['data'] = [];
   let cursor: string | undefined;
   let complete = false;
@@ -177,12 +187,13 @@ async function answerSpending(
 
   // Currencies are never added together: there is no exchange rate to do it honestly.
   const totals = new Map<string, bigint>();
-  const spent = rows.filter((row) => row.kind !== 'income' && !row.deletedAt);
-  for (const row of spent) {
+  const counted = rows.filter((row) => (row.kind === 'income') === incoming && !row.deletedAt);
+  for (const row of counted) {
     const signed = BigInt(row.amountMinorUnits) * (row.kind === 'refund' ? -1n : 1n);
     totals.set(row.currency, (totals.get(row.currency) ?? 0n) + signed);
   }
-  if (totals.size === 0) return { text: `No spending recorded for ${label}.`, items: [] };
+  if (totals.size === 0)
+    return { text: `No ${incoming ? 'income' : 'spending'} recorded for ${label}.`, items: [] };
 
   const sums = [...totals].map(([currency, minor]) => {
     const value = formatMinorUnitsToDecimal(minor < 0n ? -minor : minor, currency);
@@ -190,12 +201,15 @@ async function answerSpending(
   });
   return {
     text:
-      `You spent ${sums.join(' and ')} ${label}, across ${plural(spent.length, 'entry', 'entries')}.` +
+      `You ${incoming ? 'received' : 'spent'} ${sums.join(' and ')} ${label}, across ${plural(counted.length, 'entry', 'entries')}.` +
       (complete ? '' : ' That covers only the most recent entries; Expenses has the full total.'),
-    items: spent.slice(0, MAX_ITEMS).map((row) => ({
+    items: counted.slice(0, MAX_ITEMS).map((row) => ({
       id: row.id,
-      kind: 'expense',
-      title: row.note || row.categoryName || (row.kind === 'refund' ? 'Refund' : 'Expense'),
+      kind: incoming ? 'income' : 'expense',
+      title:
+        row.note ||
+        row.categoryName ||
+        (incoming ? 'Income' : row.kind === 'refund' ? 'Refund' : 'Expense'),
       date: row.transactionDate,
       time: null,
       detail: `${row.kind === 'refund' ? '-' : ''}${row.currency} ${row.amountFormatted}`,
@@ -212,11 +226,15 @@ async function answerSearch(
   const query = question.query.slice(0, 200);
   const found = await port.searchWorkspace(workspaceId, { q: query, limit: MAX_ITEMS });
   const total = found.meta.totalCount;
+  const result =
+    total === 0
+      ? `I found nothing about “${query}”.`
+      : question.change
+        ? 'Open it here to change it.'
+        : `I found ${plural(total, 'match', 'matches')} for “${query}”.`;
   return {
-    text:
-      total === 0
-        ? `I found nothing about “${query}”.`
-        : `I found ${plural(total, 'match', 'matches')} for “${query}”.`,
+    // Saying so plainly matters: silence would look like the change had been made.
+    text: question.change ? `I can’t change saved things yet. ${result}` : result,
     items: found.data.map((row) => ({
       id: row.id,
       kind: row.displayType,
@@ -238,7 +256,8 @@ export async function answerCaptureQuestion(
     case 'agenda':
       return answerAgenda(question, context.port, context.workspaceId, context.timezone);
     case 'spending':
-      return answerSpending(question, context.port, context.workspaceId);
+    case 'income':
+      return answerMoney(question, context.port, context.workspaceId);
     case 'search':
       return answerSearch(question, context.port, context.workspaceId);
   }

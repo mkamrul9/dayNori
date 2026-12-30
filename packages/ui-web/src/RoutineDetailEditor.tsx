@@ -1,5 +1,6 @@
 import { Icon } from './Icon.js';
 import React, { useState, useEffect } from 'react';
+import { useModalFocus } from './useModalFocus.js';
 import {
   colors,
   radii,
@@ -121,6 +122,8 @@ export const RoutineDetailEditor: React.FC<RoutineDetailEditorProps> = ({
     setValidationError(null);
   }, [initialRoutine, isOpen, todayDate, defaultTimezone]);
 
+  const dialogRef = useModalFocus(isOpen);
+
   useEffect(() => {
     if (!isOpen) return undefined;
     const onKey = (e: KeyboardEvent) => {
@@ -207,6 +210,8 @@ export const RoutineDetailEditor: React.FC<RoutineDetailEditorProps> = ({
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-labelledby="routine-editor-title"

@@ -42,6 +42,16 @@ const CATEGORIES_BY_TYPE: Record<FeedbackReportType, string[]> = {
   contact: ['question', 'support', 'privacy', 'account', 'other'],
 };
 
+/** What people read for each category; the stored values stay unchanged. */
+const CATEGORY_LABELS: Record<string, string> = {
+  ui: 'How it looks',
+  sync: 'Saving and syncing',
+  performance: 'Slow',
+  data: 'My data',
+  feature: 'New feature',
+  privacy: 'Privacy',
+};
+
 export default function SupportPage() {
   const { themeMode } = useShell();
   const palette = colors[themeMode];
@@ -265,8 +275,7 @@ export default function SupportPage() {
         Support &amp; Feedback
       </h1>
       <p className="daynori-break" style={{ color: palette.text.secondary, fontSize: 14 }}>
-        Submit durable bug reports, suggestions, or contact requests. Reports are saved privately to
-        your workspace with idempotent server receipts.
+        Tell us what went wrong, share an idea, or ask a question. Your report is private.
       </p>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.base }}>
@@ -300,12 +309,11 @@ export default function SupportPage() {
                   padding: spacing.md,
                   borderRadius: radii.sm,
                   backgroundColor: palette.surface,
-                  border: `1px solid ${palette.border}`,
+                  border: `1px solid ${palette.border.subtle}`,
                 }}
               >
                 <p style={{ color: palette.text.primary, margin: 0, marginBottom: spacing.sm }}>
-                  Sign in to submit reports linked to your workspace, or browse self-serve help
-                  below.
+                  Sign in to send a report, or look through the help below.
                 </p>
                 <Button
                   themeMode={themeMode}
@@ -332,11 +340,11 @@ export default function SupportPage() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: spacing.sm }}>
                   <Icon name="check" />
                   <strong style={{ color: palette.status.success, fontSize: 16 }}>
-                    Report Submitted Successfully
+                    Report sent
                   </strong>
                 </div>
                 <p style={{ margin: 0, color: palette.text.primary, fontSize: 14 }}>
-                  Your {receipt.reportType} report has been durably acknowledged by the server.
+                  We have your report. Keep the number below if you want to ask about it.
                 </p>
 
                 <div
@@ -348,11 +356,11 @@ export default function SupportPage() {
                     marginTop: spacing.xs,
                   }}
                 >
-                  <span style={{ color: palette.text.secondary }}>Receipt ID:</span>
+                  <span style={{ color: palette.text.secondary }}>Report number:</span>
                   <code data-testid="receipt-id" style={{ color: palette.text.primary }}>
                     {receipt.id}
                   </code>
-                  <span style={{ color: palette.text.secondary }}>Client ID:</span>
+                  <span style={{ color: palette.text.secondary }}>Saved on this device as:</span>
                   <code data-testid="receipt-client-id" style={{ color: palette.text.primary }}>
                     {receipt.clientReportId}
                   </code>
@@ -516,7 +524,7 @@ export default function SupportPage() {
                     style={{
                       padding: `${spacing.sm}px ${spacing.md}px`,
                       borderRadius: radii.sm,
-                      border: `1px solid ${palette.border}`,
+                      border: `1px solid ${palette.border.strong}`,
                       backgroundColor: palette.surface,
                       color: palette.text.primary,
                       fontSize: 14,
@@ -524,7 +532,7 @@ export default function SupportPage() {
                   >
                     {CATEGORIES_BY_TYPE[reportType].map((cat) => (
                       <option key={cat} value={cat}>
-                        {cat.charAt(0).toUpperCase() + cat.slice(1)}
+                        {CATEGORY_LABELS[cat] ?? cat.charAt(0).toUpperCase() + cat.slice(1)}
                       </option>
                     ))}
                   </select>
@@ -550,7 +558,7 @@ export default function SupportPage() {
                       display: 'flex',
                       flexDirection: 'column',
                       gap: spacing.md,
-                      borderLeft: `3px solid ${palette.border}`,
+                      borderLeft: `3px solid ${palette.border.subtle}`,
                       paddingLeft: spacing.md,
                     }}
                   >
@@ -561,12 +569,16 @@ export default function SupportPage() {
                       label="Steps to Reproduce (optional)"
                       value={draft.stepsToReproduce || ''}
                       onChange={(val) => handleFieldChange('stepsToReproduce', val)}
-                      placeholder="1. Open...\n2. Click...\n3. Observe..."
+                      placeholder={'1. Open…\n2. Click…\n3. See…'}
                       rows={3}
                     />
 
                     <div
-                      style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: spacing.md }}
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))',
+                        gap: spacing.md,
+                      }}
                     >
                       <TextField
                         themeMode={themeMode}
@@ -589,7 +601,11 @@ export default function SupportPage() {
                     </div>
 
                     <div
-                      style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: spacing.md }}
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))',
+                        gap: spacing.md,
+                      }}
                     >
                       <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.xs }}>
                         <label
@@ -607,7 +623,7 @@ export default function SupportPage() {
                           style={{
                             padding: `${spacing.sm}px ${spacing.md}px`,
                             borderRadius: radii.sm,
-                            border: `1px solid ${palette.border}`,
+                            border: `1px solid ${palette.border.strong}`,
                             backgroundColor: palette.surface,
                             color: palette.text.primary,
                             fontSize: 14,
@@ -636,7 +652,7 @@ export default function SupportPage() {
                           style={{
                             padding: `${spacing.sm}px ${spacing.md}px`,
                             borderRadius: radii.sm,
-                            border: `1px solid ${palette.border}`,
+                            border: `1px solid ${palette.border.strong}`,
                             backgroundColor: palette.surface,
                             color: palette.text.primary,
                             fontSize: 14,
@@ -677,7 +693,7 @@ export default function SupportPage() {
                     padding: spacing.md,
                     borderRadius: radii.sm,
                     backgroundColor: palette.surface,
-                    border: `1px solid ${palette.border}`,
+                    border: `1px solid ${palette.border.subtle}`,
                     display: 'flex',
                     flexDirection: 'column',
                     gap: spacing.sm,
@@ -750,7 +766,7 @@ export default function SupportPage() {
                     padding: spacing.sm,
                     borderRadius: radii.sm,
                     backgroundColor: palette.background,
-                    border: `1px dashed ${palette.border}`,
+                    border: `1px dashed ${palette.border.subtle}`,
                     display: 'flex',
                     alignItems: 'center',
                     gap: spacing.sm,
@@ -822,20 +838,20 @@ export default function SupportPage() {
           </h2>
           <ul className="daynori-break" style={{ color: palette.text.secondary, lineHeight: 1.5 }}>
             <li>
-              <strong>Slow first load:</strong> the free server may sleep; wait about a minute and
-              retry.
+              <strong>Slow first load:</strong> the server rests when nobody is using it. Wait about
+              a minute; the page opens by itself.
             </li>
             <li>
               <strong>Signed out unexpectedly:</strong> try refreshing once after the server wakes.
               Choose Log out only when you mean to.
             </li>
             <li>
-              <strong>Offline:</strong> keep the app open to edit local drafts; cold reopen without
-              network shows an offline page until you reconnect.
+              <strong>Offline:</strong> keep the app open to go on with your drafts. If you close
+              it, you see an offline page until you reconnect.
             </li>
             <li>
-              <strong>Dummy login emails</strong> (for example testing identifiers) are not real
-              inboxes — password recovery by email may not work for them.
+              <strong>No password email:</strong> check that you signed up with a real address. A
+              made-up one cannot receive email.
             </li>
           </ul>
         </Card>
@@ -843,11 +859,10 @@ export default function SupportPage() {
         {/* Contact Status */}
         <Card themeMode={themeMode}>
           <h2 style={{ marginTop: 0, color: palette.text.primary, fontSize: 18 }}>
-            Contact Status
+            When you will hear back
           </h2>
           <p className="daynori-break" style={{ color: palette.text.secondary, margin: 0 }}>
-            Reports submitted above are durably recorded with server receipts. There is no live
-            chat, and a reply may take some time.
+            Every report is saved. There is no live chat, and a reply may take some time.
           </p>
         </Card>
       </div>

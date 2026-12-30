@@ -10,9 +10,12 @@
   var DB_NAME = 'daynori_web_storage';
   var CONSENT_KEY = 'daynori_trusted_device_consent';
   var BOOT_KEY = 'primary';
+  var NEEDS_INTERNET =
+    'Connect to the internet to open Daynori. To read your things offline next time, open Plan and choose “Keep a copy on this device”.';
 
   var loadingEl = document.getElementById('loading');
   var fallbackEl = document.getElementById('fallback');
+  var fallbackTitle = document.getElementById('fallback-title');
   var fallbackReason = document.getElementById('fallback-reason');
   var appEl = document.getElementById('app');
   var listEl = document.getElementById('list');
@@ -31,11 +34,65 @@
     },
   };
 
+  var RELOADED_KEY = 'daynori_wake_reloaded_at';
+  var waiting = false;
+
   function showFallback(reason) {
     if (loadingEl) loadingEl.style.display = 'none';
     if (appEl) appEl.style.display = 'none';
-    if (fallbackReason) fallbackReason.textContent = reason;
     if (fallbackEl) fallbackEl.style.display = 'block';
+    if (navigator.onLine) {
+      waitForServer();
+    } else {
+      say('You’re offline', reason);
+    }
+  }
+
+  function say(title, text) {
+    if (fallbackTitle) fallbackTitle.textContent = title;
+    if (fallbackReason) fallbackReason.textContent = text;
+  }
+
+  function reloadedAt() {
+    try {
+      return Number(sessionStorage.getItem(RELOADED_KEY)) || 0;
+    } catch (_e) {
+      return Date.now(); // Without a memory of the last reload, never reload unasked.
+    }
+  }
+
+  // The device is online, so it is the server that has not answered: ask until it does, then open.
+  function waitForServer() {
+    if (waiting) return;
+    waiting = true;
+    say(
+      'Daynori is waking up',
+      'The server rests when nobody is using it. This can take a minute, then your page opens by itself.'
+    );
+    (function ask() {
+      if (!navigator.onLine) {
+        waiting = false;
+        say('You’re offline', 'Connect to the internet to open Daynori.');
+        return;
+      }
+      // Asks for this same page, without its content, so an answer means it can really open.
+      fetch(window.location.href, { method: 'HEAD', cache: 'no-store' })
+        .then(function (res) {
+          if (res.status >= 500) throw new Error('not ready');
+          // Awake but the page itself keeps failing: stop here instead of reloading for ever.
+          if (Date.now() - reloadedAt() < 60000) {
+            waiting = false;
+            say('Something went wrong', 'Daynori could not open this page. Try again in a moment.');
+            return;
+          }
+          sessionStorage.setItem(RELOADED_KEY, String(Date.now()));
+          window.location.reload();
+        })
+        .catch(function () {
+          // Expected while the server wakes; the page already says so.
+          setTimeout(ask, 3000);
+        });
+    })();
   }
 
   function showApp() {
@@ -47,9 +104,7 @@
 
   function updateConnStatus() {
     if (!connStatus) return;
-    connStatus.textContent = navigator.onLine
-      ? 'Online · revalidate before sync'
-      : 'Offline · local data';
+    connStatus.textContent = navigator.onLine ? 'Online · tap Reconnect' : 'Offline';
   }
 
   function hasTrustedConsent() {
@@ -221,16 +276,14 @@
       db = await openDb();
     } catch (err) {
       showFallback(
-        (err && err.message) || 'Local storage could not be opened on this device.'
+        'This browser would not open what is saved here. Connect to the internet to open Daynori.'
       );
       return;
     }
 
     try {
       if (!db.objectStoreNames.contains('offline_boot')) {
-        showFallback(
-          'Offline boot context store is missing. Open Daynori online once after updating, then retry offline.'
-        );
+        showFallback(NEEDS_INTERNET);
         db.close();
         return;
       }
@@ -243,9 +296,7 @@
         !boot.userId ||
         !boot.workspaceId
       ) {
-        showFallback(
-          'No durable offline boot context for a previously authorized account on this device.'
-        );
+        showFallback(NEEDS_INTERNET);
         db.close();
         return;
       }
@@ -253,9 +304,7 @@
       // Consent may live only in IndexedDB after a hard browser process kill.
       var durableConsent = boot.trustedDeviceConsent === true;
       if (!hasTrustedConsent() && !durableConsent) {
-        showFallback(
-          'Trusted-device consent is missing or revoked. Local organizer storage is not available.'
-        );
+        showFallback(NEEDS_INTERNET);
         db.close();
         return;
       }
@@ -298,7 +347,7 @@
 
       if (localCount === 0) {
         showFallback(
-          'Boot context exists, but no namespaced local records were found for that account/workspace.'
+          'Nothing is saved on this device yet. Connect to the internet to open Daynori.'
         );
         db.close();
         return;
@@ -306,12 +355,16 @@
 
       bootState.userId = boot.userId;
       bootState.workspaceId = boot.workspaceId;
-      bootState.records.notes = notes.length ? notes : headers.filter(function (h) {
-        return h.type === 'note' || h.itemType === 'note';
-      });
-      bootState.records.tasks = tasks.length ? tasks : headers.filter(function (h) {
-        return h.type === 'task' || h.itemType === 'task';
-      });
+      bootState.records.notes = notes.length
+        ? notes
+        : headers.filter(function (h) {
+            return h.type === 'note' || h.itemType === 'note';
+          });
+      bootState.records.tasks = tasks.length
+        ? tasks
+        : headers.filter(function (h) {
+            return h.type === 'task' || h.itemType === 'task';
+          });
       bootState.records.routines = routines;
       bootState.records.journal = journal;
       bootState.records.pending = pending;
@@ -328,7 +381,7 @@
         /* ignore */
       }
       showFallback(
-        (err && err.message) || 'Local organizer data could not be read (storage may be corrupt).'
+        'What is saved on this device could not be read. Connect to the internet to open Daynori.'
       );
     }
   }
@@ -336,9 +389,7 @@
   var retryBtn = document.getElementById('retry-btn');
   if (retryBtn) {
     retryBtn.addEventListener('click', function () {
-      if (loadingEl) loadingEl.style.display = 'block';
-      if (fallbackEl) fallbackEl.style.display = 'none';
-      boot();
+      window.location.reload();
     });
   }
 
@@ -349,12 +400,15 @@
         window.location.href = '/';
       } else {
         updateConnStatus();
-        alert('Still offline. Reconnect to the network, then try again to revalidate authorization.');
+        alert('Still offline. Connect to the internet, then try again.');
       }
     });
   }
 
-  window.addEventListener('online', updateConnStatus);
+  window.addEventListener('online', function () {
+    updateConnStatus();
+    if (fallbackEl && fallbackEl.style.display === 'block') waitForServer();
+  });
   window.addEventListener('offline', updateConnStatus);
 
   function loadEssentialHelp() {

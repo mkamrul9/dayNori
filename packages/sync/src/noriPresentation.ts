@@ -1,4 +1,4 @@
-import { addCalendarDays, type CaptureItem } from '@daynori/domain';
+import { addCalendarDays, isMoneyKind, type CaptureItem } from '@daynori/domain';
 import type { CaptureAnswerItem, CaptureAnswerKind } from './captureAnswers.js';
 import type { NoriEntry } from './noriConversation.js';
 
@@ -9,6 +9,7 @@ export const NORI_KINDS: Record<CaptureAnswerKind, { label: string; icon: string
   event: { label: 'Event', icon: 'calendar' },
   routine: { label: 'Routine', icon: 'repeat' },
   expense: { label: 'Expense', icon: 'wallet' },
+  income: { label: 'Income', icon: 'wallet' },
   note: { label: 'Note', icon: 'note' },
   journal: { label: 'Journal', icon: 'book' },
   file: { label: 'File', icon: 'file' },
@@ -48,7 +49,7 @@ export function formatNoriTime(time: string): string {
 
 export function describeCaptureItem(item: CaptureItem, today: string): string {
   const parts: string[] = [];
-  if (item.kind === 'expense' && item.amount)
+  if (isMoneyKind(item.kind) && item.amount)
     parts.push(`${item.currency ?? ''} ${item.amount}`.trim());
   if (item.kind === 'routine') {
     parts.push(

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
+import type { CurrencyMonthlySummary } from '@daynori/contracts';
 import { colors, getContrastRatio } from '@daynori/design-tokens';
 import {
   Button,
@@ -1062,6 +1063,76 @@ describe('UI Web Primitives Accessibility & Interaction Contracts', () => {
       expect(html).toContain('Details');
       expect(html).toContain('Receipt attachment is unavailable in this environment.');
       expect(html).not.toContain('type="file"');
+    });
+
+    it('starts on the usual currency, and keeps the one a record already has', async () => {
+      const { ExpenseCaptureDialog } = await import('./ExpenseCaptureDialog.js');
+      const render = (initialValues?: { currency: string }) =>
+        renderToString(
+          React.createElement(ExpenseCaptureDialog, {
+            isOpen: true,
+            onClose: () => {},
+            onSubmit: async () => {},
+            categories: [],
+            defaultCurrency: 'BDT',
+            initialValues,
+          })
+        );
+      expect(render()).toContain('<option value="BDT" selected="">');
+      expect(render({ currency: 'EUR' })).toContain('<option value="EUR" selected="">');
+    });
+
+    it('draws the expense pages in dark colours, with no light surface left behind', async () => {
+      const { ExpenseCaptureDialog } = await import('./ExpenseCaptureDialog.js');
+      const { ExpenseReportView } = await import('./ExpenseReportView.js');
+      const { ExpenseBudgetView } = await import('./ExpenseBudgetView.js');
+      const themeMode = 'dark' as const;
+      const pages = [
+        React.createElement(ExpenseCaptureDialog, {
+          themeMode,
+          isOpen: true,
+          onClose: () => {},
+          onSubmit: async () => {},
+          categories: [],
+        }),
+        React.createElement(ExpenseReportView, {
+          themeMode,
+          year: 2026,
+          month: 12,
+          summaries: [
+            {
+              currency: 'BDT',
+              transactionCount: 1,
+              totalIncomeFormatted: '45000.00',
+              grossExpenseFormatted: '250.00',
+              totalRefundFormatted: '0.00',
+              netExpenseFormatted: '250.00',
+              netSavingsFormatted: '44750.00',
+              netSavingsMinorUnits: '4475000',
+              categoryBreakdown: [],
+            } as unknown as CurrencyMonthlySummary,
+          ],
+        }),
+        React.createElement(ExpenseBudgetView, {
+          themeMode,
+          budgets: [],
+          period: '2026-12',
+          categories: [],
+          onCreateBudget: async () => {},
+          onUpdateBudget: async () => {},
+          onDeleteBudget: async () => {},
+        }),
+      ];
+      for (const page of pages) {
+        const html = renderToString(page).toUpperCase();
+        for (const light of [
+          colors.light.surface,
+          colors.light.surfaceRaised,
+          colors.light.text.primary,
+          colors.light.text.secondary,
+        ])
+          expect(html).not.toContain(light);
+      }
     });
 
     it('does not offer free-form file upload when section attachments are gated', async () => {

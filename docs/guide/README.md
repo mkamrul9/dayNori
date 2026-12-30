@@ -55,11 +55,16 @@ Write the way you talk. One message can hold several things.
 | Meeting        | Meeting with Rafi tomorrow at 10 am                   |
 | Meeting, alarm | Tomorrow I have a meeting at 10 am, set alarm 9:30 am |
 | Routine        | Walk every day at 7 am                                |
+| Several times  | Take medicine every day at 8 am and 8 pm, remind me   |
 | Expense        | Spent 250 taka on lunch                               |
+| Income         | Got salary 45000 taka                                 |
 | Note           | Note: wifi code is on the fridge                      |
 
 Nori shows what it made. If it chose wrong, tap the type, such as **Event**, and pick another. Tap
-**Undo** to remove it. Some Bangla works too, for example "প্রতিদিন হাঁটা".
+**Undo** to remove it. Some Bangla works too, for example "আগামীকাল সকাল ১০টায় মিটিং".
+
+You can also ask: "What's on tomorrow?", "How much did I spend this month?" or "Find gate code". Nori
+can't change or delete things you saved earlier. It finds them, and you open them to change them.
 
 Nori sorts your words on your own device. When you speak, your phone or browser turns the sound into
 text, and may use its maker's online service for that.
@@ -73,6 +78,7 @@ off **Nori walks around**.
 
 Say the time in the same sentence: "Call the bank tomorrow at 11 am, set alarm 10:45 am".
 
+- **Say when.** "Remind me to buy milk" has no time, so nothing rings. "Remind me in 20 minutes" works.
 - **Allow notifications** when asked. Without them, Nori can't ring, and it will tell you so.
 - An alarm rings on the device where you set it. For the most reliable alarms, use the Android app.
 - In a browser, keep Daynori open.

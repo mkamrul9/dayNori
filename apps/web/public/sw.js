@@ -1,5 +1,5 @@
 // Daynori Service Worker (Phase 29/30/31 + Phase 77 trusted-device offline shell)
-const CACHE_VERSION = 'daynori-static-v13';
+const CACHE_VERSION = 'daynori-static-v14';
 
 // Strict allowlist: immutable public static assets only.
 // Root navigation ('/') and personalized views (Today, Plan, Journal, Settings) are strictly excluded.
@@ -125,15 +125,15 @@ async function precacheAllowlistedAssets(cache) {
     }
   }
   if (failedRequired.length > 0) {
-    throw new Error('Required offline shell assets failed to precache: ' + failedRequired.join('; '));
+    throw new Error(
+      'Required offline shell assets failed to precache: ' + failedRequired.join('; ')
+    );
   }
 }
 
 // 1. Install Lifecycle: precache allowlisted public static assets only
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_VERSION).then((cache) => precacheAllowlistedAssets(cache))
-  );
+  event.waitUntil(caches.open(CACHE_VERSION).then((cache) => precacheAllowlistedAssets(cache)));
 });
 
 // 2. Activate Lifecycle: clean up only old daynori-static-v* caches without touching unrelated origin caches,
@@ -286,8 +286,9 @@ self.addEventListener('fetch', (event) => {
       (async () => {
         try {
           const controller = new AbortController();
-          // A slow connection or a waking server is not "offline", so wait much longer for it.
-          const patience = self.navigator.onLine === false ? 4000 : 30000;
+          // A free server can take over a minute to wake. Rather than leave the screen blank, show
+          // the fallback page, which says so and opens the page as soon as the server answers.
+          const patience = self.navigator.onLine === false ? 4000 : 10000;
           const timer = setTimeout(() => controller.abort(), patience);
           const response = await fetch(req, {
             cache: 'no-store',

@@ -1,5 +1,6 @@
 import { Icon } from './Icon.js';
 import React, { useState, useEffect, useMemo } from 'react';
+import { useModalFocus } from './useModalFocus.js';
 import { colors, radii, spacing, typography, type ThemeMode } from '@daynori/design-tokens';
 import {
   type TaskPriority,
@@ -70,6 +71,7 @@ export const TaskDetailEditor: React.FC<TaskDetailEditorProps> = ({
   onArchive,
 }) => {
   const palette = colors[themeMode];
+  const dialogRef = useModalFocus(true);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -284,6 +286,8 @@ export const TaskDetailEditor: React.FC<TaskDetailEditorProps> = ({
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-labelledby="task-editor-title"
@@ -708,363 +712,370 @@ export const TaskDetailEditor: React.FC<TaskDetailEditorProps> = ({
               Details (optional)
             </summary>
 
-          {/* Details / Description */}
-          <div style={{ marginBottom: `${spacing.base}px` }}>
-            <label
-              htmlFor="task-details-input"
+            {/* Details / Description */}
+            <div style={{ marginBottom: `${spacing.base}px` }}>
+              <label
+                htmlFor="task-details-input"
+                style={{
+                  display: 'block',
+                  fontSize: `${typography.webScale.supporting}px`,
+                  fontFamily: typography.fontFamily.sans,
+                  color: palette.text.secondary,
+                  marginBottom: '4px',
+                }}
+              >
+                Notes
+              </label>
+              <textarea
+                id="task-details-input"
+                rows={3}
+                disabled={readOnly}
+                value={details}
+                onChange={(e) => setDetails(e.target.value)}
+                placeholder="Add description or context..."
+                style={{
+                  width: '100%',
+                  padding: `${spacing.sm}px ${spacing.base}px`,
+                  borderRadius: radii.card,
+                  border: `1px solid ${palette.border.subtle}`,
+                  backgroundColor: palette.background,
+                  color: palette.text.primary,
+                  fontSize: '14px',
+                  resize: 'vertical',
+                  boxSizing: 'border-box',
+                  fontFamily: 'inherit',
+                }}
+              />
+            </div>
+
+            {/* Priority & Status Controls */}
+            <div
               style={{
-                display: 'block',
-                fontSize: `${typography.webScale.supporting}px`,
-                fontFamily: typography.fontFamily.sans,
-                color: palette.text.secondary,
-                marginBottom: '4px',
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: `${spacing.base}px`,
+                marginBottom: `${spacing.base}px`,
               }}
             >
-              Notes
-            </label>
-            <textarea
-              id="task-details-input"
-              rows={3}
-              disabled={readOnly}
-              value={details}
-              onChange={(e) => setDetails(e.target.value)}
-              placeholder="Add description or context..."
-              style={{
-                width: '100%',
-                padding: `${spacing.sm}px ${spacing.base}px`,
-                borderRadius: radii.card,
-                border: `1px solid ${palette.border.subtle}`,
-                backgroundColor: palette.background,
-                color: palette.text.primary,
-                fontSize: '14px',
-                resize: 'vertical',
-                boxSizing: 'border-box',
-                fontFamily: 'inherit',
-              }}
-            />
-          </div>
-
-          {/* Priority & Status Controls */}
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: '1fr 1fr',
-              gap: `${spacing.base}px`,
-              marginBottom: `${spacing.base}px`,
-            }}
-          >
-            <div>
-              <label
-                htmlFor="task-priority-select"
-                style={{
-                  display: 'block',
-                  fontSize: `${typography.webScale.supporting}px`,
-                  fontFamily: typography.fontFamily.sans,
-                  color: palette.text.secondary,
-                  marginBottom: '4px',
-                }}
-              >
-                Priority
-              </label>
-              <select
-                id="task-priority-select"
-                disabled={readOnly}
-                value={priority}
-                onChange={(e) => setPriority(e.target.value as TaskPriority)}
-                style={{
-                  width: '100%',
-                  padding: `${spacing.sm}px`,
-                  borderRadius: radii.card,
-                  border: `1px solid ${palette.border.subtle}`,
-                  backgroundColor: palette.background,
-                  color: palette.text.primary,
-                  fontSize: '14px',
-                }}
-              >
-                <option value="low">Low</option>
-                <option value="normal">Normal</option>
-                <option value="high">High</option>
-                <option value="urgent">Urgent</option>
-              </select>
-            </div>
-            <div>
-              <label
-                htmlFor="task-status-select"
-                style={{
-                  display: 'block',
-                  fontSize: `${typography.webScale.supporting}px`,
-                  fontFamily: typography.fontFamily.sans,
-                  color: palette.text.secondary,
-                  marginBottom: '4px',
-                }}
-              >
-                Status
-              </label>
-              <select
-                id="task-status-select"
-                disabled={readOnly}
-                value={status}
-                onChange={(e) => setStatus(e.target.value as TaskStatus)}
-                style={{
-                  width: '100%',
-                  padding: `${spacing.sm}px`,
-                  borderRadius: radii.card,
-                  border: `1px solid ${palette.border.subtle}`,
-                  backgroundColor: palette.background,
-                  color: palette.text.primary,
-                  fontSize: '14px',
-                }}
-              >
-                <option value="todo">To Do</option>
-                <option value="in_progress">In Progress</option>
-                <option value="completed">Completed</option>
-                <option value="cancelled">Cancelled</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Folder & Tags */}
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: '1fr 1fr',
-              gap: `${spacing.base}px`,
-              marginBottom: `${spacing.base}px`,
-            }}
-          >
-            {/* Folder Picker */}
-            <div>
-              <label
-                htmlFor="task-folder-select"
-                style={{
-                  display: 'block',
-                  fontSize: `${typography.webScale.supporting}px`,
-                  fontFamily: typography.fontFamily.sans,
-                  color: palette.text.secondary,
-                  marginBottom: '4px',
-                }}
-              >
-                Folder
-              </label>
-              <select
-                id="task-folder-select"
-                disabled={readOnly}
-                value={folderId || ''}
-                onChange={(e) => setFolderId(e.target.value ? e.target.value : null)}
-                style={{
-                  width: '100%',
-                  padding: `${spacing.sm}px`,
-                  borderRadius: radii.card,
-                  border: `1px solid ${palette.border.subtle}`,
-                  backgroundColor: palette.background,
-                  color: palette.text.primary,
-                  fontSize: '14px',
-                }}
-              >
-                <option value="">(None / Root)</option>
-                {folders.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Tags Input */}
-            <div>
-              <label
-                htmlFor="task-tag-input"
-                style={{
-                  display: 'block',
-                  fontSize: `${typography.webScale.supporting}px`,
-                  fontFamily: typography.fontFamily.sans,
-                  color: palette.text.secondary,
-                  marginBottom: '4px',
-                }}
-              >
-                Tags
-              </label>
-              <div style={{ display: 'flex', gap: '4px' }}>
-                <input
-                  id="task-tag-input"
-                  type="text"
-                  disabled={readOnly}
-                  value={tagInput}
-                  onChange={(e) => setTagInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      handleAddTag();
-                    }
-                  }}
-                  placeholder="Add tag..."
+              <div>
+                <label
+                  htmlFor="task-priority-select"
                   style={{
-                    flex: 1,
-                    padding: `${spacing.xs}px ${spacing.sm}px`,
-                    borderRadius: radii.sm,
+                    display: 'block',
+                    fontSize: `${typography.webScale.supporting}px`,
+                    fontFamily: typography.fontFamily.sans,
+                    color: palette.text.secondary,
+                    marginBottom: '4px',
+                  }}
+                >
+                  Priority
+                </label>
+                <select
+                  id="task-priority-select"
+                  disabled={readOnly}
+                  value={priority}
+                  onChange={(e) => setPriority(e.target.value as TaskPriority)}
+                  style={{
+                    width: '100%',
+                    padding: `${spacing.sm}px`,
+                    borderRadius: radii.card,
                     border: `1px solid ${palette.border.subtle}`,
                     backgroundColor: palette.background,
                     color: palette.text.primary,
-                    fontSize: '13px',
+                    fontSize: '14px',
                   }}
-                />
-                <Button
-                  type="button"
-                  size="compact"
-                  variant="subtle"
-                  onClick={handleAddTag}
-                  disabled={readOnly}
                 >
-                  Add
-                </Button>
+                  <option value="low">Low</option>
+                  <option value="normal">Normal</option>
+                  <option value="high">High</option>
+                  <option value="urgent">Urgent</option>
+                </select>
               </div>
-              {/* Tag Chips */}
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '6px' }}>
-                {tags.map((t) => (
-                  <span
-                    key={t}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                      fontSize: '11px',
-                      padding: '2px 6px',
-                      borderRadius: radii.sm,
-                      backgroundColor: themeMode === 'dark' ? '#1f2937' : '#e5e7eb',
-                      color: palette.text.primary,
-                    }}
-                  >
-                    #{t}
-                    {!readOnly && (
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveTag(t)}
-                        aria-label={`Remove tag ${t}`}
-                        style={{
-                          border: 'none',
-                          background: 'transparent',
-                          cursor: 'pointer',
-                          padding: 0,
-                          fontSize: '12px',
-                          color: palette.text.muted,
-                        }}
-                      >
-                        ×
-                      </button>
-                    )}
-                  </span>
-                ))}
+              <div>
+                <label
+                  htmlFor="task-status-select"
+                  style={{
+                    display: 'block',
+                    fontSize: `${typography.webScale.supporting}px`,
+                    fontFamily: typography.fontFamily.sans,
+                    color: palette.text.secondary,
+                    marginBottom: '4px',
+                  }}
+                >
+                  Status
+                </label>
+                <select
+                  id="task-status-select"
+                  disabled={readOnly}
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value as TaskStatus)}
+                  style={{
+                    width: '100%',
+                    padding: `${spacing.sm}px`,
+                    borderRadius: radii.card,
+                    border: `1px solid ${palette.border.subtle}`,
+                    backgroundColor: palette.background,
+                    color: palette.text.primary,
+                    fontSize: '14px',
+                  }}
+                >
+                  <option value="todo">To Do</option>
+                  <option value="in_progress">In Progress</option>
+                  <option value="completed">Completed</option>
+                  <option value="cancelled">Cancelled</option>
+                </select>
               </div>
             </div>
-          </div>
 
-          {/* Subtasks Section */}
-          <div style={{ marginBottom: `${spacing.base}px` }}>
-            <span
+            {/* Folder & Tags */}
+            <div
               style={{
-                display: 'block',
-                fontSize: `${typography.webScale.supporting}px`,
-                fontFamily: typography.fontFamily.sans,
-                color: palette.text.secondary,
-                marginBottom: '6px',
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: `${spacing.base}px`,
+                marginBottom: `${spacing.base}px`,
               }}
             >
-              Subtasks ({subtasks.length})
-            </span>
+              {/* Folder Picker */}
+              <div>
+                <label
+                  htmlFor="task-folder-select"
+                  style={{
+                    display: 'block',
+                    fontSize: `${typography.webScale.supporting}px`,
+                    fontFamily: typography.fontFamily.sans,
+                    color: palette.text.secondary,
+                    marginBottom: '4px',
+                  }}
+                >
+                  Folder
+                </label>
+                <select
+                  id="task-folder-select"
+                  disabled={readOnly}
+                  value={folderId || ''}
+                  onChange={(e) => setFolderId(e.target.value ? e.target.value : null)}
+                  style={{
+                    width: '100%',
+                    padding: `${spacing.sm}px`,
+                    borderRadius: radii.card,
+                    border: `1px solid ${palette.border.subtle}`,
+                    backgroundColor: palette.background,
+                    color: palette.text.primary,
+                    fontSize: '14px',
+                  }}
+                >
+                  <option value="">(None / Root)</option>
+                  {folders.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-            {/* Subtask list */}
-            {subtasks.length > 0 && (
-              <div
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '6px',
-                  marginBottom: '8px',
-                }}
-              >
-                {subtasks.map((sub, idx) => (
-                  <div
-                    key={sub.id || idx}
+              {/* Tags Input */}
+              <div>
+                <label
+                  htmlFor="task-tag-input"
+                  style={{
+                    display: 'block',
+                    fontSize: `${typography.webScale.supporting}px`,
+                    fontFamily: typography.fontFamily.sans,
+                    color: palette.text.secondary,
+                    marginBottom: '4px',
+                  }}
+                >
+                  Tags
+                </label>
+                <div style={{ display: 'flex', gap: '4px' }}>
+                  <input
+                    id="task-tag-input"
+                    type="text"
+                    disabled={readOnly}
+                    value={tagInput}
+                    onChange={(e) => setTagInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddTag();
+                      }
+                    }}
+                    placeholder="Add tag..."
                     style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '6px 10px',
-                      backgroundColor: palette.background,
+                      flex: 1,
+                      padding: `${spacing.xs}px ${spacing.sm}px`,
                       borderRadius: radii.sm,
                       border: `1px solid ${palette.border.subtle}`,
+                      backgroundColor: palette.background,
+                      color: palette.text.primary,
+                      fontSize: '13px',
                     }}
+                  />
+                  <Button
+                    type="button"
+                    size="compact"
+                    variant="subtle"
+                    onClick={handleAddTag}
+                    disabled={readOnly}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <input
-                        type="checkbox"
-                        checked={sub.status === 'completed'}
-                        onChange={() => handleToggleSubtask(idx)}
-                        disabled={readOnly}
-                        aria-label={`Mark subtask "${sub.title}" as completed`}
-                      />
-                      <span
-                        style={{
-                          fontSize: '13px',
-                          textDecoration: sub.status === 'completed' ? 'line-through' : 'none',
-                          color:
-                            sub.status === 'completed' ? palette.text.muted : palette.text.primary,
-                        }}
-                      >
-                        {sub.title}
-                      </span>
-                    </div>
-                    {!readOnly && (
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveSubtask(idx)}
-                        aria-label={`Delete subtask "${sub.title}"`}
-                        style={{
-                          background: 'transparent',
-                          border: 'none',
-                          cursor: 'pointer',
-                          color: palette.text.muted,
-                          fontSize: '14px',
-                        }}
-                      >
-                        <Icon name="x" />
-                      </button>
-                    )}
-                  </div>
-                ))}
+                    Add
+                  </Button>
+                </div>
+                {/* Tag Chips */}
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '6px' }}>
+                  {tags.map((t) => (
+                    <span
+                      key={t}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        fontSize: '11px',
+                        padding: '2px 6px',
+                        borderRadius: radii.sm,
+                        backgroundColor: themeMode === 'dark' ? '#1f2937' : '#e5e7eb',
+                        color: palette.text.primary,
+                      }}
+                    >
+                      #{t}
+                      {!readOnly && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveTag(t)}
+                          aria-label={`Remove tag ${t}`}
+                          style={{
+                            border: 'none',
+                            background: 'transparent',
+                            cursor: 'pointer',
+                            padding: 0,
+                            fontSize: '12px',
+                            color: palette.text.muted,
+                          }}
+                        >
+                          ×
+                        </button>
+                      )}
+                    </span>
+                  ))}
+                </div>
               </div>
-            )}
+            </div>
 
-            {/* Add subtask input */}
-            {!readOnly && currentDepth < MAX_SUBTASK_DEPTH && (
-              <div style={{ display: 'flex', gap: '6px' }}>
-                <input
-                  type="text"
-                  value={newSubtaskTitle}
-                  onChange={(e) => setNewSubtaskTitle(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      handleAddSubtask();
-                    }
-                  }}
-                  placeholder="Add a subtask..."
+            {/* Subtasks Section */}
+            <div style={{ marginBottom: `${spacing.base}px` }}>
+              <span
+                style={{
+                  display: 'block',
+                  fontSize: `${typography.webScale.supporting}px`,
+                  fontFamily: typography.fontFamily.sans,
+                  color: palette.text.secondary,
+                  marginBottom: '6px',
+                }}
+              >
+                Subtasks ({subtasks.length})
+              </span>
+
+              {/* Subtask list */}
+              {subtasks.length > 0 && (
+                <div
                   style={{
-                    flex: 1,
-                    padding: `${spacing.xs}px ${spacing.sm}px`,
-                    borderRadius: radii.sm,
-                    border: `1px solid ${palette.border.subtle}`,
-                    backgroundColor: palette.background,
-                    color: palette.text.primary,
-                    fontSize: '13px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '6px',
+                    marginBottom: '8px',
                   }}
-                />
-                <Button type="button" size="compact" variant="secondary" onClick={handleAddSubtask}>
-                  + Add Subtask
-                </Button>
-              </div>
-            )}
-          </div>
+                >
+                  {subtasks.map((sub, idx) => (
+                    <div
+                      key={sub.id || idx}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        padding: '6px 10px',
+                        backgroundColor: palette.background,
+                        borderRadius: radii.sm,
+                        border: `1px solid ${palette.border.subtle}`,
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <input
+                          type="checkbox"
+                          checked={sub.status === 'completed'}
+                          onChange={() => handleToggleSubtask(idx)}
+                          disabled={readOnly}
+                          aria-label={`Mark subtask "${sub.title}" as completed`}
+                        />
+                        <span
+                          style={{
+                            fontSize: '13px',
+                            textDecoration: sub.status === 'completed' ? 'line-through' : 'none',
+                            color:
+                              sub.status === 'completed'
+                                ? palette.text.muted
+                                : palette.text.primary,
+                          }}
+                        >
+                          {sub.title}
+                        </span>
+                      </div>
+                      {!readOnly && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveSubtask(idx)}
+                          aria-label={`Delete subtask "${sub.title}"`}
+                          style={{
+                            background: 'transparent',
+                            border: 'none',
+                            cursor: 'pointer',
+                            color: palette.text.muted,
+                            fontSize: '14px',
+                          }}
+                        >
+                          <Icon name="x" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Add subtask input */}
+              {!readOnly && currentDepth < MAX_SUBTASK_DEPTH && (
+                <div style={{ display: 'flex', gap: '6px' }}>
+                  <input
+                    type="text"
+                    value={newSubtaskTitle}
+                    onChange={(e) => setNewSubtaskTitle(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddSubtask();
+                      }
+                    }}
+                    placeholder="Add a subtask..."
+                    style={{
+                      flex: 1,
+                      padding: `${spacing.xs}px ${spacing.sm}px`,
+                      borderRadius: radii.sm,
+                      border: `1px solid ${palette.border.subtle}`,
+                      backgroundColor: palette.background,
+                      color: palette.text.primary,
+                      fontSize: '13px',
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    size="compact"
+                    variant="secondary"
+                    onClick={handleAddSubtask}
+                  >
+                    + Add Subtask
+                  </Button>
+                </div>
+              )}
+            </div>
           </details>
 
           {/* Action Footer — sticky on mobile so Save/Cancel stay reachable with keyboard */}

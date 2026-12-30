@@ -622,6 +622,42 @@ describe('Phase 26: Calendar and Deadline Views Integration Suite', () => {
       expect(noEvents.data.items.some((i) => i.sourceType === 'calendar_event')).toBe(false);
     });
 
+    it('keeps every hour of one local day, wherever the person is', async () => {
+      const cases = [
+        // 1 AM in Dhaka is still the day before in UTC.
+        { timezone: 'Asia/Dhaka', at: '2026-11-19T19:00:00.000Z' },
+        // 9 PM in New York is already the day after in UTC.
+        { timezone: 'America/New_York', at: '2026-11-21T02:00:00.000Z' },
+      ];
+      for (const { timezone, at } of cases) {
+        const deadline = { type: 'timed' as const, timestamp: at, timezone };
+        const task = await clientA.createTask(workspaceAId, { title: 'Edge task', deadline });
+        const event = await clientA.createCalendarEvent(workspaceAId, {
+          title: 'Edge event',
+          allDay: false,
+          startAt: at,
+          endAt: new Date(Date.parse(at) + 30 * 60_000).toISOString(),
+          timezone,
+        });
+        const titles = async (date: string) =>
+          (
+            await clientA.getCalendarFeed(workspaceAId, {
+              startDate: date,
+              endDate: date,
+              timezone,
+            })
+          ).data.items
+            .map((item) => ('title' in item ? item.title : ''))
+            .filter((title) => title.startsWith('Edge'))
+            .sort();
+        expect(await titles('2026-11-20'), timezone).toEqual(['Edge event', 'Edge task']);
+        expect(await titles('2026-11-19'), timezone).toEqual([]);
+        expect(await titles('2026-11-21'), timezone).toEqual([]);
+        await clientA.trashTask(workspaceAId, task.data.id);
+        await clientA.deleteCalendarEvent(workspaceAId, event.data.id);
+      }
+    });
+
     it('strictly isolates calendar feeds between workspaces (multi-tenancy security)', async () => {
       // User B querying User B's workspace must not see any items from Workspace A
       const feedB = await clientB.getCalendarFeed(workspaceBId, {

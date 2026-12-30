@@ -33,7 +33,9 @@ const TRIGGER =
   '(?:(?:please|also|and|then|with|set|add|put|create|make|give|send|get|keep|turn on|schedule|up|me|an?|the|my)\\s+){0,6}' +
   `(?:${NOUN}|(?:remind|notify|alert|wake)\\s+me(?:\\s+up)?)`;
 const DAY =
-  'today|tonight|tomorrow|tmrw|tmr|(?:next\\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)';
+  'today|tonight|tomorrow|tmrw|tmr|this(?=\\s+(?:morning|afternoon|evening))|(?:next\\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)';
+/** "tomorrow evening": the part of the day settles whether 7 is morning or evening. */
+const DAY_PART = '(?:\\s+(morning|afternoon|evening|night))?';
 const COUNT = '\\d{1,3}|half an|an?|one|two|three|five|ten|fifteen|twenty|thirty|forty[- ]five';
 const UNIT = 'minutes?|mins?|hours?|hrs?|h|m';
 const AFTER = '(?:\\s+(?:for|about|of)\\s+(?:it|that|this))?';
@@ -45,11 +47,32 @@ const RELATIVE = new RegExp(
   'iu'
 );
 const CLOCK = new RegExp(
-  `(?<![\\p{L}\\p{N}])${TRIGGER}\\s+(?:(?:on|for)\\s+)?(?:(${DAY})\\s+)?((?:for|at|to go off at|to ring at|by)\\s+)?` +
+  `(?<![\\p{L}\\p{N}])${TRIGGER}\\s+(?:(?:on|for)\\s+)?(?:(${DAY})${DAY_PART}\\s+)?((?:for|at|to go off at|to ring at|by)\\s+)?` +
     `(?:(\\d{1,2})(?:[:.](\\d{2}))?\\s*(a\\.?m\\.?|p\\.?m\\.?)?(?:\\s*o'?clock)?(?:\\s+(?:in the|at)\\s+(morning|afternoon|evening|night))?|(noon|midday))` +
-    `(?:\\s+(?:on\\s+)?(${DAY}))?${AFTER}${EDGE}`,
+    `(?:\\s+(?:on\\s+)?(${DAY})${DAY_PART})?${AFTER}${EDGE}`,
   'iu'
 );
+/** "set a 6 am alarm", "… and 9:30 am alarm": the time comes first. */
+const CLOCK_FIRST = new RegExp(
+  `(?<![\\p{L}\\p{N}])(?:(?:please|also|and|with|set|add|put|create|make|an?|the|my)\\s+){0,5}(\\d{1,2})(?:[:.](\\d{2}))?\\s*(a\\.?m\\.?|p\\.?m\\.?)\\s+(?:alarm|reminder)${EDGE}`,
+  'iu'
+);
+/** "…, remind me" or "… with alarm", with no time of its own. */
+const JUST_REMIND =
+  /^(?:(?:and|also|please|pls|then)\s+)*(?:remind me|notify me|alert me|(?:with|set|add|put)\s+(?:an?\s+|the\s+)?(?:alarms?|reminders?))(?:\s+(?:too|please|for (?:it|that|this|both|them|each)|of (?:it|that|this|both|them)))*[\s.!]*$/iu;
+
+/** "set a timer for 10 minutes", "10 minute timer". */
+const TIMER = new RegExp(
+  `^(?:(?:hey|ok(?:ay)?|nori|please)[\\s,]+)*(?:(?:set|start|put|create)\\s+)?(?:an?\\s+|the\\s+)?(?:(${COUNT})[\\s-]*(${UNIT})\\s+timer|timer\\s+(?:for|of)\\s+(${COUNT})\\s*(${UNIT}))${EDGE}`,
+  'iu'
+);
+const DELAY = new RegExp(
+  `(?<![\\p{L}\\p{N}])(?:in|after)\\s+(${COUNT})\\s*(minutes?|mins?|hours?|hrs?)${EDGE}`,
+  'iu'
+);
+/** "run 5 km in 30 minutes" says how fast, not when. */
+const MEASURED =
+  /\d\s*(?:k|km|kms|kilomet(?:er|re)s?|miles?|laps?|pages?|chapters?|words?|questions?)(?![\p{L}\p{N}])/iu;
 /** "remind me to …", "set an alarm for …": the person wants to be told, whenever it is. */
 const WANTS_ALARM = new RegExp(
   `^(?:(?:hey|ok(?:ay)?|nori)[\\s,]+)*${TRIGGER}(?![\\p{L}\\p{N}])`,
@@ -97,10 +120,15 @@ function phrase(text: string, match: RegExpExecArray, alarm: SpokenAlarm): Alarm
 }
 
 /** Cheap test first: most messages have no alarm and never reach the larger patterns. */
-const MENTIONS_ALARM = /alarm|remind|notif|alert|wake/i;
+const MENTIONS_ALARM = /alarm|remind|notif|alert|wake|timer/i;
 
 export function extractAlarm(text: string): AlarmPhrase | null {
   if (!MENTIONS_ALARM.test(text)) return null;
+  const timer = TIMER.exec(text);
+  if (timer) {
+    const minutes = minutesOf((timer[1] ?? timer[3])!, (timer[2] ?? timer[4])!);
+    return phrase(text, timer, { type: 'in', minutes });
+  }
   const relative = RELATIVE.exec(text);
   if (relative) {
     const [, isIn, inCount, inUnit, count, unit] = relative;
@@ -109,10 +137,22 @@ export function extractAlarm(text: string): AlarmPhrase | null {
       : { type: 'before', minutes: minutesOf(count!, unit!) };
     return phrase(text, relative, alarm);
   }
+  const first = CLOCK_FIRST.exec(text);
+  if (first) {
+    const hour = Number(first[1]);
+    const minute = Number(first[2] ?? 0);
+    if (hour >= 1 && hour <= 12 && minute <= 59) {
+      const time = `${pad((hour % 12) + (/^p/i.test(first[3]!) ? 12 : 0))}:${pad(minute)}`;
+      return phrase(text, first, { type: 'clock', day: null, time, ambiguous: false });
+    }
+  }
   const clock = CLOCK.exec(text);
   if (!clock) return null;
-  const [, dayBefore, preposition, hourText, minuteText, meridiem, part, noon, dayAfter] = clock;
-  const day = (dayBefore ?? dayAfter ?? null)?.toLowerCase() ?? null;
+  const [, dayBefore, partBefore, preposition, hourText, minuteText, meridiem] = clock;
+  const [partNear, noon, dayAfter, partAfter] = clock.slice(7);
+  const part = partNear ?? partBefore ?? partAfter;
+  const said = (dayBefore ?? dayAfter ?? null)?.toLowerCase() ?? null;
+  const day = said === 'this' ? 'today' : said;
   if (noon) return phrase(text, clock, { type: 'clock', day, time: '12:00', ambiguous: false });
 
   // "remind me 5 things" is not five o'clock.
@@ -132,6 +172,22 @@ export function extractAlarm(text: string): AlarmPhrase | null {
     time: `${pad(hour)}:${pad(minute)}`,
     ambiguous,
   });
+}
+
+export function mentionsAlarm(text: string): boolean {
+  return MENTIONS_ALARM.test(text);
+}
+
+/** The person wants to be told about what they just said, at its own time. */
+export function onlyAsksToRemind(text: string): boolean {
+  return JUST_REMIND.test(text);
+}
+
+/** "call mom in 20 minutes": how long from now, and the message without it. */
+export function extractDelay(text: string): { minutes: number; rest: string } | null {
+  const match = DELAY.exec(text);
+  if (!match || MEASURED.test(text.slice(0, match.index))) return null;
+  return { minutes: minutesOf(match[1]!, match[2]!), rest: without(text, match) };
 }
 
 export function wantsAlarm(text: string): boolean {
@@ -165,6 +221,16 @@ function fromMinutes(date: string, minutes: number): { date: string; time: strin
   };
 }
 
+/** Rounded up, so "in 10 minutes" is never early. */
+export function clockAfter(
+  minutes: number,
+  now: Date,
+  timezone: string
+): { date: string; time: string } {
+  const today = getCalendarDateInTimezone(now, timezone);
+  return fromMinutes(today, toMinutes(localClock(now, timezone)) + minutes + 1);
+}
+
 /** Whole minutes from the alarm to the start; negative when it rings afterwards. */
 export function alarmLeadMinutes(
   alarm: { date: string; time: string },
@@ -186,10 +252,7 @@ export function resolveAlarm(
   const today = getCalendarDateInTimezone(context.now, context.timezone);
   const clock = localClock(context.now, context.timezone);
 
-  if (spoken.type === 'in') {
-    // Rounded up, so "in 10 minutes" is never early.
-    return fromMinutes(today, toMinutes(clock) + spoken.minutes + 1);
-  }
+  if (spoken.type === 'in') return clockAfter(spoken.minutes, context.now, context.timezone);
   if (spoken.type === 'before') {
     if (!start.date || !start.time) return null;
     return fromMinutes(start.date, toMinutes(start.time) - spoken.minutes);

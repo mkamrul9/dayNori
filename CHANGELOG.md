@@ -37,6 +37,20 @@
 - Fixed: "Sign out" on the website never finished in browsers that block background scripts, such as some private windows. You stayed signed in.
 - Fixed: if a new account's space was slow to open, the phone could ask you to sign up a second time. It now offers to try again.
 - Two email designs and steps to [connect an email service](infra/deployment/README.md#connect-the-email-sender).
+- **Fixed: Nori saved some everyday messages wrongly without saying so.** The web and Android share these fixes:
+  - "Call mom at 7 tomorrow morning" went to 7 in the evening, "at 9 tonight" to 9 in the morning, and "wake up at 5" to 5 in the afternoon.
+  - "Remind me in 20 minutes", "…, remind me", "set a 6 am alarm" and "set a timer for 10 minutes" set no alarm. When a reminder has no time, Nori now says that nothing will ring.
+  - "Every day at 8 am and 8 pm" kept only the first time. Each time is now its own routine, with its own alarm.
+  - Bangla times such as "সকাল ১০টায়" were saved at a fixed hour, or as a note.
+  - A salary or money someone paid you was counted as spending. It is now **Income**, and you can ask "How much did I earn this month?"
+- Nori also reads "gym mon wed fri", "31/12/2026", "10:00-11:00" and "lunch 250". It answers "hi", "thanks" and "help" instead of saving them, and says so when asked to change something already saved, which it cannot do yet.
+- Fixed: after signing out, signing in again was refused with "CSRF token mismatch" until you reloaded the page.
+- **A resting server no longer looks broken.** From your second visit on, the website says "Daynori is waking up" after 10 seconds and opens your page by itself. Before, it said "Local organizer unavailable offline".
+- Fixed: the calendar, and Nori's answer to "what's on tomorrow?", could miss things close to midnight if you live far from UTC. Tasks and routines now show their time in the calendar.
+- **Expenses** can be read in dark mode, fits a phone screen, and starts in your own currency instead of USD.
+- Fixed: on Android, an expense that could not be saved lost what you had typed. Deleting one now asks first.
+- Support and the account window use plain words, and Support fits a phone screen.
+- Fixed: on the website, the new task, routine, expense and budget forms now start in the first field, so you can type at once. Tab stays inside the form.
 - ADR 0133 records the decisions. Vault, shared rooms, Google Drive, paid plans and open-ended AI chat stay closed.
 
 ## Phase 132 — Nori alarms, voice, widget, and Daylight identity — 2026-12-25

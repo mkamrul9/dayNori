@@ -192,12 +192,15 @@ export function setSessionCookies(
 }
 
 /**
- * Clears all authentication cookies on a NextResponse.
+ * Ends the session on a NextResponse. The CSRF token ends with it, so a new one takes its place: the
+ * returned token is the only one the next sign-in accepts and must reach the page.
  */
-export function clearSessionCookies(res: NextResponse): void {
+export function clearSessionCookies(res: NextResponse): string {
   res.cookies.set(ACCESS_COOKIE_NAME, '', getCookieOptions(0, true));
   res.cookies.set(REFRESH_COOKIE_NAME, '', getCookieOptions(0, true));
-  res.cookies.set(CSRF_COOKIE_NAME, '', getCookieOptions(0, false));
+  const csrfToken = generateCsrfToken();
+  res.cookies.set(CSRF_COOKIE_NAME, csrfToken, getCookieOptions(CSRF_TOKEN_MAX_AGE, false));
+  return csrfToken;
 }
 
 /**

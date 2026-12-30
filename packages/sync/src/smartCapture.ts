@@ -3,7 +3,7 @@
  * one local transaction plus a durable pending mutation per item, so a captured item
  * survives going offline, a reload, or a retry. Shared by web and Android.
  *
- * Expenses are the exception. They have no offline mutation type yet, so they need a
+ * Expenses and income are the exception. They have no offline mutation type yet, so they need a
  * connection; a failure is reported and the item stays in the chat to retry.
  */
 
@@ -25,8 +25,10 @@ import {
   createNoteDocumentFromPlainText,
   generateUuid,
   getCalendarDateInTimezone,
+  isMoneyKind,
   type CaptureItem,
   type CaptureKind,
+  type CaptureMoneyKind,
 } from '@daynori/domain';
 import type { SyncEngine } from './engine.js';
 import type { ItemHeaderRecord } from './models.js';
@@ -53,21 +55,23 @@ export interface FiledCapture {
   kind: CaptureKind;
 }
 
-const HEADER_KIND: Record<Exclude<CaptureKind, 'expense'>, string> = {
+type StoredKind = Exclude<CaptureKind, CaptureMoneyKind>;
+
+const HEADER_KIND: Record<StoredKind, string> = {
   task: 'task',
   event: 'calendar_event',
   routine: 'routine',
   note: 'note',
   journal: 'journal_entry',
 };
-const CREATE_COMMAND: Record<Exclude<CaptureKind, 'expense'>, SyncCommandType> = {
+const CREATE_COMMAND: Record<StoredKind, SyncCommandType> = {
   task: 'createTask',
   event: 'createCalendarEvent',
   routine: 'createRoutine',
   note: 'createNote',
   journal: 'createJournalEntry',
 };
-const TRASH_COMMAND: Record<Exclude<CaptureKind, 'expense'>, SyncCommandType> = {
+const TRASH_COMMAND: Record<StoredKind, SyncCommandType> = {
   task: 'trashTask',
   event: 'trashCalendarEvent',
   routine: 'trashRoutine',
@@ -83,7 +87,7 @@ function instant(date: string, time: string, timezone: string): string {
 
 function buildPayload(
   item: CaptureItem,
-  kind: Exclude<CaptureKind, 'expense'>,
+  kind: StoredKind,
   id: string,
   timezone: string,
   today: string
@@ -163,7 +167,7 @@ function buildPayload(
   }
 }
 
-/** Resolves only once the item is durable: on the device, or on the server for expenses. */
+/** Resolves only once the item is durable: on the device, or on the server for money. */
 export async function fileCaptureItem(
   item: CaptureItem,
   context: CaptureFilingContext
@@ -172,10 +176,10 @@ export async function fileCaptureItem(
   const now = context.now ?? new Date();
   const today = getCalendarDateInTimezone(now, timezone);
 
-  if (item.kind === 'expense') {
-    if (!item.amount) throw new Error('Add an amount before saving this expense.');
+  if (isMoneyKind(item.kind)) {
+    if (!item.amount) throw new Error('Add an amount before saving this.');
     const body = CreateExpenseBodySchema.parse({
-      kind: 'expense',
+      kind: item.kind,
       amount: item.amount,
       currency: item.currency ?? 'USD',
       transactionDate: item.date ?? today,
@@ -183,7 +187,7 @@ export async function fileCaptureItem(
       note: item.title,
     });
     const saved = await context.expenses.createExpense(workspaceId, body);
-    return { id: saved.data.id, kind: 'expense' };
+    return { id: saved.data.id, kind: item.kind };
   }
 
   const id = generateUuid();
@@ -259,7 +263,7 @@ export async function undoCaptureItem(
   filed: FiledCapture,
   context: CaptureFilingContext
 ): Promise<void> {
-  if (filed.kind === 'expense') {
+  if (isMoneyKind(filed.kind)) {
     await context.expenses.trashExpense(context.workspaceId, filed.id);
     return;
   }

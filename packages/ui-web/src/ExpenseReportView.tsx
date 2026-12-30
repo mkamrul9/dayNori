@@ -2,12 +2,20 @@
 
 import { Icon } from './Icon.js';
 import React, { useState } from 'react';
-import { colors, radii, spacing, typography, touchTargets } from '@daynori/design-tokens';
+import {
+  type ThemeMode,
+  colors,
+  radii,
+  spacing,
+  typography,
+  touchTargets,
+} from '@daynori/design-tokens';
 import type { CurrencyMonthlySummary } from '@daynori/contracts';
 import { Button } from './Button.js';
 import { Card } from './Card.js';
 
 export interface ExpenseReportViewProps {
+  themeMode?: ThemeMode;
   summaries: CurrencyMonthlySummary[];
   year: number;
   month: number;
@@ -31,6 +39,7 @@ const MONTH_NAMES = [
 ];
 
 export const ExpenseReportView: React.FC<ExpenseReportViewProps> = ({
+  themeMode = 'light',
   summaries,
   year,
   month,
@@ -38,11 +47,11 @@ export const ExpenseReportView: React.FC<ExpenseReportViewProps> = ({
   isLoading = false,
 }) => {
   const [selectedCurrencyIndex, setSelectedCurrencyIndex] = useState<number>(0);
-  const palette = colors.light;
+  const palette = colors[themeMode];
 
   if (isLoading) {
     return (
-      <Card>
+      <Card themeMode={themeMode}>
         <div style={{ padding: spacing.xl, textAlign: 'center', color: palette.text.secondary }}>
           Loading monthly expense report...
         </div>
@@ -52,13 +61,13 @@ export const ExpenseReportView: React.FC<ExpenseReportViewProps> = ({
 
   if (summaries.length === 0) {
     return (
-      <Card>
+      <Card themeMode={themeMode}>
         <div style={{ padding: spacing.xl, textAlign: 'center', color: palette.text.secondary }}>
           <p style={{ fontSize: typography.webScale.sectionHeading, margin: 0 }}>
             No recorded transactions for {MONTH_NAMES[month - 1]} {year}.
           </p>
           <p style={{ fontSize: typography.webScale.supporting, marginTop: spacing.xs }}>
-            Transactions recorded in this month will appear here segregated by currency.
+            Record one and it will be added up here, each currency on its own.
           </p>
         </div>
       </Card>
@@ -79,7 +88,7 @@ export const ExpenseReportView: React.FC<ExpenseReportViewProps> = ({
           gap: spacing.sm,
         }}
       >
-        <div style={{ display: 'flex', gap: spacing.xs, alignItems: 'center' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: spacing.xs, alignItems: 'center' }}>
           <span
             style={{
               fontSize: typography.webScale.supporting,
@@ -97,9 +106,13 @@ export const ExpenseReportView: React.FC<ExpenseReportViewProps> = ({
               style={{
                 padding: `${spacing.xs}px ${spacing.md}px`,
                 borderRadius: radii.sm,
-                border: `2px solid ${idx === selectedCurrencyIndex ? '#2563EB' : '#CBD5E1'}`,
-                backgroundColor: idx === selectedCurrencyIndex ? '#EFF6FF' : '#FFFFFF',
-                color: idx === selectedCurrencyIndex ? '#1D4ED8' : '#334155',
+                border: `2px solid ${idx === selectedCurrencyIndex ? palette.action.primary : palette.border.subtle}`,
+                backgroundColor:
+                  idx === selectedCurrencyIndex ? palette.action.subtle : palette.surface,
+                color:
+                  idx === selectedCurrencyIndex
+                    ? palette.action.subtleText
+                    : palette.text.secondary,
                 fontWeight: idx === selectedCurrencyIndex ? 'bold' : 'normal',
                 cursor: 'pointer',
                 minHeight: touchTargets.webMin,
@@ -110,8 +123,10 @@ export const ExpenseReportView: React.FC<ExpenseReportViewProps> = ({
           ))}
         </div>
 
-        {onExportCsv && (
+        {/* With one currency this would only repeat the page's own export button. */}
+        {onExportCsv && summaries.length > 1 && (
           <Button
+            themeMode={themeMode}
             variant="secondary"
             onClick={() => onExportCsv(activeSummary.currency)}
             aria-label={`Export ${activeSummary.currency} transactions to CSV`}
@@ -132,14 +147,18 @@ export const ExpenseReportView: React.FC<ExpenseReportViewProps> = ({
         {/* Total Income */}
         <div
           style={{
-            backgroundColor: '#F0FDF4',
-            border: '1px solid #BBF7D0',
+            backgroundColor: palette.status.successBg,
+            border: `1px solid ${palette.status.successBorder}`,
             borderRadius: radii.card,
             padding: spacing.md,
           }}
         >
           <div
-            style={{ fontSize: typography.webScale.metadata, color: '#166534', fontWeight: '500' }}
+            style={{
+              fontSize: typography.webScale.metadata,
+              color: palette.text.secondary,
+              fontWeight: '500',
+            }}
           >
             Total Income
           </div>
@@ -147,7 +166,7 @@ export const ExpenseReportView: React.FC<ExpenseReportViewProps> = ({
             style={{
               fontSize: typography.webScale.pageTitle,
               fontWeight: 'bold',
-              color: '#15803D',
+              color: palette.status.success,
               marginTop: spacing.xs,
             }}
           >
@@ -158,22 +177,26 @@ export const ExpenseReportView: React.FC<ExpenseReportViewProps> = ({
         {/* Gross Expenses */}
         <div
           style={{
-            backgroundColor: '#FEF2F2',
-            border: '1px solid #FECACA',
+            backgroundColor: palette.status.dangerBg,
+            border: `1px solid ${palette.status.dangerBorder}`,
             borderRadius: radii.card,
             padding: spacing.md,
           }}
         >
           <div
-            style={{ fontSize: typography.webScale.metadata, color: '#991B1B', fontWeight: '500' }}
+            style={{
+              fontSize: typography.webScale.metadata,
+              color: palette.text.secondary,
+              fontWeight: '500',
+            }}
           >
-            Gross Spending
+            Total Spending
           </div>
           <div
             style={{
               fontSize: typography.webScale.pageTitle,
               fontWeight: 'bold',
-              color: '#B91C1C',
+              color: palette.status.danger,
               marginTop: spacing.xs,
             }}
           >
@@ -184,22 +207,26 @@ export const ExpenseReportView: React.FC<ExpenseReportViewProps> = ({
         {/* Total Refunds */}
         <div
           style={{
-            backgroundColor: '#EFF6FF',
-            border: '1px solid #BFDBFE',
+            backgroundColor: palette.status.infoBg,
+            border: `1px solid ${palette.status.infoBorder}`,
             borderRadius: radii.card,
             padding: spacing.md,
           }}
         >
           <div
-            style={{ fontSize: typography.webScale.metadata, color: '#1E40AF', fontWeight: '500' }}
+            style={{
+              fontSize: typography.webScale.metadata,
+              color: palette.text.secondary,
+              fontWeight: '500',
+            }}
           >
-            Total Refunds Received
+            Refunds
           </div>
           <div
             style={{
               fontSize: typography.webScale.pageTitle,
               fontWeight: 'bold',
-              color: '#1D4ED8',
+              color: palette.status.info,
               marginTop: spacing.xs,
             }}
           >
@@ -210,22 +237,26 @@ export const ExpenseReportView: React.FC<ExpenseReportViewProps> = ({
         {/* Net Spending */}
         <div
           style={{
-            backgroundColor: '#FAF5FF',
-            border: '1px solid #E9D5FF',
+            backgroundColor: palette.surface,
+            border: `1px solid ${palette.border.subtle}`,
             borderRadius: radii.card,
             padding: spacing.md,
           }}
         >
           <div
-            style={{ fontSize: typography.webScale.metadata, color: '#6B21A8', fontWeight: '500' }}
+            style={{
+              fontSize: typography.webScale.metadata,
+              color: palette.text.secondary,
+              fontWeight: '500',
+            }}
           >
-            Net Spending (Gross - Refunds)
+            Spending after refunds
           </div>
           <div
             style={{
               fontSize: typography.webScale.pageTitle,
               fontWeight: 'bold',
-              color: '#7E22CE',
+              color: palette.text.primary,
               marginTop: spacing.xs,
             }}
           >
@@ -236,22 +267,28 @@ export const ExpenseReportView: React.FC<ExpenseReportViewProps> = ({
         {/* Net Savings */}
         <div
           style={{
-            backgroundColor: '#F8FAFC',
-            border: '1px solid #E2E8F0',
+            backgroundColor: palette.surface,
+            border: `1px solid ${palette.border.subtle}`,
             borderRadius: radii.card,
             padding: spacing.md,
           }}
         >
           <div
-            style={{ fontSize: typography.webScale.metadata, color: '#334155', fontWeight: '500' }}
+            style={{
+              fontSize: typography.webScale.metadata,
+              color: palette.text.secondary,
+              fontWeight: '500',
+            }}
           >
-            Net Savings (Income - Net Spending)
+            Left over
           </div>
           <div
             style={{
               fontSize: typography.webScale.pageTitle,
               fontWeight: 'bold',
-              color: activeSummary.netSavingsMinorUnits.startsWith('-') ? '#DC2626' : '#059669',
+              color: activeSummary.netSavingsMinorUnits.startsWith('-')
+                ? palette.status.danger
+                : palette.status.success,
               marginTop: spacing.xs,
             }}
           >
@@ -261,7 +298,7 @@ export const ExpenseReportView: React.FC<ExpenseReportViewProps> = ({
       </div>
 
       {/* Accessible Category Breakdown */}
-      <Card>
+      <Card themeMode={themeMode}>
         <div style={{ padding: spacing.lg }}>
           <h3
             style={{
@@ -271,7 +308,7 @@ export const ExpenseReportView: React.FC<ExpenseReportViewProps> = ({
               margin: `0 0 ${spacing.md}px 0`,
             }}
           >
-            Category Net Spending Breakdown
+            Spending by category
           </h3>
 
           {/* Accessible visual bar */}
@@ -283,7 +320,7 @@ export const ExpenseReportView: React.FC<ExpenseReportViewProps> = ({
               height: '24px',
               borderRadius: radii.sm,
               overflow: 'hidden',
-              backgroundColor: '#E2E8F0',
+              backgroundColor: palette.surfaceRaised,
               marginBottom: spacing.lg,
             }}
           >
@@ -336,10 +373,10 @@ export const ExpenseReportView: React.FC<ExpenseReportViewProps> = ({
                   color: palette.text.secondary,
                 }}
               >
-                Detailed tabular spending by category with exact arithmetic
+                Spending by category, after refunds
               </caption>
               <thead>
-                <tr style={{ borderBottom: '2px solid #E2E8F0' }}>
+                <tr style={{ borderBottom: `2px solid ${palette.border.subtle}` }}>
                   <th
                     style={{
                       padding: spacing.sm,
@@ -386,7 +423,7 @@ export const ExpenseReportView: React.FC<ExpenseReportViewProps> = ({
                   return (
                     <tr
                       key={cat.categoryId || `uncat-${idx}`}
-                      style={{ borderBottom: '1px solid #F1F5F9' }}
+                      style={{ borderBottom: `1px solid ${palette.border.subtle}` }}
                     >
                       <td
                         style={{
@@ -415,7 +452,7 @@ export const ExpenseReportView: React.FC<ExpenseReportViewProps> = ({
                           textAlign: 'right',
                           fontWeight: 'bold',
                           color: cat.spentMinorUnits.startsWith('-')
-                            ? '#059669'
+                            ? palette.status.success
                             : palette.text.primary,
                         }}
                       >

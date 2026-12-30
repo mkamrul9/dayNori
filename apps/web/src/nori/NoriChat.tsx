@@ -32,6 +32,7 @@ function recordHref(kind: CaptureAnswerKind, id: string): string {
     case 'routine':
       return `/today?routineId=${id}`;
     case 'expense':
+    case 'income':
       return '/expenses';
     case 'journal':
       return `/journal?entryId=${id}`;

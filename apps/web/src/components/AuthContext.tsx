@@ -1,12 +1,21 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type {
   AuthSession,
   NoriCompanionPreferences,
   SignInResponse,
   SignUpResponse,
 } from '@daynori/contracts';
+import { authErrorMessage, postAuth } from '../auth/postAuth';
 import { createWebApiClient, SESSION_ENDED_EVENT } from '../data/webApiClient';
 import { OfflineFileCache } from '../data/offlineFileCache.js';
 import { getTrustedDeviceConsent, IndexedDbLocalRepository } from '../data/indexedDbRepository';
@@ -197,6 +206,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     csrfTokenRef.current = token;
     setCsrfTokenState(token);
   }, []);
+  const csrfAccess = useMemo(
+    () => ({ getToken: () => csrfTokenRef.current, setToken: setCsrfToken }),
+    [setCsrfToken]
+  );
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [preferences, setPreferences] = useState<UserPreferencesState | null>(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
@@ -494,18 +507,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signIn = async (email: string, password: string) => {
     setIsLoading(true);
     try {
-      const res = await fetch('/api/auth/sign-in', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(csrfToken ? { 'x-csrf-token': csrfToken } : {}),
-        },
-        body: JSON.stringify({ email, password }),
-      });
+      const res = await postAuth('/api/auth/sign-in', { email, password }, csrfAccess);
 
       const data = await res.json();
       if (!res.ok) {
-        return { success: false, error: data.error?.message || 'Sign in failed' };
+        return { success: false, error: authErrorMessage(data, 'Sign in failed') };
       }
 
       const signInRes = data as SignInResponse;
@@ -538,18 +544,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signUp = async (email: string, password: string, displayName?: string) => {
     setIsLoading(true);
     try {
-      const res = await fetch('/api/auth/sign-up', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(csrfToken ? { 'x-csrf-token': csrfToken } : {}),
-        },
-        body: JSON.stringify({ email, password, displayName }),
-      });
+      const res = await postAuth('/api/auth/sign-up', { email, password, displayName }, csrfAccess);
 
       const data = await res.json();
       if (!res.ok) {
-        return { success: false, error: data.error?.message || 'Sign up failed' };
+        return { success: false, error: authErrorMessage(data, 'Sign up failed') };
       }
 
       const signUpRes = data as SignUpResponse;
@@ -632,12 +631,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     toast('You’re signed out');
 
     try {
-      await fetch('/api/auth/sign-out', {
-        method: 'POST',
-        headers: {
-          ...(csrfToken ? { 'x-csrf-token': csrfToken } : {}),
-        },
-      });
+      const res = await postAuth('/api/auth/sign-out', undefined, csrfAccess);
+      const next = (await res.json()) as { csrfToken?: string };
+      if (next.csrfToken) setCsrfToken(next.csrfToken);
     } catch {
       // Ignore network error on logout; client is already cleared
     }
@@ -645,18 +641,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const recoverPassword = async (email: string) => {
     try {
-      const res = await fetch('/api/auth/recover', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(csrfToken ? { 'x-csrf-token': csrfToken } : {}),
-        },
-        body: JSON.stringify({ email }),
-      });
+      const res = await postAuth('/api/auth/recover', { email }, csrfAccess);
 
       const data = await res.json();
       if (!res.ok) {
-        return { success: false, error: data.error?.message || 'Password recovery request failed' };
+        return {
+          success: false,
+          error: authErrorMessage(data, 'Password recovery request failed'),
+        };
       }
       return { success: true, message: data.message };
     } catch (err) {
@@ -666,14 +658,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const redeemEmailLink: AuthContextType['redeemEmailLink'] = async (action, body) => {
     try {
-      const res = await fetch(`/api/auth/${action}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(csrfToken ? { 'x-csrf-token': csrfToken } : {}),
-        },
-        body: JSON.stringify(body),
-      });
+      const res = await postAuth(`/api/auth/${action}`, body, csrfAccess);
       if (res.ok) return { success: true };
       const data = await res.json().catch(() => null);
       return {
@@ -682,7 +667,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         error:
           res.status === 503
             ? 'Daynori can’t be reached right now. Wait a moment and try again.'
-            : (data?.error?.message ?? 'Something went wrong. Try again.'),
+            : authErrorMessage(data, 'Something went wrong. Try again.'),
       };
     } catch {
       return { success: false, error: 'Check your internet connection and try again.' };

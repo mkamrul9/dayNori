@@ -18,9 +18,14 @@ import {
   isValidIanaTimezone,
 } from './tasks.js';
 import { fixKeywordSpelling } from './captureSpelling.js';
+import { onePerClock, onePerDay, settleClockWords } from './captureClock.js';
 import {
+  clockAfter,
   extractAlarm,
+  extractDelay,
   localClock,
+  mentionsAlarm,
+  onlyAsksToRemind,
   resolveAlarm,
   stripAlarmLead,
   wantsAlarm,
@@ -28,8 +33,22 @@ import {
   type SpokenAlarm,
 } from './captureAlarm.js';
 
-export const CAPTURE_KINDS = ['task', 'event', 'routine', 'expense', 'note', 'journal'] as const;
+export const CAPTURE_KINDS = [
+  'task',
+  'event',
+  'routine',
+  'expense',
+  'income',
+  'note',
+  'journal',
+] as const;
 export type CaptureKind = (typeof CAPTURE_KINDS)[number];
+
+/** Money out and money in are kept apart, so a salary never counts as spending. */
+export type CaptureMoneyKind = 'expense' | 'income';
+export function isMoneyKind(kind: CaptureKind): kind is CaptureMoneyKind {
+  return kind === 'expense' || kind === 'income';
+}
 
 export type CapturePriority = 'low' | 'normal' | 'high' | 'urgent';
 
@@ -46,7 +65,7 @@ export interface CaptureItem {
   priority: CapturePriority;
   /** ISO weekday numbers (1 = Monday … 7 = Sunday). Empty means every day. Routines only. */
   weekdays: number[];
-  /** Exact decimal string, never a float. Expenses only. */
+  /** Exact decimal string, never a float. Expenses and income only. */
   amount: string | null;
   currency: string | null;
   /** When to ring. Tasks, events and routines only. */
@@ -62,11 +81,17 @@ export interface CaptureItem {
 export type CaptureQuestion =
   | { type: 'agenda'; startDate: string; endDate: string; label: string }
   | { type: 'spending'; startDate: string; endDate: string; label: string }
-  | { type: 'search'; query: string };
+  | { type: 'income'; startDate: string; endDate: string; label: string }
+  /** `change` is set when the person asked to alter something saved, which Nori cannot do yet. */
+  | { type: 'search'; query: string; change?: true };
+
+/** Said to Nori, not something to keep. */
+export type CaptureSmallTalk = 'greeting' | 'thanks' | 'help';
 
 export type CaptureInterpretation =
   | { intent: 'file'; items: CaptureItem[]; truncated: boolean }
   | { intent: 'question'; question: CaptureQuestion }
+  | { intent: 'small_talk'; topic: CaptureSmallTalk }
   | { intent: 'empty' };
 
 export interface CaptureContext {
@@ -86,7 +111,8 @@ const TITLE_MAX = 200;
 /** Word boundaries that also hold for Bangla, where `\b` does not work. */
 const START = '(?<![\\p{L}\\p{M}\\p{N}])';
 const END = '(?![\\p{L}\\p{M}\\p{N}])';
-const word = (source: string, flags = 'iu') => new RegExp(`${START}(?:${source})${END}`, flags);
+const word = (source: string, flags = 'iu') =>
+  new RegExp(`${START}(?:${source.normalize('NFC')})${END}`, flags);
 
 const BANGLA_DIGITS = '০১২৩৪৫৬৭৮৯';
 
@@ -205,17 +231,31 @@ interface Extracted<T> {
   rest: string;
 }
 
-type DateRule = [RegExp, (m: RegExpExecArray, today: string) => string | null];
+type DateRule = [RegExp, (m: RegExpExecArray, today: string, monthFirst: boolean) => string | null];
+
+/** Where 5/1 is written for the first of May. Everywhere else it is the fifth of January. */
+const MONTH_FIRST =
+  /^(?:US\/|America\/(?:New_York|Detroit|Chicago|Denver|Phoenix|Boise|Los_Angeles|Anchorage|Juneau|Nome|Sitka|Adak|Menominee|Indiana|Indianapolis|Kentucky|Louisville|North_Dakota)|Pacific\/Honolulu)/;
 
 const LEAD = '(?:(?:due|by|on|before|until|this|for)\\s+){0,4}';
 const DATE_RULES: DateRule[] = [
   [word(`${LEAD}(\\d{4}-\\d{2}-\\d{2})`), (m) => (isValidCalendarDateString(m[1]!) ? m[1]! : null)],
+  [
+    word(`${LEAD}(\\d{1,2})([/.-])(\\d{1,2})\\2(\\d{4})`),
+    (m, _t, monthFirst) => {
+      const [first, second] = [Number(m[1]), Number(m[3])];
+      const monthLeads = second > 12 || (monthFirst && first <= 12);
+      const [month, day] = monthLeads ? [first, second] : [second, first];
+      const date = `${m[4]}-${pad(month)}-${pad(day)}`;
+      return isValidCalendarDateString(date) ? date : null;
+    },
+  ],
   [word(`${LEAD}(?:the\\s+)?day after tomorrow|পরশু(?:দিন)?`), (_m, t) => addCalendarDays(t, 2)],
   [
     word(`${LEAD}(?:tomorrow|tmrw|tmr|tomorow|tommorow|tommorrow)|আগামীকাল|আগামিকাল|কালকে|কাল`),
     (_m, t) => addCalendarDays(t, 1),
   ],
-  [word(`${LEAD}(?:today|tonight)|আজকে|আজ`), (_m, t) => t],
+  [word(`${LEAD}(?:today|tonight)|(?:আজকে|আজ)(?:\\s+রাতে)?`), (_m, t) => t],
   [word('yesterday|last night|গতকাল'), (_m, t) => addCalendarDays(t, -1)],
   [
     word('in\\s+(\\d{1,3}|an?|two|three|four|five|six)\\s+(day|week|month)s?'),
@@ -275,11 +315,11 @@ const DATE_RULES: DateRule[] = [
   ],
 ];
 
-function extractDate(text: string, today: string): Extracted<string> {
+function extractDate(text: string, today: string, monthFirst = false): Extracted<string> {
   for (const [pattern, resolve] of DATE_RULES) {
     const match = pattern.exec(text);
     if (!match) continue;
-    const value = resolve(match, today);
+    const value = resolve(match, today, monthFirst);
     if (value) return { value, rest: cut(text, match) };
   }
   return { value: null, rest: text };
@@ -317,6 +357,13 @@ const TIME_RANGE = word(
   `(?:from\\s+|at\\s+)?(\\d{1,2})(?::(\\d{2}))?\\s*${AMPM}?\\s*(?:-|–|to|until|till)\\s*(\\d{1,2})(?::(\\d{2}))?\\s*${AMPM}`
 );
 const PART_OF_DAY = '(morning|afternoon|evening|night)s?';
+const CLOCK_RANGE = word(
+  '(?:from\\s+|at\\s+)?(\\d{1,2}):(\\d{2})\\s*(?:-|–|to|until|till)\\s*(\\d{1,2}):(\\d{2})'
+);
+/** Bare numbers are only a time range beside a word such as "meeting": "chapters from 1 to 5" is not. */
+const BARE_RANGE = word(
+  'from\\s+(\\d{1,2})(?::(\\d{2}))?\\s*(?:-|–|to|until|till)\\s*(\\d{1,2})(?::(\\d{2}))?'
+);
 
 /** The named part of the day decides am or pm, so "every morning at 7" is never 19:00. */
 function clockInPart(hour: string, minute: string | undefined, part: string): string | null {
@@ -324,7 +371,12 @@ function clockInPart(hour: string, minute: string | undefined, part: string): st
   return toClock(hour, minute, early ? 'am' : 'pm');
 }
 
-const TIME_RULES: Array<[RegExp, (m: RegExpExecArray) => string | null]> = [
+/** Without am or pm, a part of the day named elsewhere in the message decides. */
+function clockWithoutHalf(hour: string, minute: string | undefined, part: string | null) {
+  return (part && clockInPart(hour, minute, part)) || toClock(hour, minute);
+}
+
+const TIME_RULES: Array<[RegExp, (m: RegExpExecArray, part: string | null) => string | null]> = [
   [
     word(`(?:in the\\s+)?${PART_OF_DAY}\\s+at\\s+(\\d{1,2})(?::(\\d{2}))?(?!\\s*[ap]\\.?m)`),
     (m) => clockInPart(m[2]!, m[3], m[1]!),
@@ -338,13 +390,22 @@ const TIME_RULES: Array<[RegExp, (m: RegExpExecArray) => string | null]> = [
     word(`(?:(?:at|by|around|before|on|in|oin|ta)\\s+)?(\\d{1,2})(?::(\\d{2}))?\\s*${AMPM}`),
     (m) => toClock(m[1]!, m[2], m[3]),
   ],
-  [word('(?:(?:at|by|around|before)\\s+)?(\\d{1,2}):(\\d{2})'), (m) => toClock(m[1]!, m[2])],
+  [
+    word('(?:(?:at|by|around|before)\\s+)?(\\d{1,2}):(\\d{2})'),
+    (m, part) => clockWithoutHalf(m[1]!, m[2], part),
+  ],
   [word('(?:at|around)\\s+(?:12\\s+)?noon|at midday|noon'), () => '12:00'],
   [word('(?:at|before|around)\\s+midnight'), () => '23:59'],
-  [word("at\\s+(\\d{1,2})(?:\\s*o'?clock)?"), (m) => toClock(m[1]!, undefined)],
+  [
+    word("at\\s+(\\d{1,2})(?:\\s*o'?clock)?"),
+    (m, part) => clockWithoutHalf(m[1]!, undefined, part),
+  ],
 ];
 
-function extractTime(text: string): Extracted<{ start: string; end: string | null }> {
+function extractTime(
+  text: string,
+  part: string | null = null
+): Extracted<{ start: string; end: string | null }> {
   const range = TIME_RANGE.exec(text);
   if (range) {
     const end = toClock(range[4]!, range[5], range[6]);
@@ -353,9 +414,18 @@ function extractTime(text: string): Extracted<{ start: string; end: string | nul
     if (start && end && start >= end && !range[3]) start = toClock(range[1]!, range[2], 'am');
     if (start && end && start < end) return { value: { start, end }, rest: cut(text, range) };
   }
+  const plain =
+    CLOCK_RANGE.exec(text) ?? (HAS_EVENT_NOUN.test(text) ? BARE_RANGE.exec(text) : null);
+  if (plain) {
+    const start = clockWithoutHalf(plain[1]!, plain[2], part);
+    let end = clockWithoutHalf(plain[3]!, plain[4], part);
+    // "9:30 to 5:30" ends in the afternoon.
+    if (start && end && start >= end) end = toClock(plain[3]!, plain[4], 'pm');
+    if (start && end && start < end) return { value: { start, end }, rest: cut(text, plain) };
+  }
   for (const [pattern, resolve] of TIME_RULES) {
     const match = pattern.exec(text);
-    const start = match ? resolve(match) : null;
+    const start = match ? resolve(match, part) : null;
     if (match && start) return { value: { start, end: null }, rest: cut(text, match) };
   }
   return { value: null, rest: text };
@@ -368,6 +438,24 @@ const DAY_PARTS: Array<[RegExp, string]> = [
   [word('(?:in the\\s+|every\\s+|each\\s+)?evenings?|সন্ধ্যায়?'), '19:00'],
   [word('(?:at\\s+|every\\s+|each\\s+)?(?:night|bedtime)|রাতে'), '21:00'],
 ];
+
+const PART_BESIDE_DAY = word(
+  `(tomorrow|tmrw|tmr|tomorow|tommorow|tommorrow|today|yesterday|this|${LONG_DAY})\\s+(morning|afternoon|evening|night)`
+);
+
+/**
+ * "tomorrow morning" and "tonight" say which half of the day a bare "at 7" means. The first form
+ * is also taken out of the text, so the word does not end up in the title.
+ */
+function takePartOfDay(text: string): { part: string | null; time: string | null; rest: string } {
+  const beside = PART_BESIDE_DAY.exec(text);
+  if (beside) {
+    const day = beside[1]!.toLowerCase() === 'this' ? 'today' : beside[1]!;
+    const rest = `${text.slice(0, beside.index)}${day}${text.slice(beside.index + beside[0].length)}`;
+    return { part: beside[2]!, time: extractDayPart(beside[2]!).value, rest };
+  }
+  return { part: word('tonight').test(text) ? 'night' : null, time: null, rest: text };
+}
 
 function extractDayPart(text: string): Extracted<string> {
   for (const [pattern, value] of DAY_PARTS) {
@@ -391,12 +479,18 @@ const REPEAT_WEEKENDS = word('(?:every|each)\\s+weekend|(?:on\\s+)?weekends');
 const REPEAT_DAYS = word(
   `(?:every|each|প্রতি)\\s+((?:${ANY_DAY})(?:(?:\\s*,\\s*|\\s+and\\s+|\\s*&\\s*|\\s*,\\s*and\\s+)(?:${ANY_DAY}))*)|on\\s+((?:mon|tues|wednes|thurs|fri|satur|sun)days)`
 );
+const SHORT_DAY = 'mon|tues?|wed|thu(?:rs?)?|fri|sat|sun';
+const DAY_GAP = '(?:\\s*[,/&]\\s*(?:and\\s+)?|\\s+and\\s+|\\s+)';
+/** "mon wed fri" and "tue/thu" are a weekly timetable even without "every". */
+const DAY_LIST = word(
+  `(?<!\\bthe\\s)(?:on\\s+)?((?:${ANY_DAY})(?:${DAY_GAP}(?:${ANY_DAY})){2,6}|(?:${SHORT_DAY})${DAY_GAP}(?:${SHORT_DAY}))`
+);
 const REPEAT_UNSUPPORTED = word(
   '(?:every|each)\\s+(?:other\\s+\\p{L}+|\\d+\\s+\\p{L}+|month|year|quarter|hour)|monthly|yearly|annually|hourly'
 );
 
 function extractRepeat(text: string): Extracted<number[]> {
-  const days = REPEAT_DAYS.exec(text);
+  const days = REPEAT_DAYS.exec(text) ?? DAY_LIST.exec(text);
   if (days) {
     const found = [...(days[1] ?? days[2] ?? '').matchAll(word(`(${ANY_DAY})s?`, 'giu'))]
       .map((m) => WEEKDAYS[m[1]!.toLowerCase()])
@@ -491,6 +585,36 @@ function extractMoney(
   return { value: null, rest: text };
 }
 
+const PAID_TO_ME = word(
+  'got paid|received|earned|sold|(?:paid|gave|sent|returned|transferred)\\s+(?:me|us)|পেয়েছি|পেলাম|আয়(?: করেছি)?'
+);
+const EARNINGS = word(
+  'salary|wages?|bonus|stipend|allowance|pocket money|commission|cashback|refund|income|বেতন'
+);
+/** "my salary is 45000" states a fact; nothing was paid just now. */
+const STATES_PAY = word('is|was|will be|should be');
+const OTHERS_EARNINGS = word(
+  "maid|driver|guard|cook|cleaner|nanny|tutor|teacher|staff|employees?|বুয়া|ড্রাইভার|(?:his|her|their)|\\p{L}+'s"
+);
+const GOT_MONEY = new RegExp(
+  `^(?:i\\s+)?(?:just\\s+)?got\\s+(?:(?:${ANY_CURRENCY})\\s*${NUMBER}|${NUMBER}\\s*(?:${ANY_CURRENCY})(?:\\s+(?:from|back|as)(?![\\p{L}])|\\s*$)|${NUMBER}\\s+(?:from|back)(?![\\p{L}]))`,
+  'iu'
+);
+
+function isMoneyIn(text: string): boolean {
+  if (PAID_TO_ME.test(text) || GOT_MONEY.test(text)) return true;
+  return EARNINGS.test(text) && !SPENT.test(text) && !OTHERS_EARNINGS.test(text);
+}
+
+const DAILY_SPENDING =
+  'breakfast|lunch|dinner|snacks?|coffee|tea|grocer(?:y|ies)|bazar|bazaar|rickshaw|cng|uber|pathao|taxi|bus|train|fare|fuel|petrol|gas|recharge|internet|electricity|haircut|parking|toll|medicine|shopping|নাস্তা|বাজার|রিকশা|ভাড়া|চা';
+const SHORT_AMOUNT = '(?:\\d{1,3}(?:,\\d{3})+|\\d{3,6}|\\d+\\.\\d{2})';
+/** "lunch 250" has no currency, but nothing else fits. Two digits could be a time or a bus number. */
+const JOTTED_SPENDING = new RegExp(
+  `^(?:(?:${DAILY_SPENDING})(?:\\s+\\p{L}[\\p{L}\\p{M}]*)?\\s+${SHORT_AMOUNT}|${SHORT_AMOUNT}\\s+(?:for\\s+|on\\s+)?(?:${DAILY_SPENDING}))$`,
+  'iu'
+);
+
 const TIMEZONE_CURRENCY: Array<[RegExp, string]> = [
   [/^Asia\/(Dhaka|Dacca)$/, 'BDT'],
   [/^Asia\/(Kolkata|Calcutta)$/, 'INR'],
@@ -511,7 +635,7 @@ export function defaultCurrencyForTimezone(timezone: string): string {
 /* ------------------------------------------------------------------ */
 
 const ACTION_VERBS =
-  'add|answer|apply|arrange|ask|assemble|back ?up|bake|book|bring|build|buy|call|cancel|change|charge|check|clean|clear|collect|complete|confirm|contact|cook|create|decide|deliver|design|do|donate|download|draft|drop|edit|email|exercise|fill|find|finish|fix|follow up|get|give|go|grab|hire|install|invite|iron|learn|list|mail|make|message|mop|move|order|organi[sz]e|pack|paint|pay|phone|pick up|plan|plant|post|practi[cs]e|prepare|print|publish|purchase|put|read|record|register|renew|repair|replace|reply|research|reserve|return|review|ring|run|schedule|sell|send|set up|ship|shop|sign|solve|sort|start|stop|study|submit|sweep|switch|take|talk|tell|test|text|tidy|transfer|translate|try|turn|update|upload|vacuum|verify|visit|walk|wash|watch|water|wrap|write|drink|eat|meditate|stretch|pray|sleep|wake up|jog|workout|work out';
+  'delete|remove|help|feed|refill|unsubscribe|add|answer|apply|arrange|ask|assemble|back ?up|bake|book|bring|build|buy|call|cancel|change|charge|check|clean|clear|collect|complete|confirm|contact|cook|create|decide|deliver|design|do|donate|download|draft|drop|edit|email|exercise|fill|find|finish|fix|follow up|get|give|go|grab|hire|install|invite|iron|learn|list|mail|make|message|mop|move|order|organi[sz]e|pack|paint|pay|phone|pick up|plan|plant|post|practi[cs]e|prepare|print|publish|purchase|put|read|record|register|renew|repair|replace|reply|research|reserve|return|review|ring|run|schedule|sell|send|set up|ship|shop|sign|solve|sort|start|stop|study|submit|sweep|switch|take|talk|tell|test|text|tidy|transfer|translate|try|turn|update|upload|vacuum|verify|visit|walk|wash|watch|water|wrap|write|drink|eat|meditate|stretch|pray|sleep|wake up|jog|workout|work out';
 const EVENT_NOUNS =
   "meeting|meet-?up|appointment|dentist|doctor'?s?|flight|train|party|birthday|anniversary|wedding|interview|dinner|lunch|breakfast|brunch|coffee|class|lecture|exam|concert|conference|webinar|match|game|movie|event|ceremony|festival|visit|session|standup|stand-up|demo|call with|date with|মিটিং|পরীক্ষা|ক্লাস|দাওয়াত";
 
@@ -531,6 +655,7 @@ const EXPLICIT: Array<[CaptureKind, RegExp]> = (
     ['event', 'events?|calendar(?: events?)?'],
     ['routine', 'routines?|habits?'],
     ['expense', 'expenses?|খরচ'],
+    ['income', 'incomes?|earnings?|আয়'],
     ['journal', 'journal(?: entry)?|diary|dear diary|জার্নাল|ডায়েরি'],
     ['note', 'notes?|ideas?|memo|নোট'],
   ] as Array<[CaptureKind, string]>
@@ -541,6 +666,10 @@ const EXPLICIT: Array<[CaptureKind, RegExp]> = (
     'iu'
   ),
 ]);
+
+const DEAR_DIARY = /^dear (?:diary|journal)\s*[,:!.–-]*\s+/iu;
+/** "ওষুধ খেতে হবে": has to be done. */
+const NEEDS_DOING_BN = /তে হবে[\s।.!]*$/u;
 
 const SPENT = word(
   'spent|spend|paid|bought|purchased|cost(?:s|ed)?|expense|খরচ(?: করেছি| হয়েছে| হলো)?|কিনেছি|কিনলাম|দিয়েছি'
@@ -564,10 +693,12 @@ const CLAUSE_SEPARATOR =
   /\s*,\s*(?:and\s+|then\s+|also\s+|plus\s+)*|\s+(?:and then|and also|and|then|also|plus)\s+|\s+আর\s+|\s+এবং\s+/giu;
 /** A written label such as "idea:" always opens something new, even mid-sentence. */
 const LABEL_START =
-  /^(?:tasks?|to-?dos?|reminders?|events?|routines?|habits?|expenses?|notes?|ideas?|memo|journal|diary)\s*:/iu;
+  /^(?:tasks?|to-?dos?|reminders?|events?|routines?|habits?|expenses?|incomes?|notes?|ideas?|memo|journal|diary)\s*:/iu;
+/** "meeting at 10 am with alarm" has no comma to split at. */
+const ENDS_WITH_ALARM = /\s+(with\s+(?:an?\s+)?(?:alarm|reminder))[\s.!]*$/iu;
 const STARTS_WITH_DAY = new RegExp(`^(?:${ANY_DAY})s?(?![\\p{L}])`, 'iu');
 const CLAUSE_START = new RegExp(
-  `^(?:${NEED_TO}|(?:${ACTION_VERBS}|meet|meeting|spent|paid|bought|note|journal|todo|task|remind|every|each)(?![\\p{L}\\p{M}\\p{N}])|(?:i|we|i'm|i've)\\s|(?:an?\\s+|the\\s+|my\\s+)?(?:${EVENT_NOUNS})(?![\\p{L}\\p{M}\\p{N}]))`,
+  `^(?:${NEED_TO}|(?:${ACTION_VERBS}|meet|meeting|spent|paid|bought|received|earned|got paid|note|journal|todo|task|remind|every|each)(?![\\p{L}\\p{M}\\p{N}])|(?:i|we|i'm|i've)\\s|(?:an?\\s+|the\\s+|my\\s+)?(?:${EVENT_NOUNS})(?![\\p{L}\\p{M}\\p{N}]))`,
   'iu'
 );
 
@@ -586,7 +717,8 @@ function splitSentences(line: string): string[] {
  * Splits at "," / "and" / "then" only when a new thought clearly starts there, so
  * "buy milk, eggs and bread" stays whole while "buy milk and call mom" does not.
  */
-function splitClauses(sentence: string): string[] {
+function splitClauses(written: string): string[] {
+  const sentence = written.replace(ENDS_WITH_ALARM, ', $1');
   const out: string[] = [];
   let from = 0;
   for (const match of sentence.matchAll(CLAUSE_SEPARATOR)) {
@@ -596,7 +728,8 @@ function splitClauses(sentence: string): string[] {
     const separatesMoney =
       MONEY_WITH_CURRENCY.test(left) && MONEY_WITH_CURRENCY.test(right.split(/,|\band\b/)[0]!);
     const labelled = LABEL_START.test(right);
-    if (!labelled && (leftWords < 2 || !(CLAUSE_START.test(right) || separatesMoney))) continue;
+    const opensNew = labelled || onlyAsksToRemind(right);
+    if (!opensNew && (leftWords < 2 || !(CLAUSE_START.test(right) || separatesMoney))) continue;
     // "every Monday and Friday": a day list is one schedule, not two thoughts.
     if (STARTS_WITH_DAY.test(right)) continue;
     out.push(left);
@@ -614,6 +747,8 @@ function explicitKind(text: string): { kind: CaptureKind; rest: string } | null 
     const match = pattern.exec(text);
     if (match) return { kind, rest: text.slice(match[0].length) };
   }
+  const diary = DEAR_DIARY.exec(text);
+  if (diary) return { kind: 'journal', rest: text.slice(diary[0].length) };
   const fact = REMEMBER_FACT.exec(text);
   return fact ? { kind: 'note', rest: text.slice(fact[0].length) } : null;
 }
@@ -677,7 +812,7 @@ function trimConnectives(text: string): string {
   let out = tidy(text);
   for (let i = 0; i < 3; i++) {
     const next = tidy(
-      out.replace(/\s+(?:at|on|by|due|before|until|from|in|for|and|every|the)$/iu, '')
+      out.replace(/\s+(?:at|on|by|due|before|until|from|in|for|and|every|the|of)$/iu, '')
     );
     if (next === out) break;
     out = next;
@@ -712,28 +847,34 @@ function buildJournal(text: string, sourceText: string, today: string): CaptureI
   };
 }
 
-function buildExpense(
+function buildMoney(
+  kind: CaptureMoneyKind,
   text: string,
   sourceText: string,
   today: string,
   fallbackCurrency: string,
-  allowBare: boolean
+  allowBare: boolean,
+  monthFirst: boolean
 ): CaptureItem | null {
   // Dates go first so "paid rent on 5 May" is not read as an amount of 5.
-  const date = extractDate(text, today);
+  const date = extractDate(text, today, monthFirst);
   const money = extractMoney(date.rest, allowBare);
   if (!money.value) return null;
+  const verbs =
+    kind === 'income'
+      ? 'got paid|got|received|earned|income|আয়(?: করেছি)?|পেয়েছি|পেলাম'
+      : 'spent|spend|paid|cost(?:s|ed)?|expense|খরচ(?: করেছি| হয়েছে| হলো)?|দিয়েছি';
   const label = money.rest
     .replace(word("(?:i|we)(?:'ve| have)?(?: just)?", 'giu'), ' ')
-    .replace(
-      word('spent|spend|paid|cost(?:s|ed)?|expense|খরচ(?: করেছি| হয়েছে| হলো)?|দিয়েছি', 'giu'),
-      ' '
-    )
+    .replace(word(verbs, 'giu'), ' ')
     .replace(/^\s*(?:for|on|to|in|at|the|was|were|is)\s+/iu, '')
     .replace(/^\s*(?:for|on|to|in|at|the)\s+/iu, '');
   return {
-    ...blank('expense', sourceText),
-    title: titleFrom(label.replace(word('bought|purchased', 'iu'), ' '), 'Expense'),
+    ...blank(kind, sourceText),
+    title: titleFrom(
+      label.replace(word('bought|purchased', 'iu'), ' '),
+      kind === 'income' ? 'Income' : 'Expense'
+    ),
     date: date.value && date.value <= today ? date.value : today,
     amount: money.value.amount,
     currency: money.value.currency ?? fallbackCurrency,
@@ -752,17 +893,22 @@ function interpretThought(source: string, ctx: Required<CaptureContext>): Captur
 
   const needsTo = NEED_TO_PATTERN.test(text.replace(POLITE, ''));
   const body = stripLeadIns(text);
-  const isAction = needsTo || STARTS_WITH_ACTION.test(body);
+  const isAction = needsTo || STARTS_WITH_ACTION.test(body) || NEEDS_DOING_BN.test(body);
+  const monthFirst = MONTH_FIRST.test(ctx.timezone);
 
-  if (forced === 'expense' || (!forced && !isAction)) {
-    const expense = buildExpense(
+  const statesPay = !forced && EARNINGS.test(text) && STATES_PAY.test(text);
+  if (forced === 'expense' || forced === 'income' || (!forced && !isAction && !statesPay)) {
+    const comesIn = forced ? forced === 'income' : isMoneyIn(text);
+    const money = buildMoney(
+      comesIn ? 'income' : 'expense',
       text,
       source,
       today,
       ctx.defaultCurrency,
-      forced === 'expense' || SPENT.test(text)
+      forced !== null || comesIn || SPENT.test(text) || JOTTED_SPENDING.test(text.trim()),
+      monthFirst
     );
-    if (expense) return expense;
+    if (money) return money;
   }
 
   const looksReflective =
@@ -783,9 +929,16 @@ function interpretThought(source: string, ctx: Required<CaptureContext>): Captur
   }
 
   const priority = extractPriority(body);
+  const dayPart = takePartOfDay(priority.rest);
+  const delay = extractDelay(dayPart.rest);
+  const soon = delay ? clockAfter(delay.minutes, ctx.now, ctx.timezone) : null;
   // Clock ranges before dates: "5-6 pm" must not be mistaken for a day of the month.
-  const time = extractTime(priority.rest);
-  const date = extractDate(time.rest, today);
+  const time =
+    delay && soon
+      ? { value: { start: soon.time, end: null }, rest: delay.rest }
+      : extractTime(dayPart.rest, dayPart.part ?? (WAKES.test(body) ? 'morning' : null));
+  const day = extractDate(time.rest, today, monthFirst);
+  const date = soon ? { value: soon.date, rest: time.rest } : day;
   const unsupportedRepeat = REPEAT_UNSUPPORTED.exec(body);
   const notice = unsupportedRepeat
     ? `“${unsupportedRepeat[0]}” can’t repeat automatically yet, so this was saved once.`
@@ -811,9 +964,12 @@ function interpretThought(source: string, ctx: Required<CaptureContext>): Captur
   }
 
   if (eventLike) {
-    const part = time.value ? { value: null, rest: date.rest } : extractDayPart(date.rest);
+    const part =
+      time.value || dayPart.time
+        ? { value: dayPart.time, rest: date.rest }
+        : extractDayPart(date.rest);
     const title = part.rest.replace(
-      /^\s*(?:i|we)?(?:'ve| have|'ve got| got| there'?s)\s+(?:an?\s+)?/iu,
+      /^\s*(?:i|we)?\s*(?:'ve got|'ve|have got|have|got|there'?s)\s+(?:an?\s+)?/iu,
       ''
     );
     return {
@@ -828,11 +984,17 @@ function interpretThought(source: string, ctx: Required<CaptureContext>): Captur
   }
 
   if (forced === 'task' || isAction || when) {
+    // "move the class to Monday" makes no sense without its last word.
+    const wording = CHANGES_DAY.test(body)
+      ? body
+      : unsupportedRepeat
+        ? date.rest.replace(unsupportedRepeat[0], ' ')
+        : date.rest;
     return {
       ...blank('task', source),
-      title: titleFrom(date.rest, body),
+      title: titleFrom(wording, body),
       date: when,
-      time: time.value?.start ?? null,
+      time: time.value?.start ?? dayPart.time,
       priority: priority.value,
       confident: forced === 'task' || isAction,
       notice,
@@ -842,6 +1004,9 @@ function interpretThought(source: string, ctx: Required<CaptureContext>): Captur
   return buildNote(source, source, FACT.test(source) || source.length > 60);
 }
 
+/** Nobody means five in the afternoon by "wake up at 5". */
+const WAKES = word('wake|waking|get up|sunrise|fajr|sehri|suhoor');
+const CHANGES_DAY = /^(?:move|reschedule|postpone|shift|change)\b.*\bto\b/iu;
 const DEFAULT_REMINDER_TIME = '09:00';
 const canRing = (item: CaptureItem) =>
   item.kind === 'task' || item.kind === 'event' || item.kind === 'routine';
@@ -860,7 +1025,8 @@ function withAlarm(
   const context = {
     now: ctx.now,
     timezone: ctx.timezone,
-    dayOf: (text: string) => (text === 'tonight' ? today : extractDate(text, today).value),
+    dayOf: (text: string) =>
+      text === 'tonight' || text === 'today' ? today : extractDate(text, today).value,
   };
   if (item.kind === 'routine') {
     // Any day works here: a routine rings on each of its days, so only the clock matters.
@@ -885,24 +1051,32 @@ function withAlarm(
   return { ...item, date: item.date ?? alarm.date, alarm };
 }
 
-/** Reads one thought, or returns only an alarm when that is all it holds. */
-function interpretWithAlarm(
-  written: string,
-  ctx: Required<CaptureContext>
-): CaptureItem | { alarmOnly: SpokenAlarm; sourceText: string } {
-  const read = interpretCorrected(fixKeywordSpelling(written), ctx);
-  // Notes and journals keep every word as it was written.
-  if ('kind' in read && (read.kind === 'note' || read.kind === 'journal'))
-    return interpretThought(written, ctx);
-  return { ...read, sourceText: written };
+type Reading = CaptureItem | { alarmOnly: SpokenAlarm; sourceText: string };
+
+/** One reading for each time or day that was said: "at 8 am and 8 pm" is two. */
+function eachOccasion(text: string): string[] {
+  // In "10 am and 9:30 am alarm" the second time is the alarm, not another meeting.
+  if (mentionsAlarm(text) && !wantsAlarm(text)) return [text];
+  const days = extractRepeat(text).value ? [text] : onePerDay(text);
+  return days.flatMap(onePerClock);
 }
 
-function interpretCorrected(
-  source: string,
-  ctx: Required<CaptureContext>
-): CaptureItem | { alarmOnly: SpokenAlarm; sourceText: string } {
+/** Reads one thought. An alarm said on its own comes back as just that. */
+function interpretWithAlarm(written: string, ctx: Required<CaptureContext>): Reading[] {
+  const occasions = eachOccasion(settleClockWords(fixKeywordSpelling(written)));
+  const readings = occasions.map((text) => interpretCorrected(text, ctx));
+  // Notes and journals keep every word as it was written.
+  if (readings.some((read) => 'kind' in read && (read.kind === 'note' || read.kind === 'journal')))
+    return [interpretThought(written, ctx)];
+  return readings.map((read, index) => ({
+    ...read,
+    sourceText: readings.length > 1 ? occasions[index]! : written,
+  }));
+}
+
+function interpretCorrected(source: string, ctx: Required<CaptureContext>): Reading {
   const labelled = explicitKind(source.replace(POLITE, ''))?.kind;
-  if (labelled === 'note' || labelled === 'journal' || labelled === 'expense')
+  if (labelled && labelled !== 'task' && labelled !== 'event' && labelled !== 'routine')
     return interpretThought(source, ctx);
 
   const spoken = extractAlarm(source);
@@ -910,7 +1084,10 @@ function interpretCorrected(
     const rest = spoken.rest.replace(POLITE, '').trim();
     if (!/\p{L}{2}/u.test(rest)) return { alarmOnly: spoken.alarm, sourceText: source };
     const read = { ...interpretThought(rest, ctx), sourceText: source };
-    if (read.kind === 'expense') return read;
+    if (isMoneyKind(read.kind)) return read;
+    // "alarm at 5:30 every weekday" names nothing but the alarm itself.
+    if (read.kind === 'routine' && !/\p{L}{2}/u.test(extractRepeat(rest).rest))
+      read.title = aloneTitle(source);
     return withAlarm(canRing(read) ? read : toTask(read), spoken.alarm, spoken.ownsTime, ctx);
   }
   if (!wantsAlarm(source)) return interpretThought(source, ctx);
@@ -918,43 +1095,76 @@ function interpretCorrected(
   // "remind me to pay rent tomorrow": asked for, but without saying when to ring.
   const said = stripAlarmLead(source).trim() || source;
   const read = { ...interpretThought(said, ctx), sourceText: source };
-  if (read.kind === 'expense') return read;
+  if (isMoneyKind(read.kind)) return read;
   const base = canRing(read) ? read : toTask(read);
-  const item = {
-    ...base,
-    title: titleFrom(base.title.replace(/^(?:to|that|about)\s+/iu, ''), base.title),
-  };
+  return ringAtItsTime(
+    {
+      ...base,
+      title: titleFrom(base.title.replace(/^(?:to|that|about)\s+/iu, ''), base.title),
+    },
+    ctx
+  );
+}
+
+/** For "remind me" without a time: rings when the thing itself is due. */
+function ringAtItsTime(item: CaptureItem, ctx: Required<CaptureContext>): CaptureItem {
+  // Silence would look like the reminder had been set.
+  const noTime = { ...item, notice: 'No alarm yet. Say it again with a time to be reminded.' };
   if (item.kind === 'routine')
-    return item.time ? { ...item, alarm: { date: null, time: item.time } } : item;
-  if (!item.date) return item;
+    return item.time ? { ...item, alarm: { date: null, time: item.time } } : noTime;
+  if (!item.date) return noTime;
   const today = getCalendarDateInTimezone(ctx.now, ctx.timezone);
   const time = item.time ?? DEFAULT_REMINDER_TIME;
   const isPast =
     item.date < today || (item.date === today && time <= localClock(ctx.now, ctx.timezone));
-  return isPast ? item : { ...item, alarm: { date: item.date, time } };
+  if (!isPast) return { ...item, alarm: { date: item.date, time } };
+  return item.time
+    ? { ...item, notice: 'That time has already passed, so no alarm was set.' }
+    : noTime;
+}
+
+function aloneTitle(text: string): string {
+  if (/wake/i.test(text)) return 'Wake up';
+  return /timer/i.test(text) ? 'Timer' : 'Alarm';
 }
 
 /** An alarm said on its own belongs to the thing just before it, or stands alone. */
 function interpretThoughts(thoughts: string[], ctx: Required<CaptureContext>): CaptureItem[] {
   const items: CaptureItem[] = [];
+  // Where the latest thought's items begin; "at 8 am and 8 pm" gives it more than one.
+  let latest = 0;
   for (const thought of thoughts) {
-    const read = interpretWithAlarm(thought, ctx);
-    if (!('alarmOnly' in read)) {
-      items.push(read);
+    const mayRing = (item: CaptureItem) => canRing(item) && !item.alarm;
+    if (onlyAsksToRemind(thought) && items.slice(latest).some(mayRing)) {
+      items.forEach((item, index) => {
+        if (index >= latest && mayRing(item)) items[index] = ringAtItsTime(item, ctx);
+      });
       continue;
     }
-    const previous = items.at(-1);
-    if (previous && canRing(previous) && !previous.alarm) {
-      items[items.length - 1] = {
-        ...withAlarm(previous, read.alarmOnly, false, ctx),
-        sourceText: `${previous.sourceText}, ${read.sourceText}`,
-      };
-    } else {
-      const title = /wake/i.test(read.sourceText) ? 'Wake up' : 'Alarm';
-      items.push(
-        withAlarm({ ...blank('task', read.sourceText), title }, read.alarmOnly, true, ctx)
-      );
+    const readings = interpretWithAlarm(thought, ctx);
+    const before = items.length;
+    for (const read of readings) {
+      if (!('alarmOnly' in read)) {
+        items.push(read);
+        continue;
+      }
+      const previous = items.at(-1);
+      if (previous && mayRing(previous)) {
+        // "10 minutes before" fits every time that was said; a clock time only the last.
+        const from = read.alarmOnly.type === 'before' ? latest : items.length - 1;
+        items.forEach((item, index) => {
+          if (index < from || !mayRing(item)) return;
+          items[index] = {
+            ...withAlarm(item, read.alarmOnly, false, ctx),
+            sourceText: `${item.sourceText}, ${read.sourceText}`,
+          };
+        });
+        continue;
+      }
+      const alone = { ...blank('task', read.sourceText), title: aloneTitle(read.sourceText) };
+      items.push(withAlarm(alone, read.alarmOnly, true, ctx));
     }
+    if (items.length > before) latest = before;
   }
   return items;
 }
@@ -984,10 +1194,53 @@ const AGENDA = word(
   'agenda|schedule[d]?|calendar|plans?|planned|tasks?|to-?dos?|due|happening|events?|meetings?|appointments?|busy|free|have|on|do|my day|my week|up'
 );
 const SPENDING = word('spen[dt]|spending|expenses?|cost|paid');
+const EARNING = word('earn(?:ed|ings?)?|income|(?:money|taka|paid).* (?:receive|get|come in)');
+/** "expenses this month" asks for a total even without a question word. */
+const MONEY_REPORT =
+  /^(?:my\s+)?(?:total\s+)?(?:income|earnings|spending|expenses?)\s+(?:for\s+)?(?:today|yesterday|this|last)(?:\s+(?:week|month))?[\s.]*$/iu;
+const OWN_RECORD = 'task|to-?do|routine|habit|reminder|alarm|expense|note|journal entry';
+/**
+ * Asks to alter something already saved. "Cancel gym" and "cancel my dentist appointment" are
+ * errands in the real world, so they stay things to do.
+ */
+const ASKS_CHANGE: RegExp[] = [
+  new RegExp(
+    `^(?:(?:delete|remove|erase|edit|rename)\\s+(?:the|my|that|this)\\s+(.*?)\\s*\\b(?:${OWN_RECORD}|event|meeting|appointment)|(?:cancel|move|reschedule|postpone|change)\\s+(?:the|my|that|this)\\s+(.*?)\\s*\\b(?:${OWN_RECORD}))(?![\\p{L}])`,
+    'iu'
+  ),
+  /^(?:mark|tick(?: off)?)\s+(?:the\s+|my\s+)?(.+?)\s+(?:as\s+|is\s+)?(?:done|complete[d]?|finished)[.!]*$/iu,
+];
+
+const SMALL_TALK: Array<[CaptureSmallTalk, RegExp]> = [
+  [
+    'greeting',
+    /^(?:hi+|hello|hey+|yo|salam|assalamu? ?alaikum|good (?:morning|afternoon|evening|night)|হ্যালো|হাই|সালাম)(?:\s+(?:there|nori))?[\s!.,]*$/iu,
+  ],
+  [
+    'thanks',
+    /^(?:(?:ok(?:ay)?|great)[\s,]+)?(?:thanks?(?: you| a lot| so much)*|thx|ty|ধন্যবাদ)(?:\s+nori)?[\s!.,]*$/iu,
+  ],
+  [
+    'help',
+    /^(?:help(?: me)?|what can (?:you|i) (?:do|say)(?: here)?|how (?:does (?:this|it)|do(?: i| you)?(?: use)?(?: this| it)?) ?work|how do i use (?:this|it|you))[\s?!.]*$/iu,
+  ],
+];
+
 const SEARCH_NOISE = word(
   "what(?:'s| is| are| was)?|when|where|which|who|how|show|find|search|look|up|list|tell|me|my|the|a|an|did|do|i|is|are|was|have|has|any|about|for|of|on|in|to|put|write|wrote|say|said|note|notes|please|saved?|s",
   'giu'
 );
+
+function interpretChange(text: string): CaptureQuestion | null {
+  if (text.length > 200) return null;
+  const plain = text.replace(POLITE, '');
+  for (const pattern of ASKS_CHANGE) {
+    const match = pattern.exec(plain);
+    const query = (match?.[1] ?? match?.[2])?.trim();
+    if (query) return { type: 'search', query: query.slice(0, 120), change: true };
+  }
+  return null;
+}
 
 function questionRange(text: string, today: string) {
   const monthStart = `${today.slice(0, 8)}01`;
@@ -1036,18 +1289,22 @@ function questionRange(text: string, today: string) {
 
 function interpretQuestion(text: string, today: string): CaptureQuestion | null {
   const single = !/\n/.test(text) && text.length <= 300;
-  const asks = QUESTION_START.test(text.replace(POLITE, '')) || /[?？]\s*$/.test(text);
+  const asks =
+    QUESTION_START.test(text.replace(POLITE, '')) ||
+    MONEY_REPORT.test(text) ||
+    /[?？]\s*$/.test(text);
   if (!single || !asks || NEED_TO_PATTERN.test(text)) return null;
   // "find a plumber tomorrow" is something to do, not something to look up.
   if (/^find\s+(?:an?|some)\s/iu.test(text) && !/\?\s*$/.test(text)) return null;
 
   const range = questionRange(text, today);
   const bounds = { startDate: range.startDate, endDate: range.endDate, label: range.label };
-  if (SPENDING.test(text)) {
+  const money = EARNING.test(text) ? 'income' : SPENDING.test(text) ? 'spending' : null;
+  if (money) {
     return range.explicit
-      ? { type: 'spending', ...bounds }
+      ? { type: money, ...bounds }
       : {
-          type: 'spending',
+          type: money,
           startDate: `${today.slice(0, 8)}01`,
           endDate: monthEnd(today),
           label: 'this month',
@@ -1081,13 +1338,17 @@ export function interpretCapture(rawText: string, context: CaptureContext): Capt
     timezone,
     defaultCurrency: context.defaultCurrency ?? defaultCurrencyForTimezone(timezone),
   };
-  const question = interpretQuestion(
-    fixKeywordSpelling(text),
-    getCalendarDateInTimezone(ctx.now, timezone)
-  );
+  const topic = SMALL_TALK.find(([, pattern]) => pattern.test(text))?.[0];
+  if (topic) return { intent: 'small_talk', topic };
+  const question =
+    interpretChange(text) ??
+    interpretQuestion(fixKeywordSpelling(text), getCalendarDateInTimezone(ctx.now, timezone));
   if (question) return { intent: 'question', question };
 
-  const thoughts = splitThoughts(text);
+  const said = splitThoughts(text);
+  // In "good morning, buy milk" only the milk is worth keeping.
+  const worthKeeping = said.filter((part) => !SMALL_TALK.some(([, small]) => small.test(part)));
+  const thoughts = worthKeeping.length > 0 ? worthKeeping : said;
   const kept = thoughts.slice(0, CAPTURE_MAX_ITEMS);
   const items = mergeJournal(interpretThoughts(kept, ctx));
   const truncated = thoughts.length > kept.length || rawText.length > CAPTURE_MAX_CHARS;
@@ -1117,16 +1378,18 @@ export function changeCaptureKind(
       return buildNote(explicitKind(text)?.rest.trim() || text, text, true);
     case 'journal':
       return buildJournal(explicitKind(text)?.rest.trim() || text, text, today);
-    case 'expense': {
+    case 'expense':
+    case 'income': {
       const currency = context.defaultCurrency ?? defaultCurrencyForTimezone(timezone);
+      const words = explicitKind(text)?.rest.trim() || text;
       return (
-        buildExpense(text, text, today, currency, true) ?? {
-          ...blank('expense', text),
+        buildMoney(kind, words, text, today, currency, true, MONTH_FIRST.test(timezone)) ?? {
+          ...blank(kind, text),
           title: item.title,
           date: today,
           currency,
           confident: false,
-          notice: 'Add an amount before saving this expense.',
+          notice: 'Add an amount before saving this.',
         }
       );
     }
