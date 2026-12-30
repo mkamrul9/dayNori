@@ -1,0 +1,83 @@
+diff --git a/build/src/utils/npm.js b/build/src/utils/npm.js
+index b861322..95c815c 100644
+--- a/build/src/utils/npm.js
++++ b/build/src/utils/npm.js
+@@ -60,19 +60,12 @@ function _stream() {
+     return data;
+ }
+ function _tar() {
+-    const data = /*#__PURE__*/ _interopRequireDefault(require("tar"));
++    const data = require("tar");
+     _tar = function() {
+         return data;
+     };
+     return data;
+ }
+-function _util() {
+-    const data = require("util");
+-    _util = function() {
+-        return data;
+-    };
+-    return data;
+-}
+ const _createFileTransform = require("./createFileTransform");
+ const _dir = require("./dir");
+ const _errors = require("./errors");
+@@ -141,8 +134,6 @@ async function getNpmUrlAsync(packageName) {
+     }
+     throw new _errors.CommandError("Expected results of `npm view ...` to be an array or string. Instead found: " + results);
+ }
+-// @ts-ignore
+-const pipeline = (0, _util().promisify)(_stream().Stream.pipeline);
+ async function downloadAndExtractNpmModuleAsync(npmName, props) {
+     const url = await getNpmUrlAsync(npmName);
+     debug("Fetch from URL:", url);
+@@ -166,16 +157,20 @@ async function extractNpmTarballAsync(stream, props) {
+     const { cwd , strip , name , fileList =[] , filter  } = props;
+     await (0, _dir.ensureDirectoryAsync)(cwd);
+     const hash = _crypto().default.createHash(props.checksumAlgorithm ?? "md5");
+-    const transformStream = new (_stream()).PassThrough();
+-    transformStream.on("data", (chunk)=>{
++    // tar 8 reads an input instead of being a writable stream, and may stop reading at the end of the
++    // archive. Read the whole tarball first so the checksum always covers every byte.
++    const chunks = [];
++    for await (const chunk of stream){
+         hash.update(chunk);
+-    });
+-    await pipeline(stream, transformStream, _tar().default.extract({
++        chunks.push(chunk);
++    }
++    await _tar().extract({
++        input: Buffer.concat(chunks),
+         cwd,
+         filter,
+-        onentry: (0, _createFileTransform.createEntryResolver)(name),
++        onEntry: (0, _createFileTransform.createEntryResolver)(name),
+         strip: strip ?? 1
+-    }, fileList));
++    }, fileList);
+     return hash.digest("hex");
+ }
+ 
+diff --git a/build/src/utils/tar.js b/build/src/utils/tar.js
+index 8bf12d8..5caf49a 100644
+--- a/build/src/utils/tar.js
++++ b/build/src/utils/tar.js
+@@ -14,7 +14,7 @@ function _spawnAsync() {
+     return data;
+ }
+ function _tar() {
+-    const data = /*#__PURE__*/ _interopRequireDefault(require("tar"));
++    const data = require("tar");
+     _tar = function() {
+         return data;
+     };
+@@ -86,7 +86,7 @@ async function extractAsync(input, output) {
+     debug(`Extracting ${input} to ${output} using JS tar module`);
+     // tar node module has previously had problems with big files, and seems to
+     // be slower, so only use it as a backup.
+-    await _tar().default.extract({
++    await _tar().extract({
+         file: input,
+         cwd: output
+     });

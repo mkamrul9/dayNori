@@ -65,7 +65,7 @@
       "react-dom": "18.3.1",
       "@types/react": "~18.3.12",
       "@types/react-dom": "~18.3.5",
-      "tar": "^7.5.22",
+      "tar": "^8.2.3",
       "@xmldom/xmldom": "^0.8.15",
       "image-size": "^2.0.4",
       "postcss": "^8.5.30",
@@ -87,8 +87,8 @@
       "ws@8": "^8.23.4"
     },
     "patchedDependencies": {
-      "metro@0.81.5": "patches/metro@0.81.5.patch",
-      "tar@7.5.22": "patches/tar@7.5.22.patch"
+      "@expo/cli@0.22.28": "patches/@expo__cli@0.22.28.patch",
+      "metro@0.81.5": "patches/metro@0.81.5.patch"
     }
   }
 }

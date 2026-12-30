@@ -3,6 +3,7 @@
 ## Dependency security updates — 2026-12-30
 
 - **Fixed versions of 11 packages** that had known security holes: `cross-spawn`, `vite`, `node-forge`, `undici`, `ws`, `fast-uri`, `semver`, `terser`, `ua-parser-js`, `ajv` and `vitest`. Most are only used to build and test Daynori; `fast-uri` and `semver` also run on the server and website.
+- **`tar` 8** replaces a version with no fix. Expo's command-line tool, which creates the Android project, expected the old `tar`, so a small patch (`patches/@expo__cli@0.22.28.patch`) adapts it. It creates the same files as before.
 
 ## Phase 133 — Features on, file folders, Nori the mascot, one install link — 2026-12-25
 
