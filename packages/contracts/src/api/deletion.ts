@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from '../zod.js';
 
 export const RequestAccountDeletionBodySchema = z.object({
   password: z.string().min(1).optional(),
@@ -8,7 +8,7 @@ export const RequestAccountDeletionBodySchema = z.object({
 export type RequestAccountDeletionBody = z.infer<typeof RequestAccountDeletionBodySchema>;
 
 export const RequestAccountDeletionResponseSchema = z.object({
-  deletionId: z.string().uuid(),
+  deletionId: z.string().guid(),
   status: z.enum(['pending_confirmation', 'scheduled', 'processing', 'completed']),
   confirmationRequired: z.boolean(),
   confirmationToken: z.string().optional(),
@@ -25,7 +25,7 @@ export type ConfirmAccountDeletionBody = z.infer<typeof ConfirmAccountDeletionBo
 
 export const ConfirmAccountDeletionResponseSchema = z.object({
   success: z.boolean(),
-  deletionId: z.string().uuid(),
+  deletionId: z.string().guid(),
   status: z.string(),
   completedAt: z.string().datetime().optional(),
   message: z.string(),
@@ -39,14 +39,14 @@ export type CancelAccountDeletionBody = z.infer<typeof CancelAccountDeletionBody
 
 export const CancelAccountDeletionResponseSchema = z.object({
   success: z.boolean(),
-  deletionId: z.string().uuid(),
+  deletionId: z.string().guid(),
   status: z.literal('cancelled'),
   cancelledAt: z.string().datetime(),
 });
 export type CancelAccountDeletionResponse = z.infer<typeof CancelAccountDeletionResponseSchema>;
 
 export const AccountDeletionStatusResponseSchema = z.object({
-  deletionId: z.string().uuid(),
+  deletionId: z.string().guid(),
   status: z.enum([
     'pending_confirmation',
     'scheduled',
@@ -71,8 +71,8 @@ export type RequestWorkspaceDeletionBody = z.infer<typeof RequestWorkspaceDeleti
 
 export const RequestWorkspaceDeletionResponseSchema = z.object({
   success: z.boolean(),
-  deletionId: z.string().uuid(),
-  workspaceId: z.string().uuid(),
+  deletionId: z.string().guid(),
+  workspaceId: z.string().guid(),
   status: z.string(),
   completedAt: z.string().datetime().optional(),
 });
@@ -94,7 +94,7 @@ export const PublicDeletionRequestResponseSchema = z.object({
 export type PublicDeletionRequestResponse = z.infer<typeof PublicDeletionRequestResponseSchema>;
 
 export const VerifyPublicDeletionRequestBodySchema = z.object({
-  requestId: z.string().uuid(),
+  requestId: z.string().guid(),
   verificationToken: z.string().min(1),
 });
 export type VerifyPublicDeletionRequestBody = z.infer<typeof VerifyPublicDeletionRequestBodySchema>;

@@ -1,4 +1,5 @@
-import { z } from 'zod';
+import * as z from '../zod.js';
+import { MAX_REQUEST_LIST_ENTRIES } from './limits.js';
 import { ResponseMetaSchema } from './common.js';
 import { WorkspaceSchema } from './workspace.js';
 
@@ -75,7 +76,7 @@ export const HomeLayoutSchema = z
     density: z.enum(['comfortable', 'compact']).default('comfortable'),
     widgets: z.array(HomeWidgetConfigSchema).max(7),
     moduleShortcuts: z.array(ModuleShortcutConfigSchema).max(10),
-    favoriteFolderIds: z.array(z.string().uuid()).max(20).default([]),
+    favoriteFolderIds: z.array(z.string().guid()).max(20).default([]),
     unsupportedVersion: z.number().int().optional(),
   })
   .strict();
@@ -98,8 +99,8 @@ export const OnboardingStateSchema = z
     selectedInterests: z
       .array(OnboardingInterestSchema)
       .default(['notes', 'planning', 'journal', 'files']),
-    createdSampleItemIds: z.array(z.string().uuid()).default([]),
-    createdFolderId: z.string().uuid().nullable().optional(),
+    createdSampleItemIds: z.array(z.string().guid()).default([]),
+    createdFolderId: z.string().guid().nullable().optional(),
   })
   .strict();
 export type OnboardingState = z.infer<typeof OnboardingStateSchema>;
@@ -238,7 +239,7 @@ export const DisplayPreferencesSchema = z
 export type DisplayPreferences = z.infer<typeof DisplayPreferencesSchema>;
 
 export const ProfileSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   displayName: z.string().min(1).max(64),
   preferredLocale: z.string().min(2).max(35),
   timeZone: z.string().min(1).max(64),
@@ -251,13 +252,38 @@ export const ProfileSchema = z.object({
 });
 export type Profile = z.infer<typeof ProfileSchema>;
 
+/**
+ * A change to some preferences. Every field is optional and has no default: a filled-in default would
+ * reset the settings that the person did not touch.
+ */
+const DisplayPreferencesPatchSchema = z
+  .object({
+    ...DisplayPreferencesSchema.partial().shape,
+    theme: ThemePreferenceSchema.optional(),
+    compactMode: z.boolean().optional(),
+    journalPreviewHidden: z.boolean().optional(),
+    suppressBodySnippets: z.boolean().optional(),
+    expensesEnabled: z.boolean().optional(),
+    onboarding: OnboardingStateSchema.extend({
+      selectedInterests: OnboardingStateSchema.shape.selectedInterests
+        .unwrap()
+        .max(MAX_REQUEST_LIST_ENTRIES)
+        .default(['notes', 'planning', 'journal', 'files']),
+      createdSampleItemIds: OnboardingStateSchema.shape.createdSampleItemIds
+        .unwrap()
+        .max(MAX_REQUEST_LIST_ENTRIES)
+        .default([]),
+    }).optional(),
+  })
+  .strict();
+
 export const UpdatePreferencesRequestSchema = z
   .object({
     displayName: z.string().trim().min(1).max(64).optional(),
     preferredLocale: z.string().trim().min(2).max(35).optional(),
     timeZone: z.string().trim().min(1).max(64).optional(),
     weekStart: WeekStartSchema.optional(),
-    preferences: DisplayPreferencesSchema.partial().optional(),
+    preferences: DisplayPreferencesPatchSchema.optional(),
     expectedRevision: z.number().int().nonnegative().optional(),
   })
   .strict();

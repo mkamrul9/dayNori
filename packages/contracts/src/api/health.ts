@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from '../zod.js';
 import { ResponseMetaSchema } from './common.js';
 
 export const HealthCheckDataSchema = z.object({

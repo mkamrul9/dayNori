@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { z } from 'zod';
+import { z } from '@daynori/contracts';
 import type { Pool } from 'pg';
 import { withTenantContext } from '../../db/client.js';
 import type { StorageProviderContract } from './storageAdapter.js';
@@ -9,7 +9,7 @@ const CapabilitySchema = z.object({
   operation: z.enum(['upload', 'download']),
   bucket: z.literal('private_assets'),
   objectPath: z.string().max(1024),
-  actorId: z.string().uuid(),
+  actorId: z.string().guid(),
   expiresAt: z.number().int().positive(),
   maxByteLimit: z.number().int().positive().max(52_428_800),
 });
@@ -117,7 +117,7 @@ export class CapabilityStorageProvider<
       operation: 'upload',
       bucket: z.literal('private_assets').parse(bucket),
       objectPath,
-      actorId: z.string().uuid().parse(options?.actorId),
+      actorId: z.string().guid().parse(options?.actorId),
       expiresAt: Date.now() + expiresInSeconds * 1000,
       maxByteLimit: options?.maxByteLimit ?? 52_428_800,
     });
@@ -140,7 +140,7 @@ export class CapabilityStorageProvider<
       operation: 'download',
       bucket: z.literal('private_assets').parse(bucket),
       objectPath,
-      actorId: z.string().uuid().parse(options?.actorId),
+      actorId: z.string().guid().parse(options?.actorId),
       expiresAt: Date.now() + expiresInSeconds * 1000,
       maxByteLimit: 52_428_800,
     });
@@ -183,7 +183,7 @@ export class CapabilityStorageProvider<
 /** Rechecks account, membership, workspace and reservation state on every request. */
 export function createCapabilityAuthorizer(pool: Pool): CapabilityAuthorizer {
   return async (claim, transfer) => {
-    const workspaceId = z.string().uuid().safeParse(claim.objectPath.split('/')[0]);
+    const workspaceId = z.string().guid().safeParse(claim.objectPath.split('/')[0]);
     if (!workspaceId.success) return false;
     return withTenantContext(
       pool,

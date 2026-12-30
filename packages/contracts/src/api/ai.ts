@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from '../zod.js';
 import { ResponseMetaSchema } from './common.js';
 
 export const AiContentScopeSchema = z
@@ -48,8 +48,8 @@ export type DisableAiRequest = z.infer<typeof DisableAiRequestSchema>;
 
 export const AiIndexSourceRequestSchema = z
   .object({
-    workspaceId: z.string().uuid(),
-    itemId: z.string().uuid(),
+    workspaceId: z.string().guid(),
+    itemId: z.string().guid(),
   })
   .strict();
 export type AiIndexSourceRequest = z.infer<typeof AiIndexSourceRequestSchema>;
@@ -70,7 +70,7 @@ export type AiIndexResultResponse = z.infer<typeof AiIndexResultResponseSchema>;
 
 export const AiRetrieveRequestSchema = z
   .object({
-    workspaceId: z.string().uuid(),
+    workspaceId: z.string().guid(),
     query: z.string().min(1).max(2000),
     limit: z.number().int().positive().max(20).optional(),
   })
@@ -100,7 +100,7 @@ export const AiRetrieveResponseSchema = z.object({
     tokensReserved: z.number().int().nonnegative(),
     /** Actual settled usage; may exceed tokensReserved when provider usage is larger. */
     tokensSettled: z.number().int().nonnegative(),
-    budgetRequestId: z.string().uuid(),
+    budgetRequestId: z.string().guid(),
   }),
   meta: ResponseMetaSchema,
 });

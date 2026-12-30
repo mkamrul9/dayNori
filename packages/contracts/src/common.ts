@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from './zod.js';
 
 export const ErrorResponseSchema = z.object({
   error: z.object({

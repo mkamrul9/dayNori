@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
-import { z } from 'zod';
+import { z } from '@daynori/contracts';
 import {
   CreateCustomSectionRecordRequestSchema,
   CreateCustomSectionRequestSchema,
@@ -108,7 +108,7 @@ export function registerCustomSectionRoutes(app: FastifyInstance, pool: Pool): v
 
       const { workspaceId } = WorkspaceParamsSchema.parse(request.params);
       const query = z.object({
-        status: z.enum(['active', 'archived']).default('active').optional(),
+        status: z.enum(['active', 'archived']).optional(),
       }).parse(request.query);
 
       try {
@@ -143,7 +143,7 @@ export function registerCustomSectionRoutes(app: FastifyInstance, pool: Pool): v
       }
 
       const { workspaceId, sectionId } = WorkspaceParamsSchema.extend({
-        sectionId: z.string().uuid(),
+        sectionId: z.string().guid(),
       }).parse(request.params);
 
       try {
@@ -178,7 +178,7 @@ export function registerCustomSectionRoutes(app: FastifyInstance, pool: Pool): v
       }
 
       const { workspaceId, sectionId } = WorkspaceParamsSchema.extend({
-        sectionId: z.string().uuid(),
+        sectionId: z.string().guid(),
       }).parse(request.params);
       const body = UpdateCustomSectionRequestSchema.parse(request.body);
       const operationId =
@@ -217,7 +217,7 @@ export function registerCustomSectionRoutes(app: FastifyInstance, pool: Pool): v
       }
 
       const { workspaceId, sectionId } = WorkspaceParamsSchema.extend({
-        sectionId: z.string().uuid(),
+        sectionId: z.string().guid(),
       }).parse(request.params);
       const operationId =
         (request.headers['x-operation-id'] as string) ||
@@ -255,7 +255,7 @@ export function registerCustomSectionRoutes(app: FastifyInstance, pool: Pool): v
       }
 
       const { workspaceId, sectionId } = WorkspaceParamsSchema.extend({
-        sectionId: z.string().uuid(),
+        sectionId: z.string().guid(),
       }).parse(request.params);
       const body = CreateCustomSectionSchemaRequestSchema.parse(request.body);
       const operationId =
@@ -294,7 +294,7 @@ export function registerCustomSectionRoutes(app: FastifyInstance, pool: Pool): v
       }
 
       const { workspaceId, sectionId, version } = WorkspaceParamsSchema.extend({
-        sectionId: z.string().uuid(),
+        sectionId: z.string().guid(),
         version: z.coerce.number().int().positive(),
       }).parse(request.params);
 
@@ -330,7 +330,7 @@ export function registerCustomSectionRoutes(app: FastifyInstance, pool: Pool): v
       }
 
       const { workspaceId, sectionId } = WorkspaceParamsSchema.extend({
-        sectionId: z.string().uuid(),
+        sectionId: z.string().guid(),
       }).parse(request.params);
       const body = CreateCustomSectionRecordRequestSchema.parse(request.body);
       const operationId =
@@ -369,10 +369,10 @@ export function registerCustomSectionRoutes(app: FastifyInstance, pool: Pool): v
       }
 
       const { workspaceId, sectionId } = WorkspaceParamsSchema.extend({
-        sectionId: z.string().uuid(),
+        sectionId: z.string().guid(),
       }).parse(request.params);
       const query = z.object({
-        limit: z.coerce.number().int().min(1).max(100).default(50).optional(),
+        limit: z.coerce.number().int().min(1).max(100).optional(),
         cursor: z.string().optional(),
       }).parse(request.query);
 
@@ -408,8 +408,8 @@ export function registerCustomSectionRoutes(app: FastifyInstance, pool: Pool): v
       }
 
       const { workspaceId, sectionId, recordId } = WorkspaceParamsSchema.extend({
-        sectionId: z.string().uuid(),
-        recordId: z.string().uuid(),
+        sectionId: z.string().guid(),
+        recordId: z.string().guid(),
       }).parse(request.params);
 
       try {
@@ -444,8 +444,8 @@ export function registerCustomSectionRoutes(app: FastifyInstance, pool: Pool): v
       }
 
       const { workspaceId, sectionId, recordId } = WorkspaceParamsSchema.extend({
-        sectionId: z.string().uuid(),
-        recordId: z.string().uuid(),
+        sectionId: z.string().guid(),
+        recordId: z.string().guid(),
       }).parse(request.params);
       const body = UpdateCustomSectionRecordRequestSchema.parse(request.body);
       const operationId =
@@ -492,8 +492,8 @@ export function registerCustomSectionRoutes(app: FastifyInstance, pool: Pool): v
       }
 
       const { workspaceId, sectionId, recordId } = WorkspaceParamsSchema.extend({
-        sectionId: z.string().uuid(),
-        recordId: z.string().uuid(),
+        sectionId: z.string().guid(),
+        recordId: z.string().guid(),
       }).parse(request.params);
       const operationId =
         (request.headers['x-operation-id'] as string) ||
@@ -531,7 +531,7 @@ export function registerCustomSectionRoutes(app: FastifyInstance, pool: Pool): v
       }
 
       const { workspaceId, sectionId, blockId } = WorkspaceParamsSchema.extend({
-        sectionId: z.string().uuid(),
+        sectionId: z.string().guid(),
         blockId: z.string().min(1),
       }).parse(request.params);
       const queryBody = QueryExistingRecordViewRequestSchema.parse(request.body || {});
@@ -568,7 +568,7 @@ export function registerCustomSectionRoutes(app: FastifyInstance, pool: Pool): v
       }
 
       const { workspaceId, sectionId } = WorkspaceParamsSchema.extend({
-        sectionId: z.string().uuid(),
+        sectionId: z.string().guid(),
       }).parse(request.params);
       const { blocks } = PreviewSchemaMigrationRequestSchema.parse(request.body);
 
@@ -671,7 +671,7 @@ export function registerCustomSectionRoutes(app: FastifyInstance, pool: Pool): v
       }
 
       const { workspaceId, templateId } = WorkspaceParamsSchema.extend({
-        templateId: z.string().uuid(),
+        templateId: z.string().guid(),
       }).parse(request.params);
 
       try {
@@ -706,7 +706,7 @@ export function registerCustomSectionRoutes(app: FastifyInstance, pool: Pool): v
       }
 
       const { workspaceId, templateId } = WorkspaceParamsSchema.extend({
-        templateId: z.string().uuid(),
+        templateId: z.string().guid(),
       }).parse(request.params);
 
       try {

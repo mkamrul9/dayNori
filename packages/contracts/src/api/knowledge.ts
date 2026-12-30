@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from '../zod.js';
 import { ResponseMetaSchema } from './common.js';
 
 export const KnowledgePresetKindSchema = z.enum(['guide', 'cheatsheet', 'reference']);
@@ -6,7 +6,7 @@ export type KnowledgePresetKind = z.infer<typeof KnowledgePresetKindSchema>;
 
 export const KnowledgeSavedViewFilterSchema = z.object({
   presetKind: z.enum(['guide', 'cheatsheet', 'reference', 'all']).optional(),
-  folderId: z.string().uuid().nullable().optional(),
+  folderId: z.string().guid().nullable().optional(),
   tagNames: z.array(z.string().min(1).max(64)).max(10).optional(),
   isPinned: z.boolean().optional(),
   isArchived: z.boolean().optional().default(false),
@@ -17,9 +17,9 @@ export const KnowledgeSavedViewFilterSchema = z.object({
 export type KnowledgeSavedViewFilter = z.infer<typeof KnowledgeSavedViewFilterSchema>;
 
 export const SavedViewSchema = z.object({
-  id: z.string().uuid(),
-  workspaceId: z.string().uuid(),
-  userId: z.string().uuid(),
+  id: z.string().guid(),
+  workspaceId: z.string().guid(),
+  userId: z.string().guid(),
   name: z.string().min(1).max(100),
   description: z.string().max(255).nullable().optional(),
   icon: z.string().max(64).nullable().optional(),
@@ -37,13 +37,13 @@ export type SavedView = z.infer<typeof SavedViewSchema>;
 
 export const CreateSavedViewRequestSchema = z
   .object({
-    id: z.string().uuid().optional(),
+    id: z.string().guid().optional(),
     name: z.string().min(1).max(100),
     description: z.string().max(255).optional(),
     icon: z.string().max(64).optional(),
     color: z.string().max(64).optional(),
     entityType: z.enum(['knowledge', 'notes', 'all']).optional().default('knowledge'),
-    filter: KnowledgeSavedViewFilterSchema.optional().default({}),
+    filter: KnowledgeSavedViewFilterSchema.optional().prefault({}),
     rank: z.string().optional().default('0'),
     isPinned: z.boolean().optional().default(false),
     isShared: z.boolean().optional().default(false),
@@ -81,23 +81,23 @@ export type SavedViewListResponse = z.infer<typeof SavedViewListResponseSchema>;
 // --- Resolved Item Links & Backlinks ---
 
 export const ResolvedItemLinkTargetSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   title: z.string(),
   kind: z.string(),
-  folderId: z.string().uuid().nullable(),
+  folderId: z.string().guid().nullable(),
   isAvailable: z.boolean(),
   unavailableReason: z.enum(['deleted', 'not_found', 'unauthorized']).optional(),
 });
 export type ResolvedItemLinkTarget = z.infer<typeof ResolvedItemLinkTargetSchema>;
 
 export const ResolvedItemLinkSchema = z.object({
-  id: z.string().uuid(),
-  workspaceId: z.string().uuid(),
-  sourceItemId: z.string().uuid(),
-  targetItemId: z.string().uuid(),
+  id: z.string().guid(),
+  workspaceId: z.string().guid(),
+  sourceItemId: z.string().guid(),
+  targetItemId: z.string().guid(),
   linkType: z.string(),
   direction: z.enum(['outgoing', 'incoming']),
-  targetId: z.string().uuid(),
+  targetId: z.string().guid(),
   targetTitle: z.string().nullable(),
   isAvailable: z.boolean(),
   unavailableReason: z.enum(['deleted', 'not_found', 'unauthorized']).optional(),

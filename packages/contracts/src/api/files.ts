@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from '../zod.js';
 import { ResponseMetaSchema } from './common.js';
 
 export const ALLOWED_MIME_TYPES = [
@@ -63,8 +63,8 @@ export const ReserveUploadRequestSchema = z
       .int()
       .positive('Declared bytes must be greater than zero')
       .max(MAX_AUDIO_FILE_BYTES, 'Declared bytes exceeds maximum file size limit'),
-    folderId: z.string().uuid().nullable().optional(),
-    fileId: z.string().uuid().optional(),
+    folderId: z.string().guid().nullable().optional(),
+    fileId: z.string().guid().optional(),
   })
   .strict();
 
@@ -72,12 +72,12 @@ export type ReserveUploadRequest = z.infer<typeof ReserveUploadRequestSchema>;
 export type ReserveUploadRequestInput = z.input<typeof ReserveUploadRequestSchema>;
 
 export const ReserveUploadResponseDataSchema = z.object({
-  reservationId: z.string().uuid(),
-  fileId: z.string().uuid(),
+  reservationId: z.string().guid(),
+  fileId: z.string().guid(),
   objectPath: z.string(),
   uploadUrl: z.string().url(),
   method: z.literal('PUT'),
-  headers: z.record(z.string()),
+  headers: z.record(z.string(), z.string()),
   expiresAt: z.string().datetime(),
   expiresInSeconds: z.literal(UPLOAD_CAPABILITY_EXPIRY_SECONDS),
   maxByteLimit: z.number().int(),
@@ -94,7 +94,7 @@ export type ReserveUploadResponse = z.infer<typeof ReserveUploadResponseSchema>;
 
 export const FinalizeUploadRequestSchema = z
   .object({
-    operationId: z.string().uuid().optional(),
+    operationId: z.string().guid().optional(),
     clientChecksum: z
       .string()
       .regex(/^[a-f0-9]{64}$/i, 'Must be a 64-char hex SHA-256 hash')
@@ -106,7 +106,7 @@ export const FinalizeUploadRequestSchema = z
 export type FinalizeUploadRequest = z.infer<typeof FinalizeUploadRequestSchema>;
 
 export const FinalizeUploadResponseDataSchema = z.object({
-  fileId: z.string().uuid(),
+  fileId: z.string().guid(),
   status: FileQuarantineStatusSchema,
   fileName: z.string(),
   byteSize: z.number().int(),
@@ -125,8 +125,8 @@ export type FinalizeUploadResponse = z.infer<typeof FinalizeUploadResponseSchema
 // --- 3. Upload Reservation Status & Cancellation ---
 
 export const UploadStatusResponseDataSchema = z.object({
-  reservationId: z.string().uuid(),
-  fileId: z.string().uuid(),
+  reservationId: z.string().guid(),
+  fileId: z.string().guid(),
   status: UploadReservationStatusSchema,
   fileName: z.string(),
   declaredBytes: z.number().int(),
@@ -144,7 +144,7 @@ export type UploadStatusResponse = z.infer<typeof UploadStatusResponseSchema>;
 
 export const CancelReservationResponseSchema = z.object({
   data: z.object({
-    reservationId: z.string().uuid(),
+    reservationId: z.string().guid(),
     status: z.literal('cancelled'),
     reconciled: z.boolean(),
   }),
@@ -155,9 +155,9 @@ export type CancelReservationResponse = z.infer<typeof CancelReservationResponse
 // --- 4. File Item & Download Capability ---
 
 export const FileItemSchema = z.object({
-  id: z.string().uuid(),
-  workspaceId: z.string().uuid(),
-  folderId: z.string().uuid().nullable(),
+  id: z.string().guid(),
+  workspaceId: z.string().guid(),
+  folderId: z.string().guid().nullable(),
   fileName: z.string(),
   declaredMimeType: z.string(),
   detectedMimeType: z.string(),
@@ -166,7 +166,7 @@ export const FileItemSchema = z.object({
   version: z.string(),
   quarantineStatus: FileQuarantineStatusSchema,
   rejectionReason: z.string().nullable(),
-  createdBy: z.string().uuid(),
+  createdBy: z.string().guid(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
   verifiedAt: z.string().datetime().nullable(),
@@ -180,7 +180,7 @@ export const FileItemResponseSchema = z.object({
 export type FileItemResponse = z.infer<typeof FileItemResponseSchema>;
 
 export const DownloadCapabilityResponseDataSchema = z.object({
-  fileId: z.string().uuid(),
+  fileId: z.string().guid(),
   downloadUrl: z.string().url(),
   expiresAt: z.string().datetime(),
   expiresInSeconds: z.number().int(),
@@ -198,7 +198,7 @@ export type DownloadCapabilityResponse = z.infer<typeof DownloadCapabilityRespon
 // --- 5. Storage Quota Accounting ---
 
 export const StorageQuotaResponseDataSchema = z.object({
-  workspaceId: z.string().uuid(),
+  workspaceId: z.string().guid(),
   storedBytes: z.number().int(),
   reservedBytes: z.number().int(),
   totalCommittedBytes: z.number().int(),

@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from '../zod.js';
 import { ResponseMetaSchema } from './common.js';
 export const MAX_AUDIO_RECORDING_SECONDS = 600; // 10 minutes
 export const MAX_AUDIO_RECORDING_BYTES = 25 * 1024 * 1024; // 25 MiB
@@ -16,7 +16,7 @@ export const AudioRecordingStatusSchema = z.enum([
 export type AudioRecordingStatus = z.infer<typeof AudioRecordingStatusSchema>;
 
 export const AudioAttachmentSchema = z.object({
-  fileId: z.string().uuid(),
+  fileId: z.string().guid(),
   fileName: z.string().min(1).max(255),
   durationSeconds: z.number().int().min(1).max(MAX_AUDIO_RECORDING_SECONDS),
   byteSize: z.number().int().positive().max(MAX_AUDIO_RECORDING_BYTES),
@@ -32,14 +32,14 @@ export const AudioAttachmentResponseSchema = z.object({
 export type AudioAttachmentResponse = z.infer<typeof AudioAttachmentResponseSchema>;
 
 export const AudioRecordingDraftSchema = z.object({
-  sessionId: z.string().uuid(),
-  workspaceId: z.string().uuid(),
+  sessionId: z.string().guid(),
+  workspaceId: z.string().guid(),
   durationSeconds: z.number().min(0).max(MAX_AUDIO_RECORDING_SECONDS),
   byteSize: z.number().int().nonnegative().max(MAX_AUDIO_RECORDING_BYTES),
   mimeType: z.string().min(1).max(100),
   status: AudioRecordingStatusSchema,
   targetItemType: AudioTargetItemTypeSchema.optional(),
-  targetItemId: z.string().uuid().optional(),
+  targetItemId: z.string().guid().optional(),
   blobKey: z.string().optional(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
@@ -47,23 +47,23 @@ export const AudioRecordingDraftSchema = z.object({
 export type AudioRecordingDraft = z.infer<typeof AudioRecordingDraftSchema>;
 
 export const LinkItemAttachmentRequestSchema = z.object({
-  fileId: z.string().uuid(),
+  fileId: z.string().guid(),
   attachmentType: z.enum(['audio', 'receipt', 'file']).default('audio'),
   durationSeconds: z.number().int().min(1).max(MAX_AUDIO_RECORDING_SECONDS).optional(),
 });
 export type LinkItemAttachmentRequest = z.infer<typeof LinkItemAttachmentRequestSchema>;
 
 export const ItemAttachmentRecordSchema = z.object({
-  id: z.string().uuid(),
-  workspaceId: z.string().uuid(),
-  itemId: z.string().uuid(),
-  fileId: z.string().uuid(),
+  id: z.string().guid(),
+  workspaceId: z.string().guid(),
+  itemId: z.string().guid(),
+  fileId: z.string().guid(),
   attachmentType: z.enum(['audio', 'receipt', 'file']),
   fileName: z.string().min(1).max(255),
   mimeType: z.string().min(1).max(100),
   byteSize: z.number().int().positive(),
   durationSeconds: z.number().int().min(1).max(MAX_AUDIO_RECORDING_SECONDS).nullable().optional(),
-  createdBy: z.string().uuid(),
+  createdBy: z.string().guid(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });

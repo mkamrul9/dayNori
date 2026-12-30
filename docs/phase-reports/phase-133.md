@@ -217,6 +217,28 @@ archives that are missing or cut short in this copy of the project. They are not
 
 Not checked: the Android changes on a device or emulator (types and unit tests only), and the hosted service.
 
+## Package security updates joined with this branch (2026-12-30)
+
+`fe0cd0d`, `15304c9` and `b7f2dc2` (see the changelog) were merged and tested together with `1520603` in a clean
+checkout, with Node 24.21.0 and PostgreSQL 17.12. There were no conflicts.
+
+| Check                                                                                  | Result                                                                          |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `pnpm audit:deps`, `pnpm audit:secrets`                                                | passed, no exceptions; 7 moderate advisories remain, below the level that fails |
+| `pnpm typecheck`, `pnpm lint`, all builds, Android bundle export                       | passed                                                                          |
+| `vitest run tests/integration`, `tests/security tests/contract`, `apps/api`            | 997 of 997, 223 of 223, 58 of 58                                                |
+| `vitest run packages apps/web`, `apps/mobile/src apps/worker`, `tests/spikes`          | 516 of 516, 197 of 197, 28 of 28                                                |
+| `vitest run tests/performance`, run alone                                              | 37 of 37                                                                        |
+| `vitest run tests/unit`, `tests/e2e`, `tests/release`                                  | 247 of 249, 94 of 102, 38 of 48; see below                                      |
+| Microsoft Edge, signed in: one of each item, four messages to Nori, 25 pages at 375 px | everything was saved; no page scrolls sideways                                  |
+
+The 20 failures compare old release candidates with archives, screenshots, build numbers and tools that are not in
+Git, or expect older document text. The merge changes none of those files.
+
+`pnpm validate:planning` fails, as it did before: the phase 130 files it expects were never committed.
+
+Not checked: a full Android build with these packages, a phone, and the hosted service.
+
 ## Not verified
 
 - Migrations `00077` to `00081` on the hosted database. Applying them needs the owner's approval.

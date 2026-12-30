@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
-import { z } from 'zod';
+import { z } from '@daynori/contracts';
 import {
   CreateFeedbackReportRequestSchema,
   FeedbackReportListResponseSchema,
@@ -35,12 +35,12 @@ function sendFeedbackError(
 }
 
 const WorkspaceParamsSchema = z.object({
-  workspaceId: z.string().uuid(),
+  workspaceId: z.string().guid(),
 });
 
 const ReportParamsSchema = z.object({
-  workspaceId: z.string().uuid(),
-  reportId: z.string().uuid(),
+  workspaceId: z.string().guid(),
+  reportId: z.string().guid(),
 });
 
 export function registerFeedbackRoutes(app: FastifyInstance, pool: Pool): void {

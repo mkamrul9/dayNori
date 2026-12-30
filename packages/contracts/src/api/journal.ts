@@ -1,6 +1,7 @@
-import { z } from 'zod';
+import * as z from '../zod.js';
+import { MAX_REQUEST_LIST_ENTRIES } from './limits.js';
 import { ResponseMetaSchema } from './common.js';
-import { NoteDocumentSchema } from './note.js';
+import { NoteDocumentRequestSchema, NoteDocumentSchema } from './note.js';
 import { SecurityScopeSchema } from './organization.js';
 
 export const JournalPromptEntrySchema = z
@@ -14,9 +15,9 @@ export const JournalPromptEntrySchema = z
 export type JournalPromptEntry = z.infer<typeof JournalPromptEntrySchema>;
 
 export const JournalEntrySchema = z.object({
-  id: z.string().uuid(),
-  workspaceId: z.string().uuid(),
-  folderId: z.string().uuid().nullable(),
+  id: z.string().guid(),
+  workspaceId: z.string().guid(),
+  folderId: z.string().guid().nullable(),
   title: z.string().max(255).nullable(),
   entryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be YYYY-MM-DD'),
   timezone: z.string().min(1).max(64),
@@ -41,16 +42,16 @@ export type JournalEntry = z.infer<typeof JournalEntrySchema>;
 
 export const CreateJournalEntryRequestSchema = z
   .object({
-    id: z.string().uuid().optional(),
-    folderId: z.string().uuid().nullable().optional(),
+    id: z.string().guid().optional(),
+    folderId: z.string().guid().nullable().optional(),
     title: z.string().max(255).nullable().optional(),
     entryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be YYYY-MM-DD'),
     timezone: z.string().min(1).max(64).optional(),
-    document: NoteDocumentSchema.optional(),
+    document: NoteDocumentRequestSchema.optional(),
     plainText: z.string().optional(),
     mood: z.string().max(50).nullable().optional(),
-    prompts: z.array(JournalPromptEntrySchema).optional(),
-    tags: z.array(z.string().min(1).max(64)).optional(),
+    prompts: z.array(JournalPromptEntrySchema).max(MAX_REQUEST_LIST_ENTRIES).optional(),
+    tags: z.array(z.string().min(1).max(64)).max(MAX_REQUEST_LIST_ENTRIES).optional(),
     isDraft: z.boolean().optional(),
     isPinned: z.boolean().optional(),
     securityScope: SecurityScopeSchema.optional(),
@@ -61,18 +62,18 @@ export type CreateJournalEntryRequest = z.infer<typeof CreateJournalEntryRequest
 
 export const UpdateJournalEntryRequestSchema = z
   .object({
-    folderId: z.string().uuid().nullable().optional(),
+    folderId: z.string().guid().nullable().optional(),
     title: z.string().max(255).nullable().optional(),
     entryDate: z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be YYYY-MM-DD')
       .optional(),
     timezone: z.string().min(1).max(64).optional(),
-    document: NoteDocumentSchema.optional(),
+    document: NoteDocumentRequestSchema.optional(),
     plainText: z.string().optional(),
     mood: z.string().max(50).nullable().optional(),
-    prompts: z.array(JournalPromptEntrySchema).optional(),
-    tags: z.array(z.string().min(1).max(64)).optional(),
+    prompts: z.array(JournalPromptEntrySchema).max(MAX_REQUEST_LIST_ENTRIES).optional(),
+    tags: z.array(z.string().min(1).max(64)).max(MAX_REQUEST_LIST_ENTRIES).optional(),
     isDraft: z.boolean().optional(),
     isArchived: z.boolean().optional(),
     isPinned: z.boolean().optional(),
@@ -83,7 +84,7 @@ export const UpdateJournalEntryRequestSchema = z
 export type UpdateJournalEntryRequest = z.infer<typeof UpdateJournalEntryRequestSchema>;
 
 export const JournalEntryListQuerySchema = z.object({
-  folderId: z.string().uuid().optional(),
+  folderId: z.string().guid().optional(),
   date: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)

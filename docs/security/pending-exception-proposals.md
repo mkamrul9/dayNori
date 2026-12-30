@@ -1,5 +1,7 @@
 # Pending dependency exception proposals
 
+**No longer needed (2026-12-30).** `node-forge` 1.6.0 fixes its advisory, and the audit no longer reports `braces`. `pnpm audit:deps` passes without exceptions. The text below is kept as history.
+
 Status: **awaiting owner review. Nothing here is approved.** Re-verified 2026-10-14 against npm registry and `pnpm audit --audit-level=high`.
 
 | Advisory                                                                 | Package      | Installed | Patched release                         | Affected Routes                                                                                                                                        |

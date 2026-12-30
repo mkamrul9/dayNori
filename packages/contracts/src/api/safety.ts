@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from '../zod.js';
 import { ResponseMetaSchema } from './common.js';
 
 export const UgcReportCategorySchema = z.enum([
@@ -24,11 +24,11 @@ export const UgcReportStatusSchema = z.enum([
 
 export const CreateUgcReportRequestSchema = z
   .object({
-    clientReportId: z.string().uuid(),
+    clientReportId: z.string().guid(),
     targetType: UgcReportTargetTypeSchema,
-    roomId: z.string().uuid().optional(),
-    messageId: z.string().uuid().optional(),
-    reportedUserId: z.string().uuid().optional(),
+    roomId: z.string().guid().optional(),
+    messageId: z.string().guid().optional(),
+    reportedUserId: z.string().guid().optional(),
     category: UgcReportCategorySchema,
     explanation: z.string().max(1000).optional(),
   })
@@ -38,12 +38,12 @@ export type CreateUgcReportRequest = z.infer<typeof CreateUgcReportRequestSchema
 
 export const UgcReportReceiptSchema = z
   .object({
-    id: z.string().uuid(),
-    clientReportId: z.string().uuid(),
+    id: z.string().guid(),
+    clientReportId: z.string().guid(),
     targetType: UgcReportTargetTypeSchema,
-    roomId: z.string().uuid().nullable(),
-    messageId: z.string().uuid().nullable(),
-    reportedUserId: z.string().uuid().nullable(),
+    roomId: z.string().guid().nullable(),
+    messageId: z.string().guid().nullable(),
+    reportedUserId: z.string().guid().nullable(),
     category: UgcReportCategorySchema,
     status: UgcReportStatusSchema,
     disposition: z.string().nullable().optional(),
@@ -61,15 +61,15 @@ export type UgcReportResponse = z.infer<typeof UgcReportResponseSchema>;
 
 export const BlockUserRequestSchema = z
   .object({
-    blockedUserId: z.string().uuid(),
+    blockedUserId: z.string().guid(),
   })
   .strict();
 export type BlockUserRequest = z.infer<typeof BlockUserRequestSchema>;
 
 export const UserBlockSchema = z
   .object({
-    blockerId: z.string().uuid(),
-    blockedUserId: z.string().uuid(),
+    blockerId: z.string().guid(),
+    blockedUserId: z.string().guid(),
     createdAt: z.string().datetime(),
   })
   .strict();
@@ -121,12 +121,12 @@ export const ReportDispositionSchema = z.enum([
 
 export const ModerationReportSchema = z
   .object({
-    id: z.string().uuid(),
-    reporterId: z.string().uuid(),
+    id: z.string().guid(),
+    reporterId: z.string().guid(),
     targetType: UgcReportTargetTypeSchema,
-    roomId: z.string().uuid().nullable(),
-    messageId: z.string().uuid().nullable(),
-    reportedUserId: z.string().uuid().nullable(),
+    roomId: z.string().guid().nullable(),
+    messageId: z.string().guid().nullable(),
+    reportedUserId: z.string().guid().nullable(),
     category: UgcReportCategorySchema,
     explanation: z.string().nullable(),
     status: UgcReportStatusSchema,

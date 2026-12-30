@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import type { PoolClient } from 'pg';
-import { z } from 'zod';
+import { z } from '@daynori/contracts';
 import type {
   ExportManifest,
   ImportPreviewResponse,
@@ -29,38 +29,58 @@ import { onPersonalItemUpsertedForAi } from '../ai/indexLifecycle.js';
 
 export const IMPORT_PREVIEW_TTL_SECONDS = 15 * 60; // 15 minutes
 
+/** Far more tags or weekdays than one exported record can have. */
+const MAX_RECORD_LIST_ENTRIES = 10_000;
+
+/**
+ * Validates the records of one archive file and stops at the first invalid one. An archive can hold
+ * millions of entries, and checking the whole list at once would collect a problem for each of them.
+ */
+function parseRecords<T extends z.ZodType>(schema: T, records: unknown): z.output<T>[] {
+  if (!Array.isArray(records)) {
+    throw new ValidationError('Expected a list of records');
+  }
+  return records.map((record: unknown, index) => {
+    const result = schema.safeParse(record);
+    if (!result.success) {
+      throw new ValidationError(`Record ${index + 1}: ${result.error.message}`);
+    }
+    return result.data;
+  });
+}
+
 // --- Runtime Schemas for Validating Exported Archive Records ---
 
 const ExportedFolderSchema = z.object({
-  id: z.string().uuid(),
-  parentId: z.string().uuid().nullable().optional(),
+  id: z.string().guid(),
+  parentId: z.string().guid().nullable().optional(),
   name: z.string().min(1).max(255),
   color: z.string().nullable().optional(),
   icon: z.string().nullable().optional(),
 });
 
 const ExportedTagSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   name: z.string().min(1).max(255),
   color: z.string().nullable().optional(),
 });
 
 const ExportedSavedViewSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   name: z.string().min(1).max(255),
   icon: z.string().nullable().optional(),
   color: z.string().nullable().optional(),
   entityType: z.string().min(1),
-  filter: z.unknown(),
+  filter: z.unknown().optional(),
   rank: z.union([z.number(), z.string()]).optional(),
   isPinned: z.boolean().optional(),
 });
 
 const ExportedNoteSchema = z.object({
-  id: z.string().uuid(),
-  folderId: z.string().uuid().nullable().optional(),
+  id: z.string().guid(),
+  folderId: z.string().guid().nullable().optional(),
   title: z.string().min(1).max(255),
-  document: z.unknown(),
+  document: z.unknown().optional(),
   plainText: z.string().optional(),
   wordCount: z.number().int().nonnegative().optional(),
   charCount: z.number().int().nonnegative().optional(),
@@ -71,8 +91,8 @@ const ExportedNoteSchema = z.object({
 });
 
 const ExportedTaskSchema = z.object({
-  id: z.string().uuid(),
-  folderId: z.string().uuid().nullable().optional(),
+  id: z.string().guid(),
+  folderId: z.string().guid().nullable().optional(),
   title: z.string().min(1).max(255),
   details: z.string().nullable().optional(),
   priority: z.enum(['low', 'normal', 'high', 'urgent']).optional(),
@@ -86,13 +106,13 @@ const ExportedTaskSchema = z.object({
   deadlineTime: z.string().nullable().optional(),
   deadlineZone: z.string().nullable().optional(),
   completedAt: z.string().nullable().optional(),
-  parentId: z.string().uuid().nullable().optional(),
-  tags: z.array(z.string()).optional(),
+  parentId: z.string().guid().nullable().optional(),
+  tags: z.array(z.string()).max(MAX_RECORD_LIST_ENTRIES).optional(),
   updatedAt: z.string().optional(),
 });
 
 const ExportedRoutineSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   title: z.string().min(1).max(255),
   frequency: z.enum(['daily', 'weekdays']).optional(),
   scheduledTime: z
@@ -102,13 +122,13 @@ const ExportedRoutineSchema = z.object({
     .optional(),
   activeInterval: z.unknown().optional(),
   targetCount: z.number().int().positive().optional(),
-  weekdays: z.array(z.number()).optional(),
-  tags: z.array(z.string()).optional(),
+  weekdays: z.array(z.number()).max(MAX_RECORD_LIST_ENTRIES).optional(),
+  tags: z.array(z.string()).max(MAX_RECORD_LIST_ENTRIES).optional(),
   updatedAt: z.string().optional(),
 });
 
 const ExportedJournalSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   entryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   title: z.string().nullable().optional(),
   mood: z.string().nullable().optional(),
@@ -116,12 +136,12 @@ const ExportedJournalSchema = z.object({
   document: z.unknown().optional(),
   plainText: z.string().optional(),
   prompts: z.unknown().optional(),
-  tags: z.array(z.string()).optional(),
+  tags: z.array(z.string()).max(MAX_RECORD_LIST_ENTRIES).optional(),
   updatedAt: z.string().optional(),
 });
 
 const ExportedCalendarSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   title: z.string().min(1).max(255),
   details: z.string().nullable().optional(),
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -138,8 +158,8 @@ const ExportedCalendarSchema = z.object({
 });
 
 const ExportedFileItemSchema = z.object({
-  id: z.string().uuid(),
-  folderId: z.string().uuid().nullable().optional(),
+  id: z.string().guid(),
+  folderId: z.string().guid().nullable().optional(),
   fileName: z.string().min(1).max(255),
   declaredMimeType: z.string(),
   detectedMimeType: z.string().optional(),
@@ -149,7 +169,7 @@ const ExportedFileItemSchema = z.object({
 });
 
 const ExportedExpenseCategorySchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   name: z.string().min(1).max(255),
   color: z.string().nullable().optional(),
   icon: z.string().nullable().optional(),
@@ -158,13 +178,13 @@ const ExportedExpenseCategorySchema = z.object({
 });
 
 const ExportedExpenseRecurringTemplateSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   title: z.string().min(1).max(255).optional().default('Recurring Template'),
   kind: z.enum(['expense', 'income']),
   amountMinor: z.union([z.string(), z.number(), z.bigint()]),
   amount: z.string().optional(),
   currency: z.string().min(3).max(3),
-  categoryId: z.string().uuid().nullable().optional(),
+  categoryId: z.string().guid().nullable().optional(),
   paymentLabel: z.string().nullable().optional(),
   note: z.string().nullable().optional(),
   notes: z.string().nullable().optional(),
@@ -177,11 +197,11 @@ const ExportedExpenseRecurringTemplateSchema = z.object({
 });
 
 const ExportedExpenseItemSchema = z.object({
-  id: z.string().uuid(),
-  folderId: z.string().uuid().nullable().optional(),
-  categoryId: z.string().uuid().nullable().optional(),
-  receiptFileId: z.string().uuid().nullable().optional(),
-  originalExpenseId: z.string().uuid().nullable().optional(),
+  id: z.string().guid(),
+  folderId: z.string().guid().nullable().optional(),
+  categoryId: z.string().guid().nullable().optional(),
+  receiptFileId: z.string().guid().nullable().optional(),
+  originalExpenseId: z.string().guid().nullable().optional(),
   transactionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   currency: z.string().min(3).max(3),
   amountMinor: z.union([z.string(), z.number(), z.bigint()]),
@@ -191,14 +211,14 @@ const ExportedExpenseItemSchema = z.object({
   note: z.string().nullable().optional(),
   notes: z.string().nullable().optional(),
   timezone: z.string().optional(),
-  recurringTemplateId: z.string().uuid().nullable().optional(),
+  recurringTemplateId: z.string().guid().nullable().optional(),
   isReconciled: z.boolean().optional(),
   updatedAt: z.string().optional(),
 });
 
 const ExportedExpenseBudgetSchema = z.object({
-  id: z.string().uuid(),
-  categoryId: z.string().uuid().nullable().optional(),
+  id: z.string().guid(),
+  categoryId: z.string().guid().nullable().optional(),
   period: z.string().regex(/^\d{4}-\d{2}$/).optional(),
   periodMonth: z.string().regex(/^\d{4}-\d{2}$/).optional(),
   currency: z.string().min(3).max(3),
@@ -306,7 +326,7 @@ export async function validateAndPreviewImport(
   if (foldersBuf) {
     try {
       const raw = JSON.parse(foldersBuf.toString('utf8'));
-      const parsed = z.array(ExportedFolderSchema).parse(raw);
+      const parsed = parseRecords(ExportedFolderSchema, raw);
       assertValidFolderHierarchy(parsed);
     } catch (err) {
       throw new ValidationError(
@@ -320,7 +340,7 @@ export async function validateAndPreviewImport(
   if (notesBuf) {
     try {
       const raw = JSON.parse(notesBuf.toString('utf8'));
-      z.array(ExportedNoteSchema).parse(raw);
+      parseRecords(ExportedNoteSchema, raw);
     } catch (err) {
       throw new ValidationError(
         `MALFORMED_IMPORT: notes/notes.json validation failed: ${err instanceof Error ? err.message : String(err)}`
@@ -333,7 +353,7 @@ export async function validateAndPreviewImport(
   if (tasksBuf) {
     try {
       const raw = JSON.parse(tasksBuf.toString('utf8'));
-      z.array(ExportedTaskSchema).parse(raw);
+      parseRecords(ExportedTaskSchema, raw);
     } catch (err) {
       throw new ValidationError(
         `MALFORMED_IMPORT: tasks/tasks.json validation failed: ${err instanceof Error ? err.message : String(err)}`
@@ -346,7 +366,7 @@ export async function validateAndPreviewImport(
   if (routinesBuf) {
     try {
       const raw = JSON.parse(routinesBuf.toString('utf8'));
-      z.array(ExportedRoutineSchema).parse(raw);
+      parseRecords(ExportedRoutineSchema, raw);
     } catch (err) {
       throw new ValidationError(
         `MALFORMED_IMPORT: routines/routines.json validation failed: ${err instanceof Error ? err.message : String(err)}`
@@ -359,7 +379,7 @@ export async function validateAndPreviewImport(
   if (journalBuf) {
     try {
       const raw = JSON.parse(journalBuf.toString('utf8'));
-      z.array(ExportedJournalSchema).parse(raw);
+      parseRecords(ExportedJournalSchema, raw);
     } catch (err) {
       throw new ValidationError(
         `MALFORMED_IMPORT: journal/journal.json validation failed: ${err instanceof Error ? err.message : String(err)}`
@@ -372,7 +392,7 @@ export async function validateAndPreviewImport(
   if (calBuf) {
     try {
       const raw = JSON.parse(calBuf.toString('utf8'));
-      z.array(ExportedCalendarSchema).parse(raw);
+      parseRecords(ExportedCalendarSchema, raw);
     } catch (err) {
       throw new ValidationError(
         `MALFORMED_IMPORT: calendar/calendar.json validation failed: ${err instanceof Error ? err.message : String(err)}`
@@ -384,7 +404,7 @@ export async function validateAndPreviewImport(
   const tagsBuf = parsedFiles.get('metadata/tags.json');
   if (tagsBuf) {
     try {
-      z.array(ExportedTagSchema).parse(JSON.parse(tagsBuf.toString('utf8')));
+      parseRecords(ExportedTagSchema, JSON.parse(tagsBuf.toString('utf8')));
     } catch (err) {
       throw new ValidationError(
         `MALFORMED_IMPORT: metadata/tags.json validation failed: ${err instanceof Error ? err.message : String(err)}`
@@ -395,7 +415,7 @@ export async function validateAndPreviewImport(
   const viewsBuf = parsedFiles.get('metadata/saved_views.json');
   if (viewsBuf) {
     try {
-      z.array(ExportedSavedViewSchema).parse(JSON.parse(viewsBuf.toString('utf8')));
+      parseRecords(ExportedSavedViewSchema, JSON.parse(viewsBuf.toString('utf8')));
     } catch (err) {
       throw new ValidationError(
         `MALFORMED_IMPORT: metadata/saved_views.json validation failed: ${err instanceof Error ? err.message : String(err)}`
@@ -407,7 +427,7 @@ export async function validateAndPreviewImport(
   const expCategoriesBuf = parsedFiles.get('expenses/categories.json');
   if (expCategoriesBuf) {
     try {
-      z.array(ExportedExpenseCategorySchema).parse(JSON.parse(expCategoriesBuf.toString('utf8')));
+      parseRecords(ExportedExpenseCategorySchema, JSON.parse(expCategoriesBuf.toString('utf8')));
     } catch (err) {
       throw new ValidationError(
         `MALFORMED_IMPORT: expenses/categories.json validation failed: ${err instanceof Error ? err.message : String(err)}`
@@ -418,7 +438,8 @@ export async function validateAndPreviewImport(
   const expRecurringBuf = parsedFiles.get('expenses/recurring_templates.json');
   if (expRecurringBuf) {
     try {
-      z.array(ExportedExpenseRecurringTemplateSchema).parse(
+      parseRecords(
+        ExportedExpenseRecurringTemplateSchema,
         JSON.parse(expRecurringBuf.toString('utf8'))
       );
     } catch (err) {
@@ -431,7 +452,7 @@ export async function validateAndPreviewImport(
   const expensesBuf = parsedFiles.get('expenses/expenses.json');
   if (expensesBuf) {
     try {
-      z.array(ExportedExpenseItemSchema).parse(JSON.parse(expensesBuf.toString('utf8')));
+      parseRecords(ExportedExpenseItemSchema, JSON.parse(expensesBuf.toString('utf8')));
     } catch (err) {
       throw new ValidationError(
         `MALFORMED_IMPORT: expenses/expenses.json validation failed: ${err instanceof Error ? err.message : String(err)}`
@@ -442,7 +463,7 @@ export async function validateAndPreviewImport(
   const expBudgetsBuf = parsedFiles.get('expenses/budgets.json');
   if (expBudgetsBuf) {
     try {
-      z.array(ExportedExpenseBudgetSchema).parse(JSON.parse(expBudgetsBuf.toString('utf8')));
+      parseRecords(ExportedExpenseBudgetSchema, JSON.parse(expBudgetsBuf.toString('utf8')));
     } catch (err) {
       throw new ValidationError(
         `MALFORMED_IMPORT: expenses/budgets.json validation failed: ${err instanceof Error ? err.message : String(err)}`
@@ -456,7 +477,7 @@ export async function validateAndPreviewImport(
   if (filesBuf) {
     let filesList: z.infer<typeof ExportedFileItemSchema>[];
     try {
-      filesList = z.array(ExportedFileItemSchema).parse(JSON.parse(filesBuf.toString('utf8')));
+      filesList = parseRecords(ExportedFileItemSchema, JSON.parse(filesBuf.toString('utf8')));
     } catch (err) {
       throw new ValidationError(
         `MALFORMED_IMPORT: attachments/files.json validation failed: ${err instanceof Error ? err.message : String(err)}`

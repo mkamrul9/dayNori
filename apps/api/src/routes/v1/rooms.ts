@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
-import { z } from 'zod';
+import { z } from '@daynori/contracts';
 import {
   CreateRoomRequestSchema,
   CreateRoomInvitationRequestSchema,
@@ -43,9 +43,9 @@ import {
   listRoomContent,
 } from '../../modules/rooms/service.js';
 
-const RoomParamsSchema = z.object({ roomId: z.string().uuid() });
-const RoomMemberParamsSchema = RoomParamsSchema.extend({ userId: z.string().uuid() });
-const RoomInvitationParamsSchema = RoomParamsSchema.extend({ invitationId: z.string().uuid() });
+const RoomParamsSchema = z.object({ roomId: z.string().guid() });
+const RoomMemberParamsSchema = RoomParamsSchema.extend({ userId: z.string().guid() });
+const RoomInvitationParamsSchema = RoomParamsSchema.extend({ invitationId: z.string().guid() });
 
 function handleRoomError(err: unknown): never {
   if (err instanceof RoomServiceError) {

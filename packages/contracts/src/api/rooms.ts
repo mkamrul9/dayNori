@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from '../zod.js';
 import { ResponseMetaSchema } from './common.js';
 import { MembershipRoleSchema } from './membership.js';
 
@@ -9,10 +9,10 @@ export const RoomStatusSchema = z.enum(['active', 'archived']);
 
 export const RoomSchema = z
   .object({
-    id: z.string().uuid(),
+    id: z.string().guid(),
     name: z.string().min(1).max(100),
     kind: z.literal('room'),
-    ownerId: z.string().uuid(),
+    ownerId: z.string().guid(),
     status: RoomStatusSchema,
     membershipRevision: z.number().int().nonnegative(),
     actorRole: MembershipRoleSchema.nullable(),
@@ -50,7 +50,7 @@ export const CreateRoomInvitationRequestSchema = z
     /** Hours until expiry; default applied server-side when omitted. */
     expiresInHours: z.number().int().min(1).max(168).optional(),
     /** Targeted recipient user id (trusted identity); omit for bearer-link policy. */
-    recipientUserId: z.string().uuid().nullable().optional(),
+    recipientUserId: z.string().guid().nullable().optional(),
   })
   .strict();
 
@@ -58,13 +58,13 @@ export type CreateRoomInvitationRequest = z.infer<typeof CreateRoomInvitationReq
 
 export const RoomInvitationSchema = z
   .object({
-    id: z.string().uuid(),
-    workspaceId: z.string().uuid(),
+    id: z.string().guid(),
+    workspaceId: z.string().guid(),
     role: RoomInviteRoleSchema,
     status: z.enum(['pending', 'accepted', 'revoked', 'expired']),
     tokenPrefix: z.string().min(4).max(16),
     expiresAt: z.string().datetime(),
-    recipientUserId: z.string().uuid().nullable(),
+    recipientUserId: z.string().guid().nullable(),
     deliveryPolicy: z.enum(['bearer_link', 'targeted_recipient']),
     createdAt: z.string().datetime(),
     /** Present only on create — copy locally; never logged. */
@@ -130,7 +130,7 @@ export type UpdateRoomMemberRoleRequest = z.infer<typeof UpdateRoomMemberRoleReq
 
 export const TransferRoomOwnershipRequestSchema = z
   .object({
-    newOwnerUserId: z.string().uuid(),
+    newOwnerUserId: z.string().guid(),
   })
   .strict();
 
@@ -138,9 +138,9 @@ export type TransferRoomOwnershipRequest = z.infer<typeof TransferRoomOwnershipR
 
 export const CopyPersonalItemToRoomRequestSchema = z
   .object({
-    sourceWorkspaceId: z.string().uuid(),
-    sourceItemId: z.string().uuid(),
-    destinationRoomId: z.string().uuid(),
+    sourceWorkspaceId: z.string().guid(),
+    sourceItemId: z.string().guid(),
+    destinationRoomId: z.string().guid(),
   })
   .strict();
 
@@ -148,10 +148,10 @@ export type CopyPersonalItemToRoomRequest = z.infer<typeof CopyPersonalItemToRoo
 
 export const CopyPersonalItemToRoomPreviewSchema = z
   .object({
-    sourceItemId: z.string().uuid(),
+    sourceItemId: z.string().guid(),
     sourceTitle: z.string(),
     sourceKind: z.string(),
-    destinationRoomId: z.string().uuid(),
+    destinationRoomId: z.string().guid(),
     destinationRoomName: z.string(),
     ownershipExplanation: z.string(),
     blocked: z.boolean(),
@@ -169,8 +169,8 @@ export type CopyPersonalItemToRoomPreviewResponse = z.infer<
 
 export const CopyPersonalItemToRoomResponseSchema = z.object({
   data: z.object({
-    destinationItemId: z.string().uuid(),
-    destinationRoomId: z.string().uuid(),
+    destinationItemId: z.string().guid(),
+    destinationRoomId: z.string().guid(),
     sourcePreserved: z.literal(true),
   }),
   meta: ResponseMetaSchema,
@@ -183,7 +183,7 @@ export type CopyPersonalItemToRoomResponse = z.infer<typeof CopyPersonalItemToRo
 export const RoomContentItemSchema = z.object({
   notes: z.array(
     z.object({
-      id: z.string().uuid(),
+      id: z.string().guid(),
       title: z.string(),
       createdAt: z.string().datetime(),
       updatedAt: z.string().datetime(),
@@ -191,7 +191,7 @@ export const RoomContentItemSchema = z.object({
   ),
   tasks: z.array(
     z.object({
-      id: z.string().uuid(),
+      id: z.string().guid(),
       title: z.string(),
       status: z.string(),
       createdAt: z.string().datetime(),
@@ -200,7 +200,7 @@ export const RoomContentItemSchema = z.object({
   ),
   files: z.array(
     z.object({
-      id: z.string().uuid(),
+      id: z.string().guid(),
       fileName: z.string(),
       mimeType: z.string(),
       byteSize: z.number().int().nonnegative(),

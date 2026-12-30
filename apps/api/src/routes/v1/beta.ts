@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
-import { z } from 'zod';
+import { z } from '@daynori/contracts';
 import { AuthError } from '../../auth/jwt.js';
 import { BetaAccessService } from '../../modules/beta/betaAccessService.js';
 

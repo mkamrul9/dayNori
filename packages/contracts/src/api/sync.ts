@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from '../zod.js';
 import { ResponseMetaSchema } from './common.js';
 import { ItemSchema } from './item.js';
 
@@ -77,9 +77,9 @@ export type SyncCommandType = z.infer<typeof SyncCommandTypeSchema>;
  */
 export const SyncCommandSchema = z
   .object({
-    operationId: z.string().uuid(),
+    operationId: z.string().guid(),
     deviceId: z.string().min(1).max(128),
-    workspaceId: z.string().uuid(),
+    workspaceId: z.string().guid(),
     commandVersion: z.number().int().min(1).default(1),
     schemaVersion: z.number().int().min(1).default(1),
     command: SyncCommandTypeSchema,
@@ -97,11 +97,11 @@ export const SyncCommandSchema = z
       'expense_recurring_template',
       'expense_budget',
     ]),
-    entityId: z.string().uuid(),
+    entityId: z.string().guid(),
     baseRevision: z.number().int().nonnegative().default(0),
-    dependencyOperationIds: z.array(z.string().uuid()).max(50).default([]),
+    dependencyOperationIds: z.array(z.string().guid()).max(50).default([]),
     clientTimestamp: z.string().datetime(),
-    payload: z.record(z.unknown()).default({}),
+    payload: z.record(z.string(), z.unknown()).default({}),
   })
   .strict();
 
@@ -125,15 +125,15 @@ export const MutationResultErrorSchema = z.object({
   code: z.string(),
   message: z.string(),
   currentServerRevision: z.number().int().optional(),
-  currentServerState: z.record(z.unknown()).optional(),
+  currentServerState: z.record(z.string(), z.unknown()).optional(),
 });
 
 export type MutationResultError = z.infer<typeof MutationResultErrorSchema>;
 
 export const MutationResultSchema = z.object({
-  operationId: z.string().uuid(),
+  operationId: z.string().guid(),
   status: MutationResultStatusSchema,
-  entityId: z.string().uuid(),
+  entityId: z.string().guid(),
   revision: z.number().int().nonnegative(),
   seq: z.number().int().positive().nullable(),
   error: MutationResultErrorSchema.optional(),
@@ -154,7 +154,7 @@ export type SyncPushResponse = z.infer<typeof SyncPushResponseSchema>;
  * Pull query parameters with limit bounded between 1 and 500
  */
 export const SyncPullQuerySchema = z.object({
-  workspaceId: z.string().uuid(),
+  workspaceId: z.string().guid(),
   cursor: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(500).default(50),
 });
@@ -164,11 +164,11 @@ export type SyncPullQuery = z.infer<typeof SyncPullQuerySchema>;
 export const ChangeRecordSchema = z.object({
   seq: z.number().int().positive(),
   entityType: z.string(),
-  entityId: z.string().uuid(),
+  entityId: z.string().guid(),
   revision: z.number().int().nonnegative(),
   isTombstone: z.boolean(),
-  operationId: z.string().uuid(),
-  data: z.record(z.unknown()),
+  operationId: z.string().guid(),
+  data: z.record(z.string(), z.unknown()),
   createdAt: z.string().datetime(),
 });
 
@@ -193,7 +193,7 @@ import { FileItemSchema } from './files.js';
 import { CalendarEventSchema } from './calendar.js';
 
 export const SyncBootstrapQuerySchema = z.object({
-  workspaceId: z.string().uuid(),
+  workspaceId: z.string().guid(),
 });
 
 export type SyncBootstrapQuery = z.infer<typeof SyncBootstrapQuerySchema>;

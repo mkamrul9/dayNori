@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
-import { z } from 'zod';
+import { z } from '@daynori/contracts';
 import {
   AcceptUgcTermsRequestSchema,
   BlockUserRequestSchema,
@@ -143,7 +143,7 @@ export function registerSafetyRoutes(app: FastifyInstance, pool: Pool): void {
     const actor = request.actor;
     if (!actor) return reply.status(401).send({ error: { message: 'Authentication required' } });
     const { blockedUserId } = z
-      .object({ blockedUserId: z.string().uuid() })
+      .object({ blockedUserId: z.string().guid() })
       .parse(request.params);
     try {
       await withUserContext(pool, actor.userId, (client) =>
@@ -176,7 +176,7 @@ export function registerSafetyRoutes(app: FastifyInstance, pool: Pool): void {
   app.patch('/v1/safety/moderation/reports/:reportId', async (request, reply) => {
     const actor = request.actor;
     if (!actor) return reply.status(401).send({ error: { message: 'Authentication required' } });
-    const { reportId } = z.object({ reportId: z.string().uuid() }).parse(request.params);
+    const { reportId } = z.object({ reportId: z.string().guid() }).parse(request.params);
     const body = UpdateModerationReportRequestSchema.parse(request.body);
     try {
       const report = await withUserContext(pool, actor.userId, (client) =>

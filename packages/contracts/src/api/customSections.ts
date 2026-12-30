@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from '../zod.js';
 import { ResponseMetaSchema } from './common.js';
 
 export const MAX_BLOCKS_PER_SECTION = 10;
@@ -38,12 +38,11 @@ export const ExistingRecordTargetKindSchema = z.enum([
 export type ExistingRecordTargetKind = z.infer<typeof ExistingRecordTargetKindSchema>;
 
 export const ExistingRecordViewFilterSchema = z.object({
-  folderId: z.string().uuid().optional(),
+  folderId: z.string().guid().optional(),
   tags: z.array(z.string().min(1).max(50)).max(10).optional(),
-  status: z.enum(['all', 'active', 'completed', 'archived']).default('all').optional(),
+  status: z.enum(['all', 'active', 'completed', 'archived']).optional(),
   dateRange: z
     .enum(['all', 'today', 'upcoming_7_days', 'current_month'])
-    .default('all')
     .optional(),
 });
 export type ExistingRecordViewFilter = z.infer<typeof ExistingRecordViewFilterSchema>;
@@ -88,14 +87,14 @@ const BaseFieldDefinitionSchema = z.object({
       message: 'Field ID cannot be a reserved system identifier',
     }),
   label: z.string().min(1).max(100),
-  required: z.boolean().default(false).optional(),
+  required: z.boolean().optional(),
   description: z.string().max(250).optional(),
 });
 
 export const TextFieldDefinitionSchema = BaseFieldDefinitionSchema.extend({
   type: z.literal('text'),
-  multiline: z.boolean().default(false).optional(),
-  maxLength: z.number().int().min(1).max(MAX_TEXT_FIELD_LENGTH).default(MAX_TEXT_FIELD_LENGTH).optional(),
+  multiline: z.boolean().optional(),
+  maxLength: z.number().int().min(1).max(MAX_TEXT_FIELD_LENGTH).optional(),
   pattern: z.string().max(200).optional(),
 });
 export type TextFieldDefinition = z.infer<typeof TextFieldDefinitionSchema>;
@@ -109,7 +108,7 @@ export type ChecklistItem = z.infer<typeof ChecklistItemSchema>;
 
 export const ChecklistFieldDefinitionSchema = BaseFieldDefinitionSchema.extend({
   type: z.literal('checklist'),
-  maxEntries: z.number().int().min(1).max(100).default(50).optional(),
+  maxEntries: z.number().int().min(1).max(100).optional(),
 });
 export type ChecklistFieldDefinition = z.infer<typeof ChecklistFieldDefinitionSchema>;
 
@@ -124,7 +123,7 @@ export const NumberFieldDefinitionSchema = BaseFieldDefinitionSchema.extend({
   type: z.literal('number'),
   min: z.number().optional(),
   max: z.number().optional(),
-  precision: z.number().int().min(0).max(6).default(0).optional(),
+  precision: z.number().int().min(0).max(6).optional(),
   unit: z.string().max(20).optional(),
 });
 export type NumberFieldDefinition = z.infer<typeof NumberFieldDefinitionSchema>;
@@ -221,8 +220,8 @@ export const CustomSectionStatusSchema = z.enum(['active', 'archived']);
 export type CustomSectionStatus = z.infer<typeof CustomSectionStatusSchema>;
 
 export const CustomSectionItemSchema = z.object({
-  id: z.string().uuid(),
-  workspaceId: z.string().uuid(),
+  id: z.string().guid(),
+  workspaceId: z.string().guid(),
   name: z.string().min(1).max(100),
   description: z.string().max(500).nullable().optional(),
   icon: z.string().max(50).nullable().optional(),
@@ -230,8 +229,8 @@ export const CustomSectionItemSchema = z.object({
   layoutMode: CustomSectionLayoutModeSchema,
   status: CustomSectionStatusSchema,
   rank: z.string(),
-  createdBy: z.string().uuid(),
-  updatedBy: z.string().uuid(),
+  createdBy: z.string().guid(),
+  updatedBy: z.string().guid(),
   revision: z.number().int().positive(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
@@ -243,7 +242,7 @@ export const CreateCustomSectionRequestSchema = z.object({
   name: z.string().min(1).max(100),
   description: z.string().max(500).optional(),
   icon: z.string().max(50).optional(),
-  layoutMode: CustomSectionLayoutModeSchema.default('single_column').optional(),
+  layoutMode: CustomSectionLayoutModeSchema.optional(),
   rank: z.string().optional(),
   initialSchema: CustomSectionSchemaPayloadSchema,
 });
@@ -291,12 +290,12 @@ export type CreateCustomSectionSchemaRequest = z.infer<
 >;
 
 export const ArchivedFieldValueSchema = z.object({
-  archiveId: z.string().uuid(),
+  archiveId: z.string().guid(),
   fieldId: z.string().min(1).max(100),
   fromSchemaVersion: z.number().int().positive(),
   toSchemaVersion: z.number().int().positive(),
   type: z.string().optional(),
-  value: z.unknown(),
+  value: z.unknown().optional(),
   reason: z.string(),
   archivedAt: z.string(),
   previousFieldType: z.string().optional(),
@@ -307,17 +306,17 @@ export const ArchivedFieldValueSchema = z.object({
 export type ArchivedFieldValue = z.infer<typeof ArchivedFieldValueSchema>;
 
 export const CustomSectionRecordItemSchema = z.object({
-  id: z.string().uuid(),
-  sectionId: z.string().uuid(),
-  workspaceId: z.string().uuid(),
+  id: z.string().guid(),
+  sectionId: z.string().guid(),
+  workspaceId: z.string().guid(),
   collectionId: z.string().min(1).max(100).optional(),
-  folderId: z.string().uuid().nullable().optional(),
+  folderId: z.string().guid().nullable().optional(),
   schemaVersion: z.number().int().positive(),
-  fieldValues: z.record(z.unknown()),
-  archivedValues: z.record(z.array(ArchivedFieldValueSchema)).default({}),
+  fieldValues: z.record(z.string(), z.unknown()),
+  archivedValues: z.record(z.string(), z.array(ArchivedFieldValueSchema)).default({}),
   rank: z.string(),
-  createdBy: z.string().uuid(),
-  updatedBy: z.string().uuid(),
+  createdBy: z.string().guid(),
+  updatedBy: z.string().guid(),
   revision: z.number().int().positive(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
@@ -325,9 +324,9 @@ export const CustomSectionRecordItemSchema = z.object({
 export type CustomSectionRecordItem = z.infer<typeof CustomSectionRecordItemSchema>;
 
 export const CreateCustomSectionRecordRequestSchema = z.object({
-  folderId: z.string().uuid().nullable().optional(),
+  folderId: z.string().guid().nullable().optional(),
   collectionId: z.string().min(1).max(100).optional(),
-  fieldValues: z.record(z.unknown()),
+  fieldValues: z.record(z.string(), z.unknown()),
   rank: z.string().optional(),
 });
 export type CreateCustomSectionRecordRequest = z.infer<
@@ -335,9 +334,9 @@ export type CreateCustomSectionRecordRequest = z.infer<
 >;
 
 export const UpdateCustomSectionRecordRequestSchema = z.object({
-  folderId: z.string().uuid().nullable().optional(),
+  folderId: z.string().guid().nullable().optional(),
   collectionId: z.string().min(1).max(100).optional(),
-  fieldValues: z.record(z.unknown()),
+  fieldValues: z.record(z.string(), z.unknown()),
   rank: z.string().optional(),
   expectedRevision: z.number().int().positive(),
 });
@@ -378,10 +377,10 @@ export type ListCustomSectionRecordsResponse = z.infer<
 >;
 
 export const QueryExistingRecordViewRequestSchema = z.object({
-  folderId: z.string().uuid().optional(),
+  folderId: z.string().guid().optional(),
   tags: z.array(z.string().min(1).max(50)).max(10).optional(),
   status: z.enum(['all', 'active', 'completed', 'archived']).optional(),
-  limit: z.number().int().min(1).max(50).default(20).optional(),
+  limit: z.number().int().min(1).max(50).optional(),
 });
 export type QueryExistingRecordViewRequest = z.infer<
   typeof QueryExistingRecordViewRequestSchema
@@ -411,15 +410,15 @@ export type QueryExistingRecordViewResponse = z.infer<
 // --- Phase 43: Personal Section Templates & Migration Preview ---
 
 export const CustomSectionTemplateItemSchema = z.object({
-  id: z.string().uuid(),
-  workspaceId: z.string().uuid(),
+  id: z.string().guid(),
+  workspaceId: z.string().guid(),
   name: z.string().min(1).max(100),
   description: z.string().max(500).nullable().optional(),
   icon: z.string().max(50).nullable().optional(),
   layoutMode: CustomSectionLayoutModeSchema,
   schema: CustomSectionSchemaPayloadSchema,
   isStarter: z.boolean().default(false),
-  createdBy: z.string().uuid(),
+  createdBy: z.string().guid(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });
@@ -431,7 +430,7 @@ export const CreateCustomSectionTemplateRequestSchema = z.object({
   name: z.string().min(1).max(100),
   description: z.string().max(500).optional(),
   icon: z.string().max(50).optional(),
-  layoutMode: CustomSectionLayoutModeSchema.default('single_column').optional(),
+  layoutMode: CustomSectionLayoutModeSchema.optional(),
   schema: CustomSectionSchemaPayloadSchema,
 });
 export type CreateCustomSectionTemplateRequest = z.infer<

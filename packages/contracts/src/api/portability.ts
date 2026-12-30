@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from '../zod.js';
 
 export const ReauthenticatePurposeSchema = z.enum([
   'protected_export',
@@ -18,8 +18,8 @@ export const ReauthenticateResponseSchema = z.object({
   reauthToken: z.string(),
   expiresAt: z.string(),
   purpose: ReauthenticatePurposeSchema,
-  userId: z.string().uuid(),
-  workspaceId: z.string().uuid(),
+  userId: z.string().guid(),
+  workspaceId: z.string().guid(),
 });
 export type ReauthenticateResponse = z.infer<typeof ReauthenticateResponseSchema>;
 
@@ -50,14 +50,14 @@ export const ExportManifestSchema = z.object({
   exportVersion: z.string(),
   createdAt: z.string(),
   workspace: z.object({
-    id: z.string().uuid(),
+    id: z.string().guid(),
     name: z.string(),
     kind: z.string(),
     timeZone: z.string().optional(),
     preferredLocale: z.string().optional(),
   }),
   exportedBy: z.object({
-    userId: z.string().uuid(),
+    userId: z.string().guid(),
   }),
   format: z.literal('daynori-workspace-export-v1'),
   summary: ExportManifestSummarySchema,
@@ -73,7 +73,7 @@ export const CreateExportRequestSchema = z.object({
 export type CreateExportRequest = z.infer<typeof CreateExportRequestSchema>;
 
 export const CreateExportResponseSchema = z.object({
-  exportId: z.string().uuid(),
+  exportId: z.string().guid(),
   status: z.enum(['completed', 'pending', 'processing', 'failed']),
   downloadUrl: z.string().optional(),
   expiresAt: z.string(),
@@ -104,7 +104,7 @@ export const ImportQuotaCheckSchema = z.object({
 export type ImportQuotaCheck = z.infer<typeof ImportQuotaCheckSchema>;
 
 export const ImportPreviewResponseSchema = z.object({
-  previewId: z.string().uuid(),
+  previewId: z.string().guid(),
   manifestSummary: ExportManifestSummarySchema,
   detectedDuplicates: z.array(ImportDuplicateItemSchema),
   availableDuplicateStrategies: z.array(ImportDuplicateStrategySchema),
@@ -116,14 +116,14 @@ export const ImportPreviewResponseSchema = z.object({
 export type ImportPreviewResponse = z.infer<typeof ImportPreviewResponseSchema>;
 
 export const ExecuteImportRequestSchema = z.object({
-  previewId: z.string().uuid(),
+  previewId: z.string().guid(),
   duplicateStrategy: ImportDuplicateStrategySchema.default('create_copy'),
 });
 export type ExecuteImportRequest = z.infer<typeof ExecuteImportRequestSchema>;
 
 export const ExecuteImportResponseSchema = z.object({
   success: z.boolean(),
-  workspaceId: z.string().uuid(),
+  workspaceId: z.string().guid(),
   duplicateStrategy: ImportDuplicateStrategySchema,
   importedCounts: z.object({
     folders: z.number().int().nonnegative(),

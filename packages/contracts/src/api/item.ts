@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from '../zod.js';
 import { ResponseMetaSchema } from './common.js';
 
 export const ItemKindSchema = z.enum([
@@ -16,12 +16,12 @@ export const ItemKindSchema = z.enum([
 export type ItemKind = z.infer<typeof ItemKindSchema>;
 
 export const ItemSchema = z.object({
-  id: z.string().uuid(),
-  workspaceId: z.string().uuid(),
-  folderId: z.string().uuid().nullable(),
+  id: z.string().guid(),
+  workspaceId: z.string().guid(),
+  folderId: z.string().guid().nullable(),
   kind: ItemKindSchema,
-  createdBy: z.string().uuid(),
-  updatedBy: z.string().uuid(),
+  createdBy: z.string().guid(),
+  updatedBy: z.string().guid(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
   deletedAt: z.string().datetime().nullable(),
@@ -34,7 +34,7 @@ export const ItemSchema = z.object({
   name: z.string().optional(),
   color: z.string().nullable().optional(),
   icon: z.string().nullable().optional(),
-  parentId: z.string().uuid().nullable().optional(),
+  parentId: z.string().guid().nullable().optional(),
 });
 
 export type Item = z.infer<typeof ItemSchema>;
@@ -45,7 +45,7 @@ export type Item = z.infer<typeof ItemSchema>;
 export const CreateItemRequestSchema = z
   .object({
     kind: ItemKindSchema,
-    folderId: z.string().uuid().nullable().optional(),
+    folderId: z.string().guid().nullable().optional(),
     displayOrder: z.number().int().optional(),
   })
   .strict();
@@ -56,7 +56,7 @@ export type CreateItemRequestInput = z.input<typeof CreateItemRequestSchema>;
 export const ItemListQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
   cursor: z.string().optional(),
-  folderId: z.string().uuid().nullable().optional(),
+  folderId: z.string().guid().nullable().optional(),
   kind: ItemKindSchema.optional(),
 });
 
@@ -64,8 +64,8 @@ export type ItemListQuery = z.infer<typeof ItemListQuerySchema>;
 export type ItemListQueryInput = z.input<typeof ItemListQuerySchema>;
 
 export const ItemParamsSchema = z.object({
-  workspaceId: z.string().uuid(),
-  itemId: z.string().uuid(),
+  workspaceId: z.string().guid(),
+  itemId: z.string().guid(),
 });
 
 export type ItemParams = z.infer<typeof ItemParamsSchema>;

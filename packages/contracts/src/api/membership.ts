@@ -1,12 +1,12 @@
-import { z } from 'zod';
+import * as z from '../zod.js';
 import { ResponseMetaSchema } from './common.js';
 
 export const MembershipRoleSchema = z.enum(['owner', 'editor', 'viewer']);
 export type MembershipRole = z.infer<typeof MembershipRoleSchema>;
 
 export const MembershipSchema = z.object({
-  workspaceId: z.string().uuid(),
-  userId: z.string().uuid(),
+  workspaceId: z.string().guid(),
+  userId: z.string().guid(),
   role: MembershipRoleSchema,
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
@@ -19,7 +19,7 @@ export type Membership = z.infer<typeof MembershipSchema>;
  */
 export const AddMemberRequestSchema = z
   .object({
-    userId: z.string().uuid(),
+    userId: z.string().guid(),
     role: MembershipRoleSchema,
   })
   .strict();
@@ -27,8 +27,8 @@ export const AddMemberRequestSchema = z
 export type AddMemberRequest = z.infer<typeof AddMemberRequestSchema>;
 
 export const MemberParamsSchema = z.object({
-  workspaceId: z.string().uuid(),
-  userId: z.string().uuid(),
+  workspaceId: z.string().guid(),
+  userId: z.string().guid(),
 });
 
 export type MemberParams = z.infer<typeof MemberParamsSchema>;

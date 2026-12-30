@@ -57,7 +57,7 @@
     "tsx": "^4.19.3",
     "typescript": "^5.7.3",
     "typescript-eslint": "^8.24.0",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.12"
   },
   "pnpm": {
     "overrides": {
@@ -65,14 +65,30 @@
       "react-dom": "18.3.1",
       "@types/react": "~18.3.12",
       "@types/react-dom": "~18.3.5",
-      "tar": "^7.5.22",
+      "tar": "^8.2.3",
       "@xmldom/xmldom": "^0.8.15",
       "image-size": "^2.0.4",
-      "postcss": "^8.5.30"
+      "postcss": "^8.5.30",
+      "ajv@8": "^8.20.0",
+      "cross-spawn@6": "^6.0.10",
+      "cross-spawn@7": "^7.1.2",
+      "fast-uri@3": "^3.1.9",
+      "fast-uri@4": "^4.2.4",
+      "node-forge": "^1.6.0",
+      "semver@5": "^5.7.3",
+      "semver@6": "^6.3.2",
+      "semver@7": "^7.8.6",
+      "terser": "^5.51.4",
+      "ua-parser-js": "^1.0.42",
+      "undici@6": "^6.29.2",
+      "vite": "^7.3.8",
+      "ws@6": "^6.2.9",
+      "ws@7": "^7.5.16",
+      "ws@8": "^8.23.4"
     },
     "patchedDependencies": {
-      "metro@0.81.5": "patches/metro@0.81.5.patch",
-      "tar@7.5.22": "patches/tar@7.5.22.patch"
+      "@expo/cli@0.22.28": "patches/@expo__cli@0.22.28.patch",
+      "metro@0.81.5": "patches/metro@0.81.5.patch"
     }
   }
 }

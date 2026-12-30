@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from '../zod.js';
 import { ResponseMetaSchema } from './common.js';
 
 export const FeedbackReportTypeSchema = z.enum(['bug', 'suggestion', 'contact']);
@@ -61,7 +61,7 @@ export type FeedbackDiagnostics = z.infer<typeof FeedbackDiagnosticsSchema>;
 
 export const FeedbackAttachmentRefSchema = z
   .object({
-    id: z.string().uuid(),
+    id: z.string().guid(),
     fileName: z.string().min(1).max(255),
     mimeType: z.string().min(1).max(100),
     sizeBytes: z.number().int().nonnegative().max(10 * 1024 * 1024),
@@ -72,7 +72,7 @@ export type FeedbackAttachmentRef = z.infer<typeof FeedbackAttachmentRefSchema>;
 
 export const CreateFeedbackReportRequestSchema = z
   .object({
-    clientReportId: z.string().uuid(),
+    clientReportId: z.string().guid(),
     reportType: FeedbackReportTypeSchema,
     category: z.string().min(1).max(50).default('general'),
     summary: z.string().min(3).max(140),
@@ -92,10 +92,10 @@ export type CreateFeedbackReportRequest = z.infer<typeof CreateFeedbackReportReq
 
 export const FeedbackReportReceiptSchema = z
   .object({
-    id: z.string().uuid(),
-    clientReportId: z.string().uuid(),
-    workspaceId: z.string().uuid(),
-    reporterId: z.string().uuid(),
+    id: z.string().guid(),
+    clientReportId: z.string().guid(),
+    workspaceId: z.string().guid(),
+    reporterId: z.string().guid(),
     reportType: FeedbackReportTypeSchema,
     category: z.string(),
     summary: z.string(),
@@ -111,7 +111,7 @@ export const FeedbackReportReceiptSchema = z
     attachments: z.array(FeedbackAttachmentRefSchema),
     status: FeedbackReportStatusSchema,
     priority: FeedbackPrioritySchema.optional(),
-    duplicateOfId: z.string().uuid().nullable().optional(),
+    duplicateOfId: z.string().guid().nullable().optional(),
     acknowledgedAt: z.string().datetime().nullable().optional(),
     resolvedAt: z.string().datetime().nullable().optional(),
     responseText: z.string().nullable().optional(),
@@ -158,8 +158,8 @@ export const FeedbackReportUpdateSchema = z
   .object({
     status: FeedbackReportStatusSchema.optional(),
     priority: FeedbackPrioritySchema.optional(),
-    assignedTo: z.string().uuid().nullable().optional(),
-    duplicateOfId: z.string().uuid().nullable().optional(),
+    assignedTo: z.string().guid().nullable().optional(),
+    duplicateOfId: z.string().guid().nullable().optional(),
     responseText: z.string().max(5000).optional(),
   })
   .strict();
@@ -174,9 +174,9 @@ export type FeedbackInternalNoteCreate = z.infer<typeof FeedbackInternalNoteCrea
 
 export const FeedbackInternalNoteSchema = z
   .object({
-    id: z.string().uuid(),
-    reportId: z.string().uuid(),
-    authorId: z.string().uuid(),
+    id: z.string().guid(),
+    reportId: z.string().guid(),
+    authorId: z.string().guid(),
     note: z.string(),
     createdAt: z.string().datetime(),
   })
@@ -193,11 +193,11 @@ export type FeedbackInternalNoteListResponse = z.infer<
 
 export const FeedbackTriageAuditSchema = z
   .object({
-    id: z.string().uuid(),
-    reportId: z.string().uuid(),
-    actorId: z.string().uuid(),
+    id: z.string().guid(),
+    reportId: z.string().guid(),
+    actorId: z.string().guid(),
     action: z.string(),
-    details: z.record(z.unknown()),
+    details: z.record(z.string(), z.unknown()),
     createdAt: z.string().datetime(),
   })
   .strict();
@@ -212,8 +212,8 @@ export type FeedbackTriageAuditListResponse = z.infer<
 >;
 
 export const FeedbackTriageItemSchema = FeedbackReportReceiptSchema.extend({
-  assignedTo: z.string().uuid().nullable().optional(),
-  duplicateOfId: z.string().uuid().nullable().optional(),
+  assignedTo: z.string().guid().nullable().optional(),
+  duplicateOfId: z.string().guid().nullable().optional(),
   internalNotesCount: z.number().int().nonnegative().optional(),
 });
 export type FeedbackTriageItem = z.infer<typeof FeedbackTriageItemSchema>;

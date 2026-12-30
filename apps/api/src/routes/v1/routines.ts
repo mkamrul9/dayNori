@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
-import { z } from 'zod';
+import { z } from '@daynori/contracts';
 import {
   WorkspaceParamsSchema,
   CreateRoutineRequestSchema,
@@ -45,13 +45,13 @@ import { computeCanonicalPayloadHash } from '../../modules/sync/types.js';
 import { validateResponse, NotFoundError, ConflictError } from '../../plugins/errorHandler.js';
 
 const RoutineParamsSchema = z.object({
-  workspaceId: z.string().uuid(),
-  routineId: z.string().uuid(),
+  workspaceId: z.string().guid(),
+  routineId: z.string().guid(),
 });
 
 const OccurrenceParamsSchema = z.object({
-  workspaceId: z.string().uuid(),
-  occurrenceId: z.string().uuid(),
+  workspaceId: z.string().guid(),
+  occurrenceId: z.string().guid(),
 });
 
 export function registerRoutineRoutes(app: FastifyInstance, pool: Pool): void {

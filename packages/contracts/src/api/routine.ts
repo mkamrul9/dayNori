@@ -1,4 +1,5 @@
-import { z } from 'zod';
+import * as z from '../zod.js';
+import { MAX_REQUEST_LIST_ENTRIES } from './limits.js';
 import { ResponseMetaSchema } from './common.js';
 
 // --- Routine Domain Enums & Value Objects ---
@@ -35,9 +36,9 @@ export type RoutineOccurrenceTransition = z.infer<typeof RoutineOccurrenceTransi
 // --- Routine Template Entity ---
 
 export const RoutineSchema = z.object({
-  id: z.string().uuid(),
-  workspaceId: z.string().uuid(),
-  folderId: z.string().uuid().nullable().default(null),
+  id: z.string().guid(),
+  workspaceId: z.string().guid(),
+  folderId: z.string().guid().nullable().default(null),
   title: z.string().min(1).max(255),
   details: z.string().max(10000).nullable().default(null),
   frequency: RoutineFrequencySchema.default('daily'),
@@ -69,9 +70,9 @@ export type Routine = z.infer<typeof RoutineSchema>;
 // --- Routine Occurrence Entity ---
 
 export const RoutineOccurrenceSchema = z.object({
-  id: z.string().uuid(),
-  workspaceId: z.string().uuid(),
-  routineId: z.string().uuid(),
+  id: z.string().guid(),
+  workspaceId: z.string().guid(),
+  routineId: z.string().guid(),
   scheduledDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be YYYY-MM-DD format'),
   scheduleRevision: z.number().int().positive().default(1),
   plannedInstant: z.string().datetime().nullable().default(null),
@@ -91,12 +92,12 @@ export type RoutineOccurrence = z.infer<typeof RoutineOccurrenceSchema>;
 
 export const CreateRoutineRequestSchema = z
   .object({
-    id: z.string().uuid().optional(),
-    folderId: z.string().uuid().nullable().optional(),
+    id: z.string().guid().optional(),
+    folderId: z.string().guid().nullable().optional(),
     title: z.string().min(1).max(255),
     details: z.string().max(10000).nullable().optional(),
     frequency: RoutineFrequencySchema.optional().default('daily'),
-    weekdays: z.array(WeekdaySchema).optional().default([]),
+    weekdays: z.array(WeekdaySchema).max(MAX_REQUEST_LIST_ENTRIES).optional().default([]),
     timezone: z.string().min(1).max(100),
     scheduledTime: z
       .string()
@@ -119,11 +120,11 @@ export type CreateRoutineRequest = z.infer<typeof CreateRoutineRequestSchema>;
 
 export const UpdateRoutineRequestSchema = z
   .object({
-    folderId: z.string().uuid().nullable().optional(),
+    folderId: z.string().guid().nullable().optional(),
     title: z.string().min(1).max(255).optional(),
     details: z.string().max(10000).nullable().optional(),
     frequency: RoutineFrequencySchema.optional(),
-    weekdays: z.array(WeekdaySchema).optional(),
+    weekdays: z.array(WeekdaySchema).max(MAX_REQUEST_LIST_ENTRIES).optional(),
     timezone: z.string().min(1).max(100).optional(),
     scheduledTime: z
       .string()
@@ -154,7 +155,7 @@ export type UpdateRoutineRequest = z.infer<typeof UpdateRoutineRequestSchema>;
 export const CompleteOccurrenceRequestSchema = z
   .object({
     baseRevision: z.number().int().nonnegative(),
-    routineId: z.string().uuid().optional(),
+    routineId: z.string().guid().optional(),
     scheduledDate: z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -166,7 +167,7 @@ export type CompleteOccurrenceRequest = z.infer<typeof CompleteOccurrenceRequest
 export const SkipOccurrenceRequestSchema = z
   .object({
     baseRevision: z.number().int().nonnegative(),
-    routineId: z.string().uuid().optional(),
+    routineId: z.string().guid().optional(),
     scheduledDate: z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -185,12 +186,12 @@ export type ReopenOccurrenceRequest = z.infer<typeof ReopenOccurrenceRequestSche
 export const GenerateOccurrencesQuerySchema = z.object({
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be YYYY-MM-DD'),
   endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be YYYY-MM-DD'),
-  routineId: z.string().uuid().optional(),
+  routineId: z.string().guid().optional(),
 });
 export type GenerateOccurrencesQuery = z.infer<typeof GenerateOccurrencesQuerySchema>;
 
 export const RoutineListQuerySchema = z.object({
-  folderId: z.string().uuid().nullable().optional(),
+  folderId: z.string().guid().nullable().optional(),
   includeArchived: z
     .enum(['true', 'false'])
     .optional()
